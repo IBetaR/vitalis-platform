@@ -1,4 +1,3 @@
-// components/layout/brand-logo.tsx
 import Link from "next/link"
 import { Activity } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -7,6 +6,7 @@ interface BrandLogoProps {
   className?: string
   size?: "sm" | "md" | "lg"
   showText?: boolean
+  showSubtitle?: boolean
   href?: string
   name?: string
   subtitle?: string
@@ -16,6 +16,7 @@ export function BrandLogo({
   className,
   size = "md",
   showText = true,
+  showSubtitle = true,
   href = "/",
   name = "Vitalis",
   subtitle = "Platform",
@@ -36,7 +37,7 @@ export function BrandLogo({
     <div className={cn("group flex items-center gap-2.5", className)}>
       <div
         className={cn(
-          "flex items-center justify-center bg-emerald-600 text-white shadow-sm transition-transform group-hover:scale-105",
+          "flex items-center justify-center bg-teal-600 text-white shadow-sm transition-transform group-hover:scale-105",
           containerSizes[size]
         )}
       >
@@ -47,7 +48,7 @@ export function BrandLogo({
           <span className="text-sm leading-none font-bold tracking-tight text-foreground sm:text-base">
             {name}
           </span>
-          {subtitle && (
+          {showSubtitle && subtitle && (
             <span className="mt-0.5 text-[10px] tracking-wider text-muted-foreground uppercase">
               {subtitle}
             </span>
@@ -62,7 +63,7 @@ export function BrandLogo({
   return (
     <Link
       href={href}
-      className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+      className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
     >
       {content}
     </Link>

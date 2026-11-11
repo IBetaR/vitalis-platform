@@ -14,52 +14,52 @@
     "getStarted": "Clinical Access"
   },
   "SiteFooter": {
-    "tagline": "Technology platform for clinical management, psychology, and comprehensive health.",
+    "tagline": "Technology platform for clinical management, psychology, and comprehensive health with top-tier security and privacy.",
     "developedBy": "Developed by"
   },
   "Landing": {
-    "badge": "Certified Health & Psychology Platform",
-    "headline": "Advanced clinical management, appointments, and traceability for health professionals",
-    "subheadline": "Optimize patient care, automate clinical reports with unique correlative codes, and securely sync your medical schedule with Google Calendar.",
+    "badge": "Certified Health, Security & Privacy Platform",
+    "headline": "Advanced clinical management, appointments, and traceability with international data governance",
+    "subheadline": "Optimize patient care, automate clinical reports, and safeguard medical confidentiality with AES-256 encryption and strict Row-Level Security (RLS).",
     "ctaPrimary": "Access System",
     "ctaSecondary": "Explore Modules",
     "features": {
       "patientManagement": {
         "title": "Patient Management",
-        "description": "Clinical history, contact details, progress tracking, and centralized records."
+        "description": "Protected clinical histories, contact details, progress tracking, and centralized records under strict privacy standards."
       },
       "calendarSync": {
         "title": "Agenda & Google Calendar",
-        "description": "Appointment scheduling with automated notifications and Google Meet links."
+        "description": "Appointment scheduling with automated notifications and encrypted Google Meet links."
       },
       "clinicalReports": {
         "title": "Automated Reports",
-        "description": "Google Docs templates linked with unique correlative codes for each patient."
+        "description": "Google Docs templates linked with unique correlative codes and audit trail controls."
+      },
+      "securityPrivacy": {
+        "title": "Security & Privacy Management",
+        "description": "End-to-end encryption, Supabase RLS, database whitelisting, and full compliance with international health standards."
       },
       "neuroDevelopment": {
         "title": "Neurodevelopment Area",
-        "description": "Specialized assessments in ASD, ADHD, dyslexia, and school inclusion counseling."
+        "description": "Specialized assessments in ASD, ADHD, dyslexia, and school inclusion counseling under strict confidentiality."
       },
       "corporateHr": {
         "title": "Organizational Consulting",
-        "description": "Selection processes, Assessment Centers, job profiling, and personnel evaluation."
+        "description": "Selection processes, Assessment Centers, job profiling, and personnel evaluation with enterprise data security."
       },
       "adultPsychotherapy": {
         "title": "Adult Psychotherapy",
-        "description": "In-person and online clinical care for anxiety, depression, and emotional management."
-      },
-      "securityRls": {
-        "title": "Supabase RLS Security",
-        "description": "Strict access control policies for health records and practice finances."
+        "description": "In-person and online clinical care guaranteeing a secure, confidential, and regulated space."
       },
       "multiSpecialty": {
-        "title": "Multi-Specialty Scalable",
-        "description": "Built initially for psychology and easily expandable to general medicine and therapies."
+        "title": "Scalable & Modular",
+        "description": "Built initially for psychology and easily expandable to general medicine with Zero Trust architecture."
       }
     },
     "highlights": {
       "sectionTitle": "Our 4 Consulting & Health Fronts",
-      "sectionSubtitle": "Comprehensive approach backed by solid clinical, educational, and organizational expertise.",
+      "sectionSubtitle": "Comprehensive approach backed by solid clinical expertise and rigorous security and privacy standards.",
       "clinical": {
         "title": "Child, Educational & Neurodevelopment",
         "description": "Specialized care for children and adolescents focused on inclusion and neurodiversity.",
@@ -87,26 +87,26 @@
     },
     "services": {
       "title": "How Vitalis Platform Works",
-      "subtitle": "A technological ecosystem designed to optimize specialist time and patient experience.",
+      "subtitle": "A technological ecosystem designed to optimize specialist time while ensuring absolute data privacy.",
       "step1Title": "Patients & Records",
-      "step1Desc": "Centralized management of patient files, histories, and contact info.",
+      "step1Desc": "Centralized management of patient files and histories under strict confidentiality regulations.",
       "step2Title": "Agenda & Google Meet",
-      "step2Desc": "Appointment scheduling with automatic calendar sync and notifications.",
+      "step2Desc": "Appointment scheduling with secure calendar synchronization and notifications.",
       "step3Title": "Clinical Reports",
       "step3Desc": "Automated report generation using templates with unique traceability.",
-      "step4Title": "RLS Security",
-      "step4Desc": "Absolute protection of medical and financial data via Supabase.",
+      "step4Title": "RLS Security & Privacy",
+      "step4Desc": "Absolute protection of medical and financial data via Supabase and strict RLS policies.",
       "ctaAccess": "Access Platform"
     }
   },
-   "LanguageSwitcher": {
+  "LanguageSwitcher": {
     "label": "Language",
     "en": "English",
     "es": "Español"
   },
   "Consulting": {
     "title": "Vitalis Platform — Consulting & Comprehensive Health",
-    "subtitle": "Multi-front patient management, specialist schedules, and Google Calendar synchronization."
+    "subtitle": "Multi-front patient management, specialist schedules, and maximum security and privacy for clinical data."
   },
   "Team": {
     "title": "Consulting Leadership & Direction",
@@ -120,10 +120,106 @@
   },
   "Reports": {
     "title": "Psychological Report Generation",
-    "subtitle": "Automated reports linked to standard Google Drive templates."
+    "subtitle": "Automated reports linked to standard Google Drive templates with traceability."
   },
   "Metadata": {
-    "title": "Vitalis Platform — Consulting & Comprehensive Health",
-    "description": "Technology platform for clinical management, psychology, and comprehensive health with Google Calendar sync and automated reports."
+    "title": "Vitalis Platform — Consulting, Comprehensive Health & Privacy",
+    "description": "Technology platform for clinical management, psychology, and comprehensive health with Google Calendar sync, automated reports, and robust security."
+  },
+  "Users": {
+    "form": {
+      "titleEdit": "Edit User",
+      "titleNew": "New User",
+      "descriptionEdit": "Update information for {name}",
+      "descriptionNew": "Create a new system user or specialist profile with permissions control.",
+      "fullName": "Full Name",
+      "fullNamePlaceholder": "e.g. Dr. María Eugenia Betancourt",
+      "email": "Email Address",
+      "emailPlaceholder": "user@vitalis.com",
+      "phone": "Phone Number",
+      "phonePlaceholder": "+54 9 11 ...",
+      "role": "User Role",
+      "password": "Password",
+      "passwordPlaceholder": "Minimum 6 characters",
+      "saving": "Saving...",
+      "saveChanges": "Save Changes",
+      "create": "Create User",
+      "errors": {
+        "saveFailed": "Failed to save user record."
+      }
+    },
+    "roles": {
+      "SYSTEM_ADMIN": "System Admin",
+      "CLINICAL_DIRECTOR": "Clinical Director",
+      "PSYCHOLOGIST": "Psychologist",
+      "CLINICAL_ASSISTANT": "Clinical Assistant",
+      "AUDITOR": "Auditor",
+      "CLIENT_VIEWER": "Client Viewer"
+    }
+  },
+  "Login": {
+    "title": "Secure Clinical Access",
+    "subtitle": "Sign in to access your appointments, patients, and clinical reports under encrypted and protected authentication.",
+    "backToHome": "Back to home",
+    "continueWithGoogle": "Continue with Google",
+    "orContinueWith": "Or continue with",
+    "email": "Email address",
+    "emailPlaceholder": "doctor@vitalis.com",
+    "password": "Password",
+    "passwordPlaceholder": "••••••••",
+    "forgot": "Forgot password?",
+    "remember": "Remember me for 30 days",
+    "signIn": "Sign in",
+    "signingIn": "Signing in..."
+  },
+  "Auth": {
+    "forgotPasswordTitle": "Forgot Password",
+    "forgotPasswordHeading": "Forgot your password?",
+    "forgotPasswordSubheading": "Enter your email address and we will send you a secure encrypted link to reset your credentials.",
+    "email": "Email address",
+    "sendResetInstructions": "Send reset instructions",
+    "sendingResetLink": "Sending reset link...",
+    "backToLogin": "Back to login",
+    "checkYourEmail": "Check your email",
+    "resetEmailSentDescription": "If your email is registered and authorized in the practice database, we have sent a secure password reset link to your inbox.",
+    "whitelistNotice": "Access to Vitalis Platform is governed by strict RLS, database whitelisting, and role-based access control."
+  },
+  "AuthPanel": {
+    "headline": "Comprehensive Health, Security & Clinical Governance",
+    "subheadline": "Secure multi-front patient control, calendar synchronization, and psychological reports with guaranteed privacy.",
+    "highlights": {
+      "patientManagement": {
+        "title": "Patient Management",
+        "description": "Centralized clinical histories, protected records, and rigorous progress tracking."
+      },
+      "calendarSync": {
+        "title": "Google Calendar Sync",
+        "description": "Seamless appointment scheduling with automated and secure Google Meet links."
+      },
+      "clinicalReports": {
+        "title": "Automated Reports",
+        "description": "Google Docs templates linked with unique correlative patient codes and audit trails."
+      }
+    },
+    "region": "Secure Clinical Node / Buenos Aires"
+  },
+  "AuthRecoveryPanel": {
+    "headline": "Clinical Security & Data Privacy",
+    "subheadline": "Rigorous clinical governance, encrypted patient records, and strict RLS access controls safeguarding every session.",
+    "highlights": {
+      "infrastructure": {
+        "title": "End-to-End Encryption",
+        "description": "Absolute protection for sensitive health records and confidential notes."
+      },
+      "whitelisting": {
+        "title": "Database Whitelisting",
+        "description": "Strict verification of authorized healthcare providers and specialists."
+      },
+      "rbac": {
+        "title": "Role-Based Access (RBAC)",
+        "description": "Granular permissions for clinical directors, psychologists, and authorized staff."
+      }
+    },
+    "region": "Secured Node / TLS 1.3"
   }
 }

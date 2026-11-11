@@ -1,4 +1,3 @@
-// components/landing/features-section.tsx
 import { getTranslations } from "next-intl/server"
 import {
   Users,
@@ -23,10 +22,10 @@ const FEATURES: FeatureDef[] = [
   { key: "patientManagement", icon: Users },
   { key: "calendarSync", icon: CalendarCheck },
   { key: "clinicalReports", icon: FileText },
+  { key: "securityPrivacy", icon: ShieldCheck },
   { key: "neuroDevelopment", icon: Brain },
   { key: "corporateHr", icon: Building2 },
   { key: "adultPsychotherapy", icon: HeartPulse },
-  { key: "securityRls", icon: ShieldCheck },
   { key: "multiSpecialty", icon: Stethoscope },
 ]
 
