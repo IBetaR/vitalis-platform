@@ -1,0 +1,129 @@
+{
+  "Common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "loading": "Loading...",
+    "noRecords": "No records found"
+  },
+  "Brand": {
+    "name": "Vitalis Platform",
+    "subtitle": "Consulting & Comprehensive Health"
+  },
+  "SiteHeader": {
+    "signIn": "Sign In",
+    "getStarted": "Clinical Access"
+  },
+  "SiteFooter": {
+    "tagline": "Technology platform for clinical management, psychology, and comprehensive health.",
+    "developedBy": "Developed by"
+  },
+  "Landing": {
+    "badge": "Certified Health & Psychology Platform",
+    "headline": "Advanced clinical management, appointments, and traceability for health professionals",
+    "subheadline": "Optimize patient care, automate clinical reports with unique correlative codes, and securely sync your medical schedule with Google Calendar.",
+    "ctaPrimary": "Access System",
+    "ctaSecondary": "Explore Modules",
+    "features": {
+      "patientManagement": {
+        "title": "Patient Management",
+        "description": "Clinical history, contact details, progress tracking, and centralized records."
+      },
+      "calendarSync": {
+        "title": "Agenda & Google Calendar",
+        "description": "Appointment scheduling with automated notifications and Google Meet links."
+      },
+      "clinicalReports": {
+        "title": "Automated Reports",
+        "description": "Google Docs templates linked with unique correlative codes for each patient."
+      },
+      "neuroDevelopment": {
+        "title": "Neurodevelopment Area",
+        "description": "Specialized assessments in ASD, ADHD, dyslexia, and school inclusion counseling."
+      },
+      "corporateHr": {
+        "title": "Organizational Consulting",
+        "description": "Selection processes, Assessment Centers, job profiling, and personnel evaluation."
+      },
+      "adultPsychotherapy": {
+        "title": "Adult Psychotherapy",
+        "description": "In-person and online clinical care for anxiety, depression, and emotional management."
+      },
+      "securityRls": {
+        "title": "Supabase RLS Security",
+        "description": "Strict access control policies for health records and practice finances."
+      },
+      "multiSpecialty": {
+        "title": "Multi-Specialty Scalable",
+        "description": "Built initially for psychology and easily expandable to general medicine and therapies."
+      }
+    },
+    "highlights": {
+      "sectionTitle": "Our 4 Consulting & Health Fronts",
+      "sectionSubtitle": "Comprehensive approach backed by solid clinical, educational, and organizational expertise.",
+      "clinical": {
+        "title": "Child, Educational & Neurodevelopment",
+        "description": "Specialized care for children and adolescents focused on inclusion and neurodiversity.",
+        "p1": "Diagnostic evaluation (ASD, ADHD, Dyslexia)",
+        "p2": "School inclusion support and curriculum adaptations"
+      },
+      "organizational": {
+        "title": "Organizational & Recruitment (HR)",
+        "description": "Talent solutions for corporations, ministries, and high-demand institutions.",
+        "p1": "Assessment Centers and competency interviews",
+        "p2": "Job profiling and promotion evaluations"
+      },
+      "psychotherapy": {
+        "title": "Adult Psychotherapy & Wellness",
+        "description": "Safe clinical space for emotional regulation and mental health.",
+        "p1": "Management of anxiety, depression, and behavior",
+        "p2": "In-person and online session modes"
+      },
+      "social": {
+        "title": "Social & Penitentiary Consulting",
+        "description": "Socio-educational intervention and assessments in vulnerable contexts.",
+        "p1": "Forensic psychodiagnosis and follow-up",
+        "p2": "Prevention workshops and support programs"
+      }
+    },
+    "services": {
+      "title": "How Vitalis Platform Works",
+      "subtitle": "A technological ecosystem designed to optimize specialist time and patient experience.",
+      "step1Title": "Patients & Records",
+      "step1Desc": "Centralized management of patient files, histories, and contact info.",
+      "step2Title": "Agenda & Google Meet",
+      "step2Desc": "Appointment scheduling with automatic calendar sync and notifications.",
+      "step3Title": "Clinical Reports",
+      "step3Desc": "Automated report generation using templates with unique traceability.",
+      "step4Title": "RLS Security",
+      "step4Desc": "Absolute protection of medical and financial data via Supabase.",
+      "ctaAccess": "Access Platform"
+    }
+  },
+   "LanguageSwitcher": {
+    "label": "Language",
+    "en": "English",
+    "es": "Español"
+  },
+  "Consulting": {
+    "title": "Vitalis Platform — Consulting & Comprehensive Health",
+    "subtitle": "Multi-front patient management, specialist schedules, and Google Calendar synchronization."
+  },
+  "Team": {
+    "title": "Consulting Leadership & Direction",
+    "subtitle": "Professional background and academic backing of Lic. María Eugenia Betancourt Rangel.",
+    "pageTitle": "Consulting Team & Leadership",
+    "pageSubtitle": "Meet the professional background and academic backing of our main direction.",
+    "leadRole": "Principal Psychologist & Consulting Director",
+    "leadBio": "Specialist in educational psychology, child clinical practice, neurodevelopment, and organizational talent selection with extensive institutional background backed by UCV and USB.",
+    "academicTitle": "Academic Background",
+    "experienceTitle": "Highlighted Experience Areas"
+  },
+  "Reports": {
+    "title": "Psychological Report Generation",
+    "subtitle": "Automated reports linked to standard Google Drive templates."
+  },
+  "Metadata": {
+    "title": "Vitalis Platform — Consulting & Comprehensive Health",
+    "description": "Technology platform for clinical management, psychology, and comprehensive health with Google Calendar sync and automated reports."
+  }
+}

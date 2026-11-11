@@ -13,6 +13,7 @@ function ThemeProvider({
       defaultTheme="system"
       enableSystem
       disableTransitionOnChange
+      scriptProps={{ type: "application/json" }}
       {...props}
     >
       <ThemeHotkey />
@@ -47,7 +48,8 @@ function ThemeHotkey() {
         return
       }
 
-      if (event.key.toLowerCase() !== "d") {
+      // Guard against undefined key (IME, composition, some mobile keyboards)
+      if (!event.key || event.key.toLowerCase() !== "d") {
         return
       }
 
