@@ -4,6 +4,9 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "version:generate": "node scripts/generate-version.js",
+    "predev": "node scripts/generate-version.js",
+    "prebuild": "node scripts/generate-version.js",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -38,7 +41,16 @@
     "eslint-config-next": "16.4.4",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "supabase": "^3.1.0",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "pnpm": {
+   "onlyBuiltDependencies": [
+      "sharp",
+      "unrs-resolver",
+      "@parcel/watcher",
+      "@swc/core"
+    ]
   }
 }

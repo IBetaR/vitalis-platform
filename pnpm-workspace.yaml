@@ -1,8 +1,8 @@
 packages: []
 
 allowBuilds:
-  sharp: true
-  unrs-resolver: true
-  msw: false
   '@parcel/watcher': false
   '@swc/core': false
+  sharp: set this to true or false
+  supabase: true
+  unrs-resolver: set this to true or false
