@@ -1,0 +1,98 @@
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { useTranslations } from "next-intl"
+
+import { BrandLogo } from "@/components/layout/brand-logo"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { NAV_SECTIONS, type NavItem } from "@/lib/constants/navigation"
+import { cn } from "@/lib/utils"
+
+interface AppSidebarProps {
+  className?: string
+  onNavigate?: () => void
+  userRole?: string
+}
+
+function isActive(pathname: string, href: string) {
+  if (href === "/dashboard") {
+    return pathname === "/dashboard"
+  }
+  return pathname === href || pathname.startsWith(`${href}/`)
+}
+
+function filterByRole(items: NavItem[], userRole?: string) {
+  if (!userRole) return items
+  return items.filter(
+    (item) => !item.roles || item.roles.includes(userRole as never)
+  )
+}
+
+export function AppSidebar({
+  className,
+  onNavigate,
+  userRole,
+}: AppSidebarProps) {
+  const pathname = usePathname()
+  const t = useTranslations("Navigation")
+
+  return (
+    <aside
+      className={cn(
+        "flex h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
+        className
+      )}
+    >
+      <div className="flex h-14 shrink-0 items-center border-b border-sidebar-border px-4">
+        <BrandLogo size="md" href="/dashboard"/>
+      </div>
+
+      <ScrollArea className="flex-1">
+        <nav className="flex flex-col gap-6 p-3">
+          {NAV_SECTIONS.map((section, idx) => {
+            const visibleItems = filterByRole(section.items, userRole)
+            if (visibleItems.length === 0) return null
+
+            return (
+              <div key={idx} className="flex flex-col gap-1">
+                {section.titleKey && (
+                  <div className="px-2 text-[10px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
+                    {t(section.titleKey)}
+                  </div>
+                )}
+
+                {visibleItems.map((item) => {
+                  const active = isActive(pathname, item.href)
+                  const Icon = item.icon
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={onNavigate}
+                      className={cn(
+                        "group flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+                        active
+                          ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+                          : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "h-4 w-4 shrink-0 transition-colors",
+                          item.color || "text-sidebar-foreground/70"
+                        )}
+                      />
+                      <span className="truncate">{t(item.titleKey)}</span>
+                    </Link>
+                  )
+                })}
+              </div>
+            )
+          })}
+        </nav>
+      </ScrollArea>
+    </aside>
+  )
+}

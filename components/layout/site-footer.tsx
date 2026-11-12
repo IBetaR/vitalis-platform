@@ -1,7 +1,7 @@
-// components/layout/site-footer.tsx
 import { getTranslations } from "next-intl/server"
 import { BrandLogo } from "@/components/layout/brand-logo"
 import { cn } from "@/lib/utils"
+import { APP_VERSION } from "@/lib/config/version"
 
 interface SiteFooterProps {
   className?: string
@@ -10,6 +10,7 @@ interface SiteFooterProps {
 
 export async function SiteFooter({ className, hideCredit }: SiteFooterProps) {
   const t = await getTranslations("SiteFooter")
+  const d = await getTranslations("DeveloperTeamData")
   const tBrand = await getTranslations("Brand")
   const currentYear = new Date().getFullYear()
 
@@ -30,7 +31,7 @@ export async function SiteFooter({ className, hideCredit }: SiteFooterProps) {
             © {currentYear} {tBrand("name")}
           </span>
           <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-            v1.0.0
+            v{APP_VERSION}
           </span>
         </div>
 
@@ -40,7 +41,7 @@ export async function SiteFooter({ className, hideCredit }: SiteFooterProps) {
           <div className="flex items-center gap-1.5 font-medium text-foreground/80">
             <span>{t("developedBy")}</span>
             <span className="text-emerald-600 dark:text-emerald-400">
-              Vitalis Core Team
+              {d("core")}
             </span>
           </div>
         )}

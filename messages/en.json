@@ -5,6 +5,18 @@
     "loading": "Loading...",
     "noRecords": "No records found"
   },
+  "DeveloperTeamData": {
+    "title": "Development Environment",
+    "subtitle": "This is a development environment. Some features may not be fully functional or may be in testing mode.",
+    "developerNote": "For any issues or feedback, please contact the development team.",
+    "contactEmail": "dev@vitalisplatform.com",
+    "contactPhone": "+54 9 11 1234-5678",
+    "core": "Core Development Team",
+    "frontend": "Frontend Development Team",
+    "backend": "Backend Development Team",
+    "qa": "Quality Assurance Team",
+    "devOps": "DevOps & Infrastructure Team"
+  },
   "Brand": {
     "name": "Vitalis Platform",
     "subtitle": "Consulting & Comprehensive Health"
@@ -16,6 +28,36 @@
   "SiteFooter": {
     "tagline": "Technology platform for clinical management, psychology, and comprehensive health with top-tier security and privacy.",
     "developedBy": "Developed by"
+  },
+  "Dashboard": {
+    "title": "Comprehensive Clinical Dashboard",
+    "subtitle": "Centralized management of patients, multi-specialty records, and financial cash flow.",
+    "kpis": {
+      "active_patients": "Active Patients",
+      "clinical_sessions": "Sessions This Month",
+      "monthly_revenue": "Monthly Revenue",
+      "pending_reports": "Pending Reports"
+    },
+    "sections": {
+      "financial_liquidity": "Liquidity & Financial Status",
+      "clinical_intake": "Clinical Intake & Productivity",
+      "critical_attention": "Critical Attention Needed",
+      "execution_stream": "Recent Clinical Records Stream",
+      "asset_distribution": "Strategic Distribution & Reports"
+    }
+  },
+  "Navigation": {
+    "dashboard": "Dashboard",
+    "consulting": "Clinical & Consulting",
+    "patients": "Patients",
+    "appointments": "Appointments",
+    "clinicalReports": "Clinical Reports",
+    "team": "Consulting Team",
+    "analytics": "Analytics & Audit",
+    "administration": "Administration",
+    "clients": "Clients & Partners",
+    "users": "System Users",
+    "settings": "Settings"
   },
   "Landing": {
     "badge": "Certified Health, Security & Privacy Platform",
@@ -156,6 +198,11 @@
       "AUDITOR": "Auditor",
       "CLIENT_VIEWER": "Client Viewer"
     }
+  },
+  "UserMenu": {
+    "profile": "Profile",
+    "settings": "Settings",
+    "signOut": "Sign out"
   },
   "Login": {
     "title": "Secure Clinical Access",
