@@ -32,11 +32,25 @@
   "Dashboard": {
     "title": "Comprehensive Clinical Dashboard",
     "subtitle": "Centralized management of patients, multi-specialty records, and financial cash flow.",
+    "specialistTitle": "Specialist Clinical Panel",
+    "specialistSubtitle": "Welcome back, {name}. Here is your assigned patient practice and active clinical records.",
+    "adminTitle": "Executive Administration Dashboard",
+    "adminSubtitle": "Global overview of the multi-specialty practice, financial metrics, and operational audits.",
+    "recentRecordsTitle": "Recent Clinical Records",
+    "noRecords": "No recent clinical records found.",
+    "noPatients": "No patients registered in this view.",
+    "tabs": {
+      "overview": "Global Overview",
+      "psychology": "Psychology & Neurodevelopment",
+      "generalPractice": "General Medicine",
+      "financials": "Financial Ledger",
+      "audits": "Audit Logs"
+    },
     "kpis": {
-      "active_patients": "Active Patients",
-      "clinical_sessions": "Sessions This Month",
-      "monthly_revenue": "Monthly Revenue",
-      "pending_reports": "Pending Reports"
+      "activePatients": "Active Patients",
+      "clinicalSessions": "Sessions This Month",
+      "monthlyRevenue": "Monthly Revenue",
+      "pendingReports": "Pending Reports"
     },
     "sections": {
       "financial_liquidity": "Liquidity & Financial Status",
@@ -45,6 +59,26 @@
       "execution_stream": "Recent Clinical Records Stream",
       "asset_distribution": "Strategic Distribution & Reports"
     }
+  },
+  "Patients": {
+    "title": "Patient Management",
+    "subtitle": "Institutional patient directory, legal identification records, and clinical files.",
+    "searchPlaceholder": "Search by name, document or email...",
+    "filterSpecialty": "All Specialties",
+    "table": {
+      "name": "Patient",
+      "document": "Document",
+      "specialty": "Specialty",
+      "status": "Status",
+      "created": "Registered",
+      "actions": "Actions"
+    },
+    "viewProfile": "View Profile",
+    "emergencyContact": "Emergency Contact",
+    "legalData": "Legal / Tax Data",
+    "clinicalHistory": "Clinical Records History",
+    "noRecords": "No clinical records found for this patient.",
+    "backToList": "← Back to Directory"
   },
   "Navigation": {
     "dashboard": "Dashboard",

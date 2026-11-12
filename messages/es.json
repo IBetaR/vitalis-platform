@@ -32,11 +32,25 @@
   "Dashboard": {
     "title": "Panel Clínico Integral",
     "subtitle": "Gestión centralizada de pacientes, expedientes multi-especialidad y flujo financiero.",
+    "specialistTitle": "Panel Clínico de Especialista",
+    "specialistSubtitle": "Bienvenida, {name}. Aquí tienes tu práctica de pacientes asignados y expedientes activos.",
+    "adminTitle": "Panel de Administración Ejecutiva",
+    "adminSubtitle": "Vista global de la práctica multi-especialidad, métricas financieras y auditorías operativas.",
+    "recentRecordsTitle": "Expedientes Clínicos Recientes",
+    "noRecords": "No se encontraron expedientes clínicos recientes.",
+    "noPatients": "No se encontraron pacientes registrados en esta vista.",
+    "tabs": {
+      "overview": "Vista Global",
+      "psychology": "Psicología y Neurodesarrollo",
+      "generalPractice": "Medicina General",
+      "financials": "Libro Financiero",
+      "audits": "Registros de Auditoría"
+    },
     "kpis": {
-      "active_patients": "Pacientes Activos",
-      "clinical_sessions": "Sesiones este Mes",
-      "monthly_revenue": "Ingresos del Mes",
-      "pending_reports": "Informes Pendientes"
+      "activePatients": "Pacientes Activos",
+      "clinicalSessions": "Sesiones este Mes",
+      "monthlyRevenue": "Ingresos del Mes",
+      "pendingReports": "Informes Pendientes"
     },
     "sections": {
       "financial_liquidity": "Liquidez y Estado Financiero",
@@ -45,6 +59,26 @@
       "execution_stream": "Flujo Reciente de Expedientes",
       "asset_distribution": "Distribución y Reportes Estratégicos"
     }
+  },
+  "Patients": {
+    "title": "Gestión de Pacientes",
+    "subtitle": "Directorio institucional de pacientes, datos legales de identificación y expedientes clínicos.",
+    "searchPlaceholder": "Buscar por nombre, documento o email...",
+    "filterSpecialty": "Todas las especialidades",
+    "table": {
+      "name": "Paciente",
+      "document": "Documento",
+      "specialty": "Especialidad",
+      "status": "Estado",
+      "created": "Registro",
+      "actions": "Acciones"
+    },
+    "viewProfile": "Ver Ficha",
+    "emergencyContact": "Contacto de Emergencia",
+    "legalData": "Datos Legales / Fiscales",
+    "clinicalHistory": "Historial de Expedientes Clínicos",
+    "noRecords": "No se encontraron expedientes clínicos para este paciente.",
+    "backToList": "← Volver al Directorio"
   },
   "Navigation": {
     "dashboard": "Panel Principal",
