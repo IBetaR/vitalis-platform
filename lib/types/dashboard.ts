@@ -1,3 +1,8 @@
+/**
+ * @file dashboard.ts
+ * @description Global TypeScript definitions and Enums for Vitalis Platform.
+ */
+
 export enum Specialty {
   PSYCHOLOGY = "PSYCHOLOGY",
   GENERAL_PRACTICE = "GENERAL_PRACTICE",
@@ -20,7 +25,7 @@ export interface KpiItem {
 }
 
 /**
- * Psychological Report Metadata (Strict adherence to institutional template)
+ * Psychological Report Metadata (Strict adherence to institutional template U.C.V.-F.P.V.)
  */
 export interface PsychologyReportMetadata {
   report_code: string
@@ -70,7 +75,7 @@ export interface ClinicalRecordItem {
   id: string
   patient_id?: string
   patient: string
-  specialty: Specialty | string // Let the enum or fallback flexible for raw DB data
+  specialty: Specialty | string
   session: number
   status: string
   date: string
@@ -96,7 +101,9 @@ export interface PatientItem {
   emergency_contact_relation?: string
   specialty: Specialty | string
   status: string
+  user_id?: string | null
   created_at: string
+  practitioner_ids?: string[] // Opcional para la asignación múltiple desde formularios de Admin
 }
 
 export interface DashboardData {
@@ -104,4 +111,21 @@ export interface DashboardData {
   kpis: KpiItem[]
   recent_records: ClinicalRecordItem[]
   patients: PatientItem[]
+}
+
+export interface PractitionerLicense {
+  id: string
+  practitioner_id: string
+  credential_type: string
+  credential_code: string
+  issuing_body: string
+  jurisdiction: string
+  scope: string
+  issued_date?: string | null
+  expiration_date?: string | null
+  status: "PENDING_VERIFICATION" | "VERIFIED" | "REJECTED" | "EXPIRED"
+  verification_url?: string | null
+  document_url?: string | null
+  verified_at?: string | null
+  verified_by?: string | null
 }

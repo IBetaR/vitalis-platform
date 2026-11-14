@@ -1,10 +1,16 @@
+/**
+ * @file patients-data-table.tsx
+ * @description Patient directory table with search filtering and integrated new patient modal dialog.
+ */
+
 "use client"
 
 import { useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Search, Eye } from "lucide-react"
+import { Search, Eye, UserPlus } from "lucide-react"
 import type { PatientItem } from "@/lib/types/dashboard"
+import { PatientCreateDialog } from "./patient-create-dialog"
 
 interface PatientsDataTableProps {
   patients: PatientItem[]
@@ -13,6 +19,7 @@ interface PatientsDataTableProps {
 export function PatientsDataTable({ patients }: PatientsDataTableProps) {
   const t = useTranslations("Patients")
   const [searchQuery, setSearchQuery] = useState("")
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
 
   const filteredPatients = patients.filter(
     (p) =>
@@ -23,6 +30,7 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
 
   return (
     <div className="space-y-4">
+      {/* Header Toolbar: Search & New Patient Button */}
       <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
         <div className="relative w-full sm:w-96">
           <Search className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
@@ -34,15 +42,26 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
             className="w-full rounded-lg border bg-background py-2 pr-4 pl-9 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
           />
         </div>
-        <div className="text-xs font-medium text-muted-foreground">
-          Total:{" "}
-          <span className="font-bold text-foreground">
-            {filteredPatients.length}
-          </span>{" "}
-          patients
+
+        <div className="flex w-full items-center justify-between gap-4 sm:w-auto sm:justify-end">
+          <div className="text-xs font-medium text-muted-foreground">
+            Total:{" "}
+            <span className="font-bold text-foreground">
+              {filteredPatients.length}
+            </span>{" "}
+            patients
+          </div>
+          <button
+            onClick={() => setIsCreateOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow transition-colors hover:bg-primary/90"
+          >
+            <UserPlus className="h-4 w-4" />
+            New Patient
+          </button>
         </div>
       </div>
 
+      {/* Data Table */}
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -117,6 +136,12 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
           </table>
         </div>
       </div>
+
+      {/* Modal Dialog Component */}
+      <PatientCreateDialog
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+      />
     </div>
   )
 }

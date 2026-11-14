@@ -5,6 +5,19 @@
     "loading": "Loading...",
     "noRecords": "No records found"
   },
+  "Validation": {
+    "required": "This field is required",
+    "invalidEmail": "Invalid email address",
+    "invalidUrl": "Must be a valid URL",
+    "patient": {
+      "nameMin": "Full name must be at least 3 characters",
+      "docNumber": "Invalid document number"
+    },
+    "license": {
+      "codeRequired": "License number or code is required",
+      "issuingBodyRequired": "Issuing body is required"
+    }
+  },
   "DeveloperTeamData": {
     "title": "Development Environment",
     "subtitle": "This is a development environment. Some features may not be fully functional or may be in testing mode.",
@@ -79,6 +92,16 @@
     "clinicalHistory": "Clinical Records History",
     "noRecords": "No clinical records found for this patient.",
     "backToList": "← Back to Directory"
+  },
+  "Licenses": {
+    "title": "Register New Professional Credential",
+    "code": "License Number / Code",
+    "save": "Save Credential",
+    "issuingBody": "Issuing Body",
+    "jurisdiction": "Jurisdiction",
+    "scope": "Legal & Professional Scope",
+    "verificationUrl": "Official Verification URL",
+    "documentUrl": "PDF Document / Certificate URL"
   },
   "Navigation": {
     "dashboard": "Dashboard",

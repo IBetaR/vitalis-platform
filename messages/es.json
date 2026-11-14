@@ -5,17 +5,30 @@
     "loading": "Cargando...",
     "noRecords": "No se encontraron registros"
   },
+  "Validation": {
+    "required": "Este campo es requerido",
+    "invalidEmail": "Correo electrónico inválido",
+    "invalidUrl": "Debe ser una URL válida",
+    "patient": {
+      "nameMin": "El nombre completo debe tener al menos 3 caracteres",
+      "docNumber": "Número de documento inválido"
+    },
+    "license": {
+      "codeRequired": "El número de matrícula o código es requerido",
+      "issuingBodyRequired": "El ente emisor es requerido"
+    }
+  },
   "DeveloperTeamData": {
-    "title": "Development Environment",
-    "subtitle": "This is a development environment. Some features may not be fully functional or may be in testing mode.",
-    "developerNote": "For any issues or feedback, please contact the development team.",
+    "title": "Entorno de Desarrollo",
+    "subtitle": "Este es un entorno de desarrollo. Algunas características pueden no estar completamente operativas o encontrarse en modo de prueba.",
+    "developerNote": "Para cualquier incidencia o comentario, por favor contacte al equipo de desarrollo.",
     "contactEmail": "dev@vitalisplatform.com",
     "contactPhone": "+54 9 11 1234-5678",
-    "core": "Core Development Team",
-    "frontend": "Frontend Development Team",
-    "backend": "Backend Development Team",
-    "qa": "Quality Assurance Team",
-    "devOps": "DevOps & Infrastructure Team"
+    "core": "Equipo de Desarrollo Core",
+    "frontend": "Equipo de Desarrollo Frontend",
+    "backend": "Equipo de Desarrollo Backend",
+    "qa": "Equipo de Aseguramiento de Calidad (QA)",
+    "devOps": "Equipo de DevOps e Infraestructura"
   },
   "Brand": {
     "name": "Vitalis Platform",
@@ -26,19 +39,19 @@
     "getStarted": "Acceso Clínico"
   },
   "SiteFooter": {
-    "tagline": "Plataforma tecnológica para gestión clínica, psicología y salud integral con los más altos estándares de seguridad y privacidad.",
+    "tagline": "Plataforma tecnológica para gestión clínica, psicología y salud integral con máxima seguridad y privacidad.",
     "developedBy": "Desarrollado por"
   },
   "Dashboard": {
     "title": "Panel Clínico Integral",
     "subtitle": "Gestión centralizada de pacientes, expedientes multi-especialidad y flujo financiero.",
-    "specialistTitle": "Panel Clínico de Especialista",
-    "specialistSubtitle": "Bienvenida, {name}. Aquí tienes tu práctica de pacientes asignados y expedientes activos.",
+    "specialistTitle": "Panel Clínico del Especialista",
+    "specialistSubtitle": "Bienvenido/a, {name}. Aquí tienes tu práctica de pacientes asignados y registros clínicos activos.",
     "adminTitle": "Panel de Administración Ejecutiva",
     "adminSubtitle": "Vista global de la práctica multi-especialidad, métricas financieras y auditorías operativas.",
-    "recentRecordsTitle": "Expedientes Clínicos Recientes",
-    "noRecords": "No se encontraron expedientes clínicos recientes.",
-    "noPatients": "No se encontraron pacientes registrados en esta vista.",
+    "recentRecordsTitle": "Registros Clínicos Recientes",
+    "noRecords": "No se encontraron registros clínicos recientes.",
+    "noPatients": "No hay pacientes registrados en esta vista.",
     "tabs": {
       "overview": "Vista Global",
       "psychology": "Psicología y Neurodesarrollo",
@@ -48,55 +61,65 @@
     },
     "kpis": {
       "activePatients": "Pacientes Activos",
-      "clinicalSessions": "Sesiones este Mes",
-      "monthlyRevenue": "Ingresos del Mes",
+      "clinicalSessions": "Sesiones Este Mes",
+      "monthlyRevenue": "Ingresos Mensuales",
       "pendingReports": "Informes Pendientes"
     },
     "sections": {
       "financial_liquidity": "Liquidez y Estado Financiero",
-      "clinical_intake": "Admisión y Productividad Clínica",
-      "critical_attention": "Alertas y Seguimiento Prioritario",
-      "execution_stream": "Flujo Reciente de Expedientes",
-      "asset_distribution": "Distribución y Reportes Estratégicos"
+      "clinical_intake": "Ingreso Clínico y Productividad",
+      "critical_attention": "Atención Crítica Requerida",
+      "execution_stream": "Flujo de Registros Clínicos Recientes",
+      "asset_distribution": "Distribución Estratégica e Informes"
     }
   },
   "Patients": {
     "title": "Gestión de Pacientes",
-    "subtitle": "Directorio institucional de pacientes, datos legales de identificación y expedientes clínicos.",
-    "searchPlaceholder": "Buscar por nombre, documento o email...",
-    "filterSpecialty": "Todas las especialidades",
+    "subtitle": "Directorio institucional de pacientes, registros de identificación legal y expedientes clínicos.",
+    "searchPlaceholder": "Buscar por nombre, documento o correo...",
+    "filterSpecialty": "Todas las Especialidades",
     "table": {
       "name": "Paciente",
       "document": "Documento",
       "specialty": "Especialidad",
       "status": "Estado",
-      "created": "Registro",
+      "created": "Registrado",
       "actions": "Acciones"
     },
-    "viewProfile": "Ver Ficha",
+    "viewProfile": "Ver Perfil",
     "emergencyContact": "Contacto de Emergencia",
     "legalData": "Datos Legales / Fiscales",
     "clinicalHistory": "Historial de Expedientes Clínicos",
-    "noRecords": "No se encontraron expedientes clínicos para este paciente.",
+    "noRecords": "No se encontraron registros clínicos para este paciente.",
     "backToList": "← Volver al Directorio"
+  },
+  "Licenses": {
+    "title": "Registrar Nueva Credencial Profesional",
+    "code": "Número de Matrícula / Código",
+    "save": "Guardar Credencial",
+    "issuingBody": "Ente Emisor",
+    "jurisdiction": "Jurisdicción",
+    "scope": "Alcance Legal y Profesional",
+    "verificationUrl": "URL de Verificación Oficial",
+    "documentUrl": "URL del Documento PDF / Constancia"
   },
   "Navigation": {
     "dashboard": "Panel Principal",
     "consulting": "Clínica y Consultoría",
     "patients": "Pacientes",
-    "appointments": "Citas y Agenda",
+    "appointments": "Citas",
     "clinicalReports": "Informes Clínicos",
     "team": "Equipo de Consultoría",
     "analytics": "Analítica y Auditoría",
     "administration": "Administración",
-    "clients": "Clientes y Entidades",
+    "clients": "Clientes y Socios",
     "users": "Usuarios del Sistema",
     "settings": "Configuración"
   },
   "Landing": {
     "badge": "Plataforma Certificada de Salud, Seguridad y Privacidad",
-    "headline": "Gestión clínica avanzada, citas y trazabilidad con gobernanza internacional de datos",
-    "subheadline": "Optimice la atención al paciente, automatice informes psicológicos y salvaguarde la confidencialidad médica con cifrado AES-256 y Row-Level Security (RLS).",
+    "headline": "Gestión clínica avanzada, citas y trazabilidad con gobernanza de datos internacional",
+    "subheadline": "Optimiza la atención al paciente, automatiza informes clínicos y resguarda la confidencialidad médica con cifrado AES-256 y estrictas políticas de Row-Level Security (RLS).",
     "ctaPrimary": "Acceder al Sistema",
     "ctaSecondary": "Explorar Módulos",
     "features": {
@@ -106,15 +129,15 @@
       },
       "calendarSync": {
         "title": "Agenda y Google Calendar",
-        "description": "Programación de citas con notificaciones automatizadas y enlaces encriptados de Google Meet."
+        "description": "Programación de citas con notificaciones automatizadas y enlaces cifrados de Google Meet."
       },
       "clinicalReports": {
         "title": "Informes Automatizados",
-        "description": "Plantillas de Google Docs vinculadas con códigos correlativos únicos y controles de auditoría."
+        "description": "Plantillas de Google Docs vinculadas con códigos correlativos únicos y controles de pista de auditoría."
       },
       "securityPrivacy": {
         "title": "Gestión de Seguridad y Privacidad",
-        "description": "Cifrado de extremo a extremo, RLS en Supabase, listas blancas de base de datos y cumplimiento normativo."
+        "description": "Cifrado de extremo a extremo, RLS de Supabase, listas blancas en base de datos y cumplimiento total con estándares internacionales de salud."
       },
       "neuroDevelopment": {
         "title": "Área de Neurodesarrollo",
@@ -122,7 +145,7 @@
       },
       "corporateHr": {
         "title": "Consultoría Organizacional",
-        "description": "Procesos de selección, Assessment Centers, perfil de cargos y evaluación de personal con seguridad de datos empresariales."
+        "description": "Procesos de selección, Assessment Centers, perfilamiento de puestos y evaluación de personal con seguridad de datos empresarial."
       },
       "adultPsychotherapy": {
         "title": "Psicoterapia de Adultos",
@@ -130,23 +153,23 @@
       },
       "multiSpecialty": {
         "title": "Escalable y Modular",
-        "description": "Construido inicialmente para psicología y fácilmente ampliable a medicina general con arquitectura Zero Trust."
+        "description": "Diseñado inicialmente para psicología y fácilmente ampliable a medicina general con arquitectura Zero Trust."
       }
     },
     "highlights": {
       "sectionTitle": "Nuestros 4 Frentes de Consultoría y Salud",
       "sectionSubtitle": "Enfoque integral respaldado por sólida experiencia clínica y rigurosos estándares de seguridad y privacidad.",
       "clinical": {
-        "title": "Infantojuvenil, Educativo y Neurodesarrollo",
-        "description": "Atención especializada para niños y adolescentes enfocada en la inclusión y neurodiversidad.",
+        "title": "Infantil, Educativo y Neurodesarrollo",
+        "description": "Atención especializada para niños y adolescentes enfocada en la inclusión y la neurodiversidad.",
         "p1": "Evaluación diagnóstica (TEA, TDAH, Dislexia)",
         "p2": "Apoyo a la inclusión escolar y adaptaciones curriculares"
       },
       "organizational": {
-        "title": "Organizacional y Reclutamiento (RRHH)",
-        "description": "Soluciones de talento para corporaciones, ministerios e instituciones de alta demanda.",
+        "title": "Organizacional y Selección (RRHH)",
+        "description": "Soluciones de talento para corporaciones, ministerios e instituciones de alta exigencia.",
         "p1": "Assessment Centers y entrevistas por competencias",
-        "p2": "Perfiles de puesto y evaluaciones de ascenso"
+        "p2": "Perfilamiento de cargos y evaluaciones de ascenso"
       },
       "psychotherapy": {
         "title": "Psicoterapia de Adultos y Bienestar",
@@ -156,7 +179,7 @@
       },
       "social": {
         "title": "Consultoría Social y Penitenciaria",
-        "description": "Intervención socioeducativa y valoraciones en contextos vulnerables.",
+        "description": "Intervención socioeducativa y evaluaciones en contextos de vulnerabilidad.",
         "p1": "Psicodiagnóstico forense y seguimiento",
         "p2": "Talleres de prevención y programas de apoyo"
       }
@@ -165,13 +188,13 @@
       "title": "Cómo Funciona Vitalis Platform",
       "subtitle": "Un ecosistema tecnológico diseñado para optimizar el tiempo del especialista garantizando absoluta privacidad de datos.",
       "step1Title": "Pacientes y Expedientes",
-      "step1Desc": "Gestión centralizada de fichas e historias clínicas bajo estrictas normativas de confidencialidad.",
+      "step1Desc": "Gestión centralizada de expedientes e historias de pacientes bajo estrictas normativas de confidencialidad.",
       "step2Title": "Agenda y Google Meet",
       "step2Desc": "Programación de citas con sincronización segura de calendario y notificaciones.",
       "step3Title": "Informes Clínicos",
       "step3Desc": "Generación automatizada de informes mediante plantillas con trazabilidad única.",
-      "step4Title": "Seguridad y Privacidad RLS",
-      "step4Desc": "Protección absoluta de datos médicos y financieros vía Supabase y estrictas políticas RLS.",
+      "step4Title": "Seguridad RLS y Privacidad",
+      "step4Desc": "Protección absoluta de datos médicos y financieros mediante Supabase y estrictas políticas RLS.",
       "ctaAccess": "Acceder a la Plataforma"
     }
   },
@@ -188,10 +211,10 @@
     "title": "Liderazgo y Dirección de Consultoría",
     "subtitle": "Trayectoria profesional y respaldo académico de la Lic. María Eugenia Betancourt Rangel.",
     "pageTitle": "Equipo de Consultoría y Liderazgo",
-    "pageSubtitle": "Conozca la trayectoria profesional y el respaldo académico de nuestra dirección principal.",
+    "pageSubtitle": "Conoce la trayectoria profesional y el respaldo académico de nuestra dirección principal.",
     "leadRole": "Psicóloga Principal y Directora de Consultoría",
-    "leadBio": "Especialista en psicología educativa, práctica clínica infantil, neurodesarrollo y selección de talento organizacional con amplia trayectoria institucional respaldada por la UCV y USB.",
-    "academicTitle": "Formación Académica",
+    "leadBio": "Especialista en psicología educativa, clínica infantil, neurodesarrollo y selección de talento organizacional con amplia trayectoria institucional respaldada por UCV y USB.",
+    "academicTitle": "Respaldo Académico",
     "experienceTitle": "Áreas de Experiencia Destacadas"
   },
   "Reports": {
@@ -200,7 +223,7 @@
   },
   "Metadata": {
     "title": "Vitalis Platform — Consultoría, Salud Integral y Privacidad",
-    "description": "Plataforma tecnológica para gestión clínica, psicología y salud integral con sincronización de Google Calendar, informes automatizados y seguridad robusta."
+    "description": "Plataforma tecnológica para gestión clínica, psicología y salud integral con sincronización de Google Calendar, informes automatizados y robusta seguridad."
   },
   "Users": {
     "form": {
@@ -221,16 +244,16 @@
       "saveChanges": "Guardar Cambios",
       "create": "Crear Usuario",
       "errors": {
-        "saveFailed": "Fallo al guardar el registro del usuario."
+        "saveFailed": "Error al guardar el registro de usuario."
       }
     },
     "roles": {
       "SYSTEM_ADMIN": "Administrador del Sistema",
       "CLINICAL_DIRECTOR": "Director Clínico",
-      "PSYCHOLOGIST": "Psicólogo / Especialista",
+      "PSYCHOLOGIST": "Psicólogo/a",
       "CLINICAL_ASSISTANT": "Asistente Clínico",
       "AUDITOR": "Auditor",
-      "CLIENT_VIEWER": "Visor de Clientes"
+      "CLIENT_VIEWER": "Visualizador / Cliente"
     }
   },
   "UserMenu": {
@@ -240,7 +263,7 @@
   },
   "Login": {
     "title": "Acceso Clínico Seguro",
-    "subtitle": "Inicie sesión para acceder a sus citas, pacientes e informes clínicos bajo autenticación encriptada y protegida.",
+    "subtitle": "Inicia sesión para acceder a tus citas, pacientes e informes clínicos bajo autenticación cifrada y protegida.",
     "backToHome": "Volver al inicio",
     "continueWithGoogle": "Continuar con Google",
     "orContinueWith": "O continuar con",
@@ -248,26 +271,26 @@
     "emailPlaceholder": "doctor@vitalis.com",
     "password": "Contraseña",
     "passwordPlaceholder": "••••••••",
-    "forgot": "¿Olvidó su contraseña?",
+    "forgot": "¿Olvidaste tu contraseña?",
     "remember": "Recordarme por 30 días",
     "signIn": "Iniciar sesión",
     "signingIn": "Iniciando sesión..."
   },
   "Auth": {
     "forgotPasswordTitle": "Recuperar Contraseña",
-    "forgotPasswordHeading": "¿Olvidó su contraseña?",
-    "forgotPasswordSubheading": "Ingrese su dirección de correo electrónico y le enviaremos un enlace seguro y encriptado para restablecer sus credenciales.",
+    "forgotPasswordHeading": "¿Olvidaste tu contraseña?",
+    "forgotPasswordSubheading": "Ingresa tu correo electrónico y te enviaremos un enlace cifrado seguro para restablecer tus credenciales.",
     "email": "Correo electrónico",
     "sendResetInstructions": "Enviar instrucciones de restablecimiento",
     "sendingResetLink": "Enviando enlace...",
     "backToLogin": "Volver al inicio de sesión",
-    "checkYourEmail": "Revise su correo electrónico",
-    "resetEmailSentDescription": "Si su correo está registrado y autorizado en la base de datos de la práctica, hemos enviado un enlace seguro de restablecimiento a su bandeja de entrada.",
-    "whitelistNotice": "El acceso a Vitalis Platform está gobernado por estrictas políticas RLS, listas blancas en base de datos y control de acceso basado en roles."
+    "checkYourEmail": "Revisa tu correo",
+    "resetEmailSentDescription": "Si tu correo está registrado y autorizado en la base de datos de la práctica, hemos enviado un enlace seguro de restablecimiento a tu bandeja de entrada.",
+    "whitelistNotice": "El acceso a Vitalis Platform está regido por estrictas políticas RLS, listas blancas de base de datos y control de acceso basado en roles."
   },
   "AuthPanel": {
     "headline": "Salud Integral, Seguridad y Gobernanza Clínica",
-    "subheadline": "Control multi-frente de pacientes, sincronización de agenda e informes psicológicos con privacidad garantizada.",
+    "subheadline": "Control seguro de pacientes multi-frente, sincronización de calendarios e informes psicológicos con privacidad garantizada.",
     "highlights": {
       "patientManagement": {
         "title": "Gestión de Pacientes",
@@ -275,18 +298,18 @@
       },
       "calendarSync": {
         "title": "Sincronización con Google Calendar",
-        "description": "Programación fluida de citas con enlaces automáticos y seguros de Google Meet."
+        "description": "Programación fluida de citas con enlaces de Google Meet automatizados y seguros."
       },
       "clinicalReports": {
         "title": "Informes Automatizados",
-        "description": "Plantillas de Google Docs vinculadas con códigos correlativos únicos y pistas de auditoría."
+        "description": "Plantillas de Google Docs vinculadas con códigos correlativos únicos de paciente y pistas de auditoría."
       }
     },
     "region": "Nodo Clínico Seguro / Buenos Aires"
   },
   "AuthRecoveryPanel": {
     "headline": "Seguridad Clínica y Privacidad de Datos",
-    "subheadline": "Rigurosa gobernanza clínica, registros médicos cifrados y estrictos controles de acceso RLS protegiendo cada sesión.",
+    "subheadline": "Gobernanza clínica rigurosa, registros de pacientes cifrados y estrictos controles de acceso RLS protegiendo cada sesión.",
     "highlights": {
       "infrastructure": {
         "title": "Cifrado de Extremo a Extremo",
@@ -294,13 +317,13 @@
       },
       "whitelisting": {
         "title": "Listas Blancas de Base de Datos",
-        "description": "Verificación estricta de profesionales de la salud y especialistas autorizados."
+        "description": "Verificación estricta de prestadores de salud y especialistas autorizados."
       },
       "rbac": {
-        "title": "Control de Acceso por Roles (RBAC)",
+        "title": "Acceso Basado en Roles (RBAC)",
         "description": "Permisos granulares para directores clínicos, psicólogos y personal autorizado."
       }
     },
-    "region": "Nodo Seguro / TLS 1.3"
+    "region": "Nodo Asegurado / TLS 1.3"
   }
 }

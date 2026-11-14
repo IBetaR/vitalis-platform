@@ -1,10 +1,15 @@
+/**
+ * @file patients-server.ts
+ * @description Server-side Supabase API service for fetching patients with diagnostic logging.
+ */
+
 import "server-only"
 import { createClient } from "@/lib/supabase/server"
 import type {
-  PatientItem,
   ClinicalRecordItem,
-  PsychologyReportMetadata,
   GeneralOrOdontologyMetadata,
+  PatientItem,
+  PsychologyReportMetadata,
 } from "@/lib/types/dashboard"
 
 interface RawPatientRow {
@@ -21,9 +26,9 @@ interface RawPatientRow {
   emergency_contact_relation?: string | null
   specialty?: string | null
   status?: string | null
+  user_id?: string | null
   created_at?: string | null
 }
-
 interface RawRecordRow {
   id: string
   patient_id: string
@@ -44,24 +49,53 @@ export async function getPatientsServer(
   const isAdminOrDirector =
     userRole === "SYSTEM_ADMIN" || userRole === "CLINICAL_DIRECTOR"
 
+  console.log(
+    `[DEBUG getPatientsServer] User ID: ${userId}, Role: ${userRole}, IsAdmin: ${isAdminOrDirector}`
+  )
+
   let query = supabase
     .from("patients")
     .select("*")
     .order("created_at", { ascending: false })
 
   if (!isAdminOrDirector) {
-    const { data: assignments } = await supabase
+    const { data: assignments, error: assignError } = await supabase
       .from("patient_assignments")
       .select("patient_id")
       .eq("practitioner_id", userId)
 
+    console.log(
+      `[DEBUG getPatientsServer] Assignments for practitioner:`,
+      assignments,
+      assignError
+    )
+
     const patientIds = (assignments || []).map((a) => a.patient_id)
-    if (patientIds.length === 0) return []
+    if (patientIds.length === 0) {
+      console.log(
+        `[DEBUG getPatientsServer] No patient assignments found for non-admin user. Returning []`
+      )
+      return []
+    }
     query = query.in("id", patientIds)
   }
 
   const { data, error } = await query
-  if (error || !data) return []
+
+  if (error) {
+    console.error(
+      "[DEBUG getPatientsServer] Supabase Query Error:",
+      JSON.stringify(error, null, 2)
+    )
+    return []
+  }
+
+  console.log(
+    `[DEBUG getPatientsServer] Raw patients fetched from DB:`,
+    data?.length || 0
+  )
+
+  if (!data || data.length === 0) return []
 
   const rawPatients = data as RawPatientRow[]
 
@@ -79,6 +113,7 @@ export async function getPatientsServer(
     emergency_contact_relation: p.emergency_contact_relation || undefined,
     specialty: p.specialty || "PSYCHOLOGY",
     status: p.status || "ACTIVE",
+    user_id: p.user_id || undefined,
     created_at: p.created_at || new Date().toISOString(),
   }))
 }
