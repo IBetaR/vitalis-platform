@@ -1,6 +1,6 @@
 /**
  * @file patients-server.ts
- * @description Server-side Supabase API service for fetching patients with diagnostic logging.
+ * @description Server-side Supabase API service for fetching patients with diagnostic logging and full column mapping.
  */
 
 import "server-only"
@@ -21,6 +21,7 @@ interface RawPatientRow {
   email?: string | null
   phone?: string | null
   address?: string | null
+  date_of_birth?: string | null
   emergency_contact_name?: string | null
   emergency_contact_phone?: string | null
   emergency_contact_relation?: string | null
@@ -29,6 +30,7 @@ interface RawPatientRow {
   user_id?: string | null
   created_at?: string | null
 }
+
 interface RawRecordRow {
   id: string
   patient_id: string
@@ -108,6 +110,7 @@ export async function getPatientsServer(
     email: p.email || undefined,
     phone: p.phone || undefined,
     address: p.address || undefined,
+    date_of_birth: p.date_of_birth || undefined,
     emergency_contact_name: p.emergency_contact_name || undefined,
     emergency_contact_phone: p.emergency_contact_phone || undefined,
     emergency_contact_relation: p.emergency_contact_relation || undefined,
@@ -144,6 +147,7 @@ export async function getPatientByIdServer(
     email: rawPatient.email || undefined,
     phone: rawPatient.phone || undefined,
     address: rawPatient.address || undefined,
+    date_of_birth: rawPatient.date_of_birth || undefined,
     emergency_contact_name: rawPatient.emergency_contact_name || undefined,
     emergency_contact_phone: rawPatient.emergency_contact_phone || undefined,
     emergency_contact_relation:

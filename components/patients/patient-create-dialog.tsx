@@ -1,6 +1,6 @@
 /**
  * @file patient-create-dialog.tsx
- * @description Interactive mobile-first modal dialog for registering new patients with dynamic practitioner assignment.
+ * @description Dialog component for creating or updating patient records with all schema fields.
  */
 
 "use client"
@@ -10,14 +10,24 @@ import { useForm, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
-import { UserPlus, Loader2, X, Stethoscope } from "lucide-react"
+import {
+  UserPlus,
+  UserCog,
+  Loader2,
+  X,
+  Stethoscope,
+  ShieldAlert,
+} from "lucide-react"
 
-import { Specialty } from "@/lib/types/dashboard"
+import { Specialty, PatientItem } from "@/lib/types/dashboard"
 import {
   createPatientFormSchema,
   PatientFormValues,
 } from "@/lib/schemas/patient"
-import { createPatientClient } from "@/lib/api/patients-client"
+import {
+  createPatientClient,
+  updatePatientClient,
+} from "@/lib/api/patients-client"
 import { createServerClient } from "@/lib/supabase/client"
 
 interface PractitionerOption {
@@ -30,11 +40,13 @@ interface PractitionerOption {
 interface PatientCreateDialogProps {
   isOpen: boolean
   onClose: () => void
+  patientToEdit?: PatientItem | null
 }
 
 export function PatientCreateDialog({
   isOpen,
   onClose,
+  patientToEdit,
 }: PatientCreateDialogProps) {
   const t = useTranslations()
   const [loading, setLoading] = useState(false)
@@ -43,6 +55,7 @@ export function PatientCreateDialog({
   const [practitioners, setPractitioners] = useState<PractitionerOption[]>([])
   const router = useRouter()
 
+  const isEditMode = Boolean(patientToEdit)
   const schema = createPatientFormSchema((key) => t(key))
 
   const {
@@ -60,16 +73,44 @@ export function PatientCreateDialog({
     },
   })
 
-  // 1. Verificar si el usuario es Admin/Head y cargar la lista de especialistas
   useEffect(() => {
     if (!isOpen) return
+
+    if (patientToEdit) {
+      reset({
+        full_name: patientToEdit.full_name,
+        document_type: patientToEdit.document_type || "DNI",
+        document_number: patientToEdit.document_number,
+        tax_id: patientToEdit.tax_id || "",
+        email: patientToEdit.email || "",
+        phone: patientToEdit.phone || "",
+        address: patientToEdit.address || "",
+        date_of_birth: patientToEdit.date_of_birth || "",
+        emergency_contact_name: patientToEdit.emergency_contact_name || "",
+        emergency_contact_phone: patientToEdit.emergency_contact_phone || "",
+        emergency_contact_relation:
+          patientToEdit.emergency_contact_relation || "",
+        specialty:
+          (patientToEdit.specialty as Specialty) || Specialty.PSYCHOLOGY,
+        status:
+          (patientToEdit.status as "ACTIVE" | "INACTIVE" | "ARCHIVED") ||
+          "ACTIVE",
+        practitioner_ids: [],
+      })
+    } else {
+      reset({
+        document_type: "DNI",
+        specialty: Specialty.PSYCHOLOGY,
+        status: "ACTIVE",
+        practitioner_ids: [],
+      })
+    }
 
     const fetchSessionAndPractitioners = async () => {
       const supabase = createServerClient()
       const {
         data: { user },
       } = await supabase.auth.getUser()
-
       if (!user) return
 
       const { data: profile } = await supabase
@@ -85,7 +126,7 @@ export function PatientCreateDialog({
 
       setIsAdminOrHead(adminOrHead)
 
-      if (adminOrHead) {
+      if (adminOrHead && !isEditMode) {
         const { data: staffData } = await supabase
           .from("profiles")
           .select("id, full_name, role, specialty")
@@ -97,14 +138,12 @@ export function PatientCreateDialog({
             "CLINICAL_ASSISTANT",
           ])
 
-        if (staffData) {
-          setPractitioners(staffData)
-        }
+        if (staffData) setPractitioners(staffData)
       }
     }
 
     fetchSessionAndPractitioners()
-  }, [isOpen])
+  }, [isOpen, patientToEdit, reset, isEditMode])
 
   if (!isOpen) return null
 
@@ -112,11 +151,17 @@ export function PatientCreateDialog({
     setLoading(true)
     setServerError(null)
 
-    const res = await createPatientClient(values)
+    let res
+    if (isEditMode && patientToEdit) {
+      res = await updatePatientClient(patientToEdit.id, values)
+    } else {
+      res = await createPatientClient(values)
+    }
+
     setLoading(false)
 
     if (!res.success) {
-      setServerError(res.error || "Failed to register patient record.")
+      setServerError(res.error || "Failed to process patient record.")
       return
     }
 
@@ -127,12 +172,16 @@ export function PatientCreateDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border bg-card shadow-xl">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border bg-card shadow-xl">
         <div className="flex items-center justify-between border-b px-6 py-4">
           <div className="flex items-center gap-2">
-            <UserPlus className="h-5 w-5 text-primary" />
+            {isEditMode ? (
+              <UserCog className="h-5 w-5 text-primary" />
+            ) : (
+              <UserPlus className="h-5 w-5 text-primary" />
+            )}
             <h3 className="text-lg font-bold text-foreground">
-              {t("Patients.title")}
+              {isEditMode ? "Edit Patient Record" : t("Patients.title")}
             </h3>
           </div>
           <button
@@ -154,6 +203,7 @@ export function PatientCreateDialog({
           )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* Nombre Completo */}
             <div className="space-y-1.5 sm:col-span-2">
               <label className="font-medium text-foreground">
                 {t("Patients.table.name")} *
@@ -170,6 +220,7 @@ export function PatientCreateDialog({
               )}
             </div>
 
+            {/* Document Type */}
             <div className="space-y-1.5">
               <label className="font-medium text-foreground">
                 Document Type *
@@ -184,6 +235,7 @@ export function PatientCreateDialog({
               </select>
             </div>
 
+            {/* Document Number */}
             <div className="space-y-1.5">
               <label className="font-medium text-foreground">
                 Document Number *
@@ -200,6 +252,31 @@ export function PatientCreateDialog({
               )}
             </div>
 
+            {/* Tax ID */}
+            <div className="space-y-1.5">
+              <label className="font-medium text-foreground">
+                Tax ID / CUIT
+              </label>
+              <input
+                {...register("tax_id")}
+                placeholder="e.g. 20-35123456-3"
+                className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+              />
+            </div>
+
+            {/* Date of Birth */}
+            <div className="space-y-1.5">
+              <label className="font-medium text-foreground">
+                Date of Birth
+              </label>
+              <input
+                type="date"
+                {...register("date_of_birth")}
+                className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+              />
+            </div>
+
+            {/* Email */}
             <div className="space-y-1.5">
               <label className="font-medium text-foreground">
                 Email Address
@@ -212,6 +289,7 @@ export function PatientCreateDialog({
               />
             </div>
 
+            {/* Phone */}
             <div className="space-y-1.5">
               <label className="font-medium text-foreground">
                 Phone Number
@@ -223,6 +301,7 @@ export function PatientCreateDialog({
               />
             </div>
 
+            {/* Address */}
             <div className="space-y-1.5 sm:col-span-2">
               <label className="font-medium text-foreground">
                 Home Address
@@ -234,6 +313,7 @@ export function PatientCreateDialog({
               />
             </div>
 
+            {/* Specialty & Status */}
             <div className="space-y-1.5">
               <label className="font-medium text-foreground">
                 {t("Patients.table.specialty")} *
@@ -265,16 +345,53 @@ export function PatientCreateDialog({
               </select>
             </div>
 
-            {isAdminOrHead && (
+            {/* Emergency Contact Section */}
+            <div className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 sm:col-span-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-destructive">
+                <ShieldAlert className="h-4 w-4" />
+                Emergency Contact Details
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-muted-foreground">
+                    Contact Name
+                  </label>
+                  <input
+                    {...register("emergency_contact_name")}
+                    placeholder="e.g. María Rangel"
+                    className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-muted-foreground">
+                    Relation
+                  </label>
+                  <input
+                    {...register("emergency_contact_relation")}
+                    placeholder="e.g. Mother / Spouse"
+                    className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-muted-foreground">
+                    Contact Phone
+                  </label>
+                  <input
+                    {...register("emergency_contact_phone")}
+                    placeholder="+54 9 362..."
+                    className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Practitioner Assignment (Admin/Head on Create) */}
+            {isAdminOrHead && !isEditMode && (
               <div className="space-y-2 rounded-xl border bg-muted/30 p-4 sm:col-span-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-primary">
                   <Stethoscope className="h-4 w-4" />
                   Assign Practitioners (Optional)
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Select one or more specialists to associate with this patient.
-                  If none are selected, you will be assigned by default.
-                </p>
                 <div className="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto p-1 sm:grid-cols-2">
                   {practitioners.map((prac) => (
                     <label
@@ -292,8 +409,7 @@ export function PatientCreateDialog({
                           {prac.full_name}
                         </span>
                         <span className="text-[10px] text-muted-foreground uppercase">
-                          {prac.role}{" "}
-                          {prac.specialty ? `• ${prac.specialty}` : ""}
+                          {prac.role}
                         </span>
                       </div>
                     </label>
@@ -317,7 +433,7 @@ export function PatientCreateDialog({
               className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {t("Common.save")}
+              {isEditMode ? "Save Changes" : t("Common.save")}
             </button>
           </div>
         </form>

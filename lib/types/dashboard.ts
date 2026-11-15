@@ -96,6 +96,7 @@ export interface PatientItem {
   email?: string
   phone?: string
   address?: string
+  date_of_birth?: string | null
   emergency_contact_name?: string
   emergency_contact_phone?: string
   emergency_contact_relation?: string
@@ -103,7 +104,7 @@ export interface PatientItem {
   status: string
   user_id?: string | null
   created_at: string
-  practitioner_ids?: string[] // Opcional para la asignación múltiple desde formularios de Admin
+  practitioner_ids?: string[]
 }
 
 export interface DashboardData {

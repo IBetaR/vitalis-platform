@@ -1,6 +1,6 @@
 /**
  * @file patients-client.ts
- * @description Client-side Supabase API service for patient creation and automatic assignment handling.
+ * @description Client-side Supabase API service for patient creation, updating, and automatic assignment handling.
  */
 
 "use client"
@@ -95,6 +95,52 @@ export async function createPatientClient(
       "Warning: Patient created but assignment failed:",
       assignError.message
     )
+  }
+
+  return { success: true, data: patient as PatientItem }
+}
+
+export async function updatePatientClient(
+  patientId: string,
+  values: PatientFormValues
+): Promise<{ success: boolean; error?: string; data?: PatientItem }> {
+  const supabase = createServerClient()
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser()
+  if (authError || !user) {
+    return { success: false, error: "Unauthorized session." }
+  }
+
+  const { data: patient, error: patientError } = await supabase
+    .from("patients")
+    .update({
+      full_name: values.full_name,
+      document_type: values.document_type,
+      document_number: values.document_number,
+      tax_id: values.tax_id || null,
+      email: values.email || null,
+      phone: values.phone || null,
+      address: values.address || null,
+      date_of_birth: values.date_of_birth || null, // <--- Guardado en BD
+      emergency_contact_name: values.emergency_contact_name || null,
+      emergency_contact_phone: values.emergency_contact_phone || null,
+      emergency_contact_relation: values.emergency_contact_relation || null,
+      specialty: values.specialty,
+      status: values.status,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", patientId)
+    .select()
+    .single()
+
+  if (patientError || !patient) {
+    return {
+      success: false,
+      error: patientError?.message || "Failed to update patient record.",
+    }
   }
 
   return { success: true, data: patient as PatientItem }

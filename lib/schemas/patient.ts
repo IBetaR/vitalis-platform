@@ -12,19 +12,16 @@ export function createPatientFormSchema(t: (key: string) => string) {
     document_type: z.string().min(1, t("Validation.required")),
     document_number: z.string().min(5, t("Validation.patient.docNumber")),
     tax_id: z.string().optional(),
-    email: z
-      .string()
-      .email(t("Validation.invalidEmail"))
-      .optional()
-      .or(z.literal("")),
+    email: z.email(t("Validation.invalidEmail")).optional().or(z.literal("")),
     phone: z.string().optional(),
     address: z.string().optional(),
+    date_of_birth: z.string().optional(), // <--- Añadido
     emergency_contact_name: z.string().optional(),
     emergency_contact_phone: z.string().optional(),
     emergency_contact_relation: z.string().optional(),
     specialty: z.enum(Specialty),
     status: z.enum(["ACTIVE", "INACTIVE", "ARCHIVED"]).default("ACTIVE"),
-    practitioner_ids: z.array(z.string()).optional(), // Permite asignación múltiple por admin/jefes
+    practitioner_ids: z.array(z.string()).optional(),
   })
 }
 

@@ -1,9 +1,15 @@
+/**
+ * @file page.tsx
+ * @description Server Component for patient detail view with edit capabilities.
+ */
+
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getUserById } from "@/lib/api/users"
 import { getPatientByIdServer } from "@/lib/api/patients-server"
 import { ClinicalRecordsTabs } from "@/components/patients/clinical-records-tabs"
+import { PatientDetailHeader } from "@/components/patients/patient-detail-header"
 import {
   ArrowLeft,
   FileText,
@@ -32,7 +38,7 @@ export default async function PatientDetailPage({
 
   return (
     <div className="mx-auto flex w-full max-w-8xl flex-col gap-4 p-4 sm:gap-6 sm:p-6 lg:p-4">
-      {/* 1. Cabecera Institucional y Datos Resumidos (Compacta) */}
+      {/* 1. Cabecera Institucional, Datos Resumidos y Botón de Edición (Client Wrapper) */}
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
@@ -41,10 +47,14 @@ export default async function PatientDetailPage({
           >
             <ArrowLeft className="h-4 w-4" /> Back to Directory
           </Link>
-          <span className="inline-flex items-center gap-1 self-start rounded-full bg-primary/10 px-3.5 py-1 text-xs font-bold tracking-wide text-primary uppercase sm:self-center">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {patient.specialty}
-          </span>
+          <div className="flex items-center gap-2.5">
+            {/* Componente cliente para manejar el diálogo de edición */}
+            <PatientDetailHeader patient={patient} />
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3.5 py-1 text-xs font-bold tracking-wide text-primary uppercase">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {patient.specialty || "PSYCHOLOGY"}
+            </span>
+          </div>
         </div>
 
         <div className="space-y-1">
@@ -58,7 +68,7 @@ export default async function PatientDetailPage({
           <div className="space-y-0.5">
             <span className="flex items-center gap-1 font-medium text-muted-foreground">
               <CreditCard className="h-3 w-3 text-primary" />{" "}
-              {patient.document_type}
+              {patient.document_type || "DNI"}
             </span>
             <span className="block truncate font-semibold text-foreground">
               {patient.document_number}
