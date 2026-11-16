@@ -1,16 +1,21 @@
-"import client"
+/**
+ * @file clinical-records-tabs.tsx
+ * @description Tabbed interface for navigating and filtering a patient's clinical history across specialties.
+ */
+
 "use client"
 
 import { useState } from "react"
 import { ClinicalRecordViewer } from "@/components/dashboard/clinical-record-viewer"
 import type { ClinicalRecordItem } from "@/lib/types/dashboard"
-import { FileText } from "lucide-react"
+import { FileText, Filter } from "lucide-react"
 
 interface ClinicalRecordsTabsProps {
   records: ClinicalRecordItem[]
 }
 
 export function ClinicalRecordsTabs({ records }: ClinicalRecordsTabsProps) {
+  const [selectedSpecialty, setSelectedSpecialty] = useState<string>("ALL")
   const [activeId, setActiveId] = useState<string>(records[0]?.id || "")
 
   if (records.length === 0) {
@@ -32,14 +37,67 @@ export function ClinicalRecordsTabs({ records }: ClinicalRecordsTabsProps) {
     )
   }
 
-  const activeRecord = records.find((r) => r.id === activeId) || records[0]
+  // Extract unique specialties present for this patient
+  const availableSpecialties = Array.from(
+    new Set(records.map((r) => r.specialty))
+  )
+
+  const filteredRecords =
+    selectedSpecialty === "ALL"
+      ? records
+      : records.filter((r) => r.specialty === selectedSpecialty)
+
+  const activeRecord =
+    filteredRecords.find((r) => r.id === activeId) ||
+    filteredRecords[0] ||
+    records[0]
 
   return (
     <div className="space-y-4">
-      {/* Barra de Pestañas / Selector de Expedientes (Mobile-First scrollable) */}
+      {/* Specialty Filter Bar */}
+      <div className="flex flex-wrap items-center gap-2 border-b pb-3">
+        <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase">
+          <Filter className="h-3.5 w-3.5" /> Specialty Filter:
+        </span>
+        <button
+          onClick={() => {
+            setSelectedSpecialty("ALL")
+            if (records[0]) setActiveId(records[0].id)
+          }}
+          className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
+            selectedSpecialty === "ALL"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-muted text-muted-foreground hover:bg-muted/80"
+          }`}
+        >
+          All ({records.length})
+        </button>
+        {availableSpecialties.map((spec) => {
+          const count = records.filter((r) => r.specialty === spec).length
+          return (
+            <button
+              key={spec}
+              onClick={() => {
+                setSelectedSpecialty(spec)
+                const firstMatch = records.find((r) => r.specialty === spec)
+                if (firstMatch) setActiveId(firstMatch.id)
+              }}
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold uppercase transition-colors ${
+                selectedSpecialty === spec
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-muted text-muted-foreground hover:bg-muted/80"
+              }`}
+            >
+              {spec.replace("_", " ")} ({count})
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Record Session Tabs (Scrollable horizontal bar) */}
       <div className="flex scrollbar-none items-center gap-2 overflow-x-auto border-b pb-2">
-        {records.map((record, index) => {
-          const isActive = record.id === activeId
+        {filteredRecords.map((record, index) => {
+          const isActive = record.id === activeRecord?.id
           return (
             <button
               key={record.id}
@@ -51,7 +109,9 @@ export function ClinicalRecordsTabs({ records }: ClinicalRecordsTabsProps) {
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full ${isActive ? "animate-pulse bg-white" : "bg-primary/50"}`}
+                className={`h-2 w-2 rounded-full ${
+                  isActive ? "animate-pulse bg-white" : "bg-primary/50"
+                }`}
               />
               <span className="font-bold tracking-wider uppercase">
                 {record.specialty}
@@ -65,10 +125,12 @@ export function ClinicalRecordsTabs({ records }: ClinicalRecordsTabsProps) {
         })}
       </div>
 
-      {/* Visor del Expediente Seleccionado */}
-      <div className="w-full rounded-2xl border bg-card p-4 shadow-sm transition-all sm:p-6">
-        <ClinicalRecordViewer record={activeRecord} />
-      </div>
+      {/* Selected Clinical Record Viewer */}
+      {activeRecord && (
+        <div className="w-full rounded-2xl border bg-card p-4 shadow-sm transition-all sm:p-6">
+          <ClinicalRecordViewer record={activeRecord} />
+        </div>
+      )}
     </div>
   )
 }

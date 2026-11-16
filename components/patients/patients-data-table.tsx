@@ -9,7 +9,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Search, Eye, UserPlus } from "lucide-react"
-import type { PatientItem } from "@/lib/types/dashboard"
+import type { PatientItem } from "@/lib/types/patient"
 import { PatientCreateDialog } from "./patient-create-dialog"
 
 interface PatientsDataTableProps {

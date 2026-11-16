@@ -1,10 +1,12 @@
 /**
  * @file page.tsx
- * @description Server Component for patient detail view with edit capabilities.
+ * @description Server Component for patient detail view with edit capabilities and internationalization support.
  */
 
+import "server-only"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getUserById } from "@/lib/api/users"
 import { getPatientByIdServer } from "@/lib/api/patients-server"
@@ -33,22 +35,22 @@ export default async function PatientDetailPage({
   const fullUser = await getUserById(sessionUser.id)
   if (!fullUser) redirect("/login")
 
+  const t = await getTranslations("Patients")
   const { patient, records } = await getPatientByIdServer(id)
   if (!patient) notFound()
 
   return (
-    <div className="mx-auto flex w-full max-w-8xl flex-col gap-4 p-4 sm:gap-6 sm:p-6 lg:p-4">
-      {/* 1. Cabecera Institucional, Datos Resumidos y Botón de Edición (Client Wrapper) */}
+    <div className="max-w-8xl mx-auto flex w-full flex-col gap-4 p-4 sm:gap-6 sm:p-6 lg:p-4">
+      {/* 1. Cabecera Institucional, Datos Resumidos y Botón de Edición */}
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href="/dashboard/patients"
             className="inline-flex w-fit items-center gap-1.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" /> Back to Directory
+            <ArrowLeft className="h-4 w-4" /> {t("backToList")}
           </Link>
           <div className="flex items-center gap-2.5">
-            {/* Componente cliente para manejar el diálogo de edición */}
             <PatientDetailHeader patient={patient} />
             <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3.5 py-1 text-xs font-bold tracking-wide text-primary uppercase">
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -110,7 +112,7 @@ export default async function PatientDetailPage({
 
           <div className="col-span-2 space-y-0.5 rounded-xl border border-destructive/20 bg-muted/40 p-2 sm:col-span-2">
             <span className="flex items-center gap-1 font-bold text-destructive">
-              <Phone className="h-3 w-3" /> Emergency:{" "}
+              <Phone className="h-3 w-3" /> {t("emergencyContact")}:{" "}
               {patient.emergency_contact_name || "N/A"} (
               {patient.emergency_contact_relation || "N/A"})
             </span>
@@ -125,8 +127,7 @@ export default async function PatientDetailPage({
       <div className="w-full space-y-4">
         <div className="flex items-center justify-between px-2">
           <h2 className="flex items-center gap-2 text-lg font-bold text-muted-foreground sm:text-xl">
-            <FileText className="h-5 w-5 text-primary" /> Clinical Records
-            History
+            <FileText className="h-5 w-5 text-primary" /> {t("clinicalHistory")}
           </h2>
           <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
             Total Records:{" "}

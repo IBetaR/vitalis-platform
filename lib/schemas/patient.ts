@@ -4,7 +4,7 @@
  */
 
 import { z } from "zod"
-import { Specialty } from "@/lib/types/dashboard"
+import { Specialty } from "@/lib/types/patient"
 
 export function createPatientFormSchema(t: (key: string) => string) {
   return z.object({

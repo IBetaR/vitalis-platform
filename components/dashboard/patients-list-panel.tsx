@@ -1,7 +1,7 @@
 "use client"
 
 import { useTranslations } from "next-intl"
-import type { PatientItem } from "@/lib/types/dashboard"
+import type { PatientItem } from "@/lib/types/patient"
 
 interface PatientsListPanelProps {
   patients: PatientItem[]

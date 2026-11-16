@@ -6,7 +6,7 @@
 "use client"
 
 import { createServerClient } from "@/lib/supabase/client"
-import type { PatientItem } from "@/lib/types/dashboard"
+import type { PatientItem } from "@/lib/types/patient"
 import type { PatientFormValues } from "@/lib/schemas/patient"
 
 export async function createPatientClient(

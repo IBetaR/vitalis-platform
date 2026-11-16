@@ -8,9 +8,9 @@ import { createClient } from "@/lib/supabase/server"
 import type {
   ClinicalRecordItem,
   GeneralOrOdontologyMetadata,
-  PatientItem,
   PsychologyReportMetadata,
 } from "@/lib/types/dashboard"
+import { PatientItem } from "../types/patient"
 
 interface RawPatientRow {
   id: string
