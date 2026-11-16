@@ -1,3 +1,8 @@
+/**
+ * @file navigation.ts
+ * @description Centralized navigation items and section definitions with role-based access control.
+ */
+
 import {
   Activity,
   CalendarCheck,
@@ -6,7 +11,6 @@ import {
   Settings,
   Users,
   Building2,
-  Brain,
   HeartPulse,
   type LucideIcon,
 } from "lucide-react"
@@ -84,13 +88,6 @@ export const NAV_SECTIONS: NavSection[] = [
         color: "text-teal-700 dark:text-teal-300",
         roles: ["SYSTEM_ADMIN", "CLINICAL_DIRECTOR", "PSYCHOLOGIST"],
       },
-      {
-        titleKey: "team",
-        href: "/dashboard/team",
-        icon: Brain,
-        color: "text-sky-600 dark:text-sky-400",
-        roles: ["SYSTEM_ADMIN", "CLINICAL_DIRECTOR"],
-      },
     ],
   },
   {
@@ -120,14 +117,14 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/dashboard/users",
         icon: HeartPulse,
         color: "text-rose-600 dark:text-rose-400",
-        roles: ["SYSTEM_ADMIN"],
+        roles: ["SYSTEM_ADMIN", "CLINICAL_DIRECTOR"],
       },
       {
         titleKey: "settings",
         href: "/dashboard/settings",
         icon: Settings,
         color: "text-zinc-600 dark:text-zinc-400",
-        roles: ["SYSTEM_ADMIN"],
+        roles: ["SYSTEM_ADMIN", "CLINICAL_DIRECTOR", "PSYCHOLOGIST"],
       },
     ],
   },

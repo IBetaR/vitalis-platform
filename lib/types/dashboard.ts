@@ -3,13 +3,7 @@
  * @description Global TypeScript definitions and Enums for Vitalis Platform.
  */
 
-export enum Specialty {
-  PSYCHOLOGY = "PSYCHOLOGY",
-  GENERAL_PRACTICE = "GENERAL_PRACTICE",
-  ODONTOLOGY = "ODONTOLOGY",
-  PEDIATRICS = "PEDIATRICS",
-  PSYCHIATRY = "PSYCHIATRY",
-}
+import { PatientItem, Specialty } from "./patient"
 
 export interface FinancialSummary {
   total_balance: number
@@ -87,26 +81,6 @@ export interface ClinicalRecordItem {
     | Record<string, unknown>
 }
 
-export interface PatientItem {
-  id: string
-  full_name: string
-  document_type?: string
-  document_number?: string
-  tax_id?: string
-  email?: string
-  phone?: string
-  address?: string
-  date_of_birth?: string | null
-  emergency_contact_name?: string
-  emergency_contact_phone?: string
-  emergency_contact_relation?: string
-  specialty: Specialty | string
-  status: string
-  user_id?: string | null
-  created_at: string
-  practitioner_ids?: string[]
-}
-
 export interface DashboardData {
   financial_summary: FinancialSummary
   kpis: KpiItem[]
@@ -114,19 +88,3 @@ export interface DashboardData {
   patients: PatientItem[]
 }
 
-export interface PractitionerLicense {
-  id: string
-  practitioner_id: string
-  credential_type: string
-  credential_code: string
-  issuing_body: string
-  jurisdiction: string
-  scope: string
-  issued_date?: string | null
-  expiration_date?: string | null
-  status: "PENDING_VERIFICATION" | "VERIFIED" | "REJECTED" | "EXPIRED"
-  verification_url?: string | null
-  document_url?: string | null
-  verified_at?: string | null
-  verified_by?: string | null
-}

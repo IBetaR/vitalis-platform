@@ -1,3 +1,4 @@
+// @file vitalis-platform/lib/api/auth.ts
 "use server"
 
 import { createClient } from "@/lib/supabase/server"

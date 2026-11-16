@@ -13,14 +13,6 @@ export type UserRole =
   | "AUDITOR"
   | "CLIENT_VIEWER"
 
-export type Specialty = 
-  | "PSYCHOLOGY"
-  | "PSYCHIATRY"
-  | "DENTISTRY"
-  | "GENERAL_MEDICINE"
-  | "NEURODEVELOPMENT"
-  | "PEDIATRICS"
-
 export type AuditAction = "SELECT" | "INSERT" | "UPDATE" | "DELETE" | "EXPORT"
 
 // =========================================================================
@@ -41,37 +33,6 @@ export interface UserProfile extends User {
   phone?: string
   isActive?: boolean
   updatedAt?: string
-}
-
-export interface PractitionerSpecialty {
-  id: string
-  practitioner_id: string
-  specialty: Specialty
-  license_number?: string
-  created_at: string
-}
-
-export interface ClinicalRecord {
-  id: string
-  patient_id: string
-  practitioner_id?: string
-  specialty: Specialty
-  session_number: number
-  diagnosis_summary: string
-  clinical_notes: string
-  custom_metadata: Record<string, unknown>
-  created_at: string
-  updated_at: string
-}
-
-export interface FinancialLedger {
-  id: string
-  owner_id: string
-  balance_amount: number
-  currency: string
-  encrypted_metadata?: string
-  created_at: string
-  updated_at: string
 }
 
 export interface SecurityAuditLog {

@@ -1,3 +1,8 @@
+/**
+ * @file users.ts
+ * @description API service for updating user profiles and institutional roles.
+ */
+
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
@@ -66,10 +71,13 @@ export async function createUser(input: {
   email: string
   phone?: string | null
   role: UserRole
+  specialty?: string | null
+  is_department_head?: boolean
   password?: string
 }): Promise<User> {
   const supabase = await createClient()
 
+  // 1. Verify the current user's session and role
   const {
     data: { user: authUser },
     error: userError,
@@ -78,21 +86,22 @@ export async function createUser(input: {
     throw new Error("Unauthorized")
   }
 
+  // 2. Verify strict permissions (Only System Admin or Clinical Director)
   const { data: currentUser } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", authUser.id)
     .single()
 
-  if (currentUser?.role !== "SYSTEM_ADMIN") {
-    throw new Error("Forbidden: Only System Admins can create new users.")
+  if (!currentUser || !["SYSTEM_ADMIN", "CLINICAL_DIRECTOR"].includes(currentUser.role)) {
+    throw new Error("Forbidden: Only System Admins or Clinical Directors can create new users.")
   }
 
   const adminAuthClient = createAdminClient()
-
   const finalPassword =
     input.password || Math.random().toString(36).slice(-8) + "A1!"
 
+  // 3. Create the user in Supabase Auth
   const { data: authData, error: authError } =
     await adminAuthClient.auth.admin.createUser({
       email: input.email,
@@ -104,23 +113,36 @@ export async function createUser(input: {
       },
     })
 
-  if (authError) {
-    console.error("Error creating Auth user:", authError.message)
-    throw new Error(authError.message || "Failed to create user in Auth")
+  if (authError || !authData.user) {
+    console.error("Error creating Auth user:", authError?.message)
+    throw new Error(authError?.message || "Failed to create user in Auth")
   }
 
-  const { data, error } = await supabase
+  const newUserId = authData.user.id
+
+  // 4. Use UPSERT instead of INSERT to avoid errors if the trigger has already created the row
+  const { data: profileData, error: profileError } = await adminAuthClient
     .from("profiles")
-    .select("*")
-    .eq("id", authData.user.id)
+    .upsert({
+      id: newUserId,
+      full_name: input.full_name,
+      email: input.email,
+      phone: input.phone || null,
+      role: input.role,
+      specialty: input.specialty || null,
+      is_department_head: input.is_department_head || false,
+      is_active: true,
+    }, { onConflict: "id" })
+    .select()
     .single()
 
-  if (error) {
-    console.error("Error fetching new user profile:", error.message)
-    throw new Error("Failed to retrieve created user profile")
+  if (profileError) {
+    console.error("Error upserting user profile:", profileError.message)
+    await adminAuthClient.auth.admin.deleteUser(newUserId)
+    throw new Error(`Failed to create user profile: ${profileError.message}`)
   }
 
-  return data as User
+  return profileData as User
 }
 
 export async function updateUser(input: {

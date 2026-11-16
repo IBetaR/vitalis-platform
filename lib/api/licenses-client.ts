@@ -4,7 +4,7 @@
  */
 
 import { createServerClient } from "@/lib/supabase/client"
-import type { PractitionerLicense } from "@/lib/types/dashboard"
+import type { PractitionerLicense } from "@/lib/types/practitioner"
 import type { PractitionerLicenseFormValues } from "@/lib/schemas/license"
 
 export async function getPractitionerLicenses(
