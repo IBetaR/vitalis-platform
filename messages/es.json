@@ -407,5 +407,20 @@
       }
     },
     "region": "Nodo Asegurado / TLS 1.3"
+  },
+  "Appointments": {
+    "title": "Citas y Agenda",
+    "subtitle": "Gestione los horarios de sesiones clínicas, consultas de pacientes y asignaciones de calendario.",
+    "activeSchedule": "Calendario en Vivo",
+    "newAppointment": "Nueva Cita",
+    "searchPlaceholder": "Buscar por paciente o especialista...",
+    "emptyState": {
+      "title": "No hay citas programadas",
+      "description": "Aún no hay sesiones clínicas registradas en el calendario. Comience agendando una nueva cita.",
+      "filteredTitle": "No hay citas coincidentes",
+      "filteredDescription": "Ninguna sesión coincide con sus criterios de búsqueda actuales o filtro de estado.",
+      "clearFilters": "Limpiar Filtros",
+      "scheduleAction": "Agendar Primera Cita"
+    }
   }
 }

@@ -407,5 +407,20 @@
       }
     },
     "region": "Secured Node / TLS 1.3"
+  },
+  "Appointments": {
+    "title": "Appointments & Scheduling",
+    "subtitle": "Manage clinical session schedules, patient consultations, and calendar allocations.",
+    "activeSchedule": "Live Calendar",
+    "newAppointment": "New Appointment",
+    "searchPlaceholder": "Search by patient or specialist...",
+    "emptyState": {
+      "title": "No appointments scheduled",
+      "description": "There are no clinical sessions registered in the calendar yet. Get started by booking a new appointment.",
+      "filteredTitle": "No matching appointments",
+      "filteredDescription": "No sessions match your current search criteria or status filter.",
+      "clearFilters": "Clear Filters",
+      "scheduleAction": "Schedule First Appointment"
+    }
   }
 }
