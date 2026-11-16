@@ -1,10 +1,12 @@
 /**
  * @file clinical-records-server.ts
- * @description Server-side Supabase API service for fetching individual clinical records and handling dynamic practitioner attribution.
+ * @description Server-side Supabase API service for fetching individual clinical records,
+ * decrypting sensitive health data securely, and handling dynamic practitioner attribution.
  */
 
 import "server-only"
 import { createClient } from "@/lib/supabase/server"
+import { decryptClinicalData } from "@/lib/security/encryption"
 import type {
   ClinicalRecordItem,
   PsychologyReportMetadata,
@@ -20,6 +22,7 @@ interface RawClinicalRecordRow {
   status?: string | null
   date?: string | null
   diagnosis?: string | null
+  diagnosis_summary?: string | null
   clinical_notes?: string | null
   metadata?: unknown
   patients?:
@@ -46,7 +49,7 @@ export async function getClinicalRecordByIdServer(
   const { data, error } = await supabase
     .from("clinical_records")
     .select(
-      "id, patient_id, practitioner_id, specialty, session_number, status, date, diagnosis, clinical_notes, metadata, patients(full_name), profiles(full_name, specialty, credential_code)"
+      "id, patient_id, practitioner_id, specialty, session_number, status, date, diagnosis, diagnosis_summary, clinical_notes, metadata, patients(full_name), profiles(full_name, specialty, credential_code)"
     )
     .eq("id", recordId)
     .single()
@@ -55,7 +58,7 @@ export async function getClinicalRecordByIdServer(
 
   const rawRecord = data as unknown as RawClinicalRecordRow
 
-  // Extraer nombre del paciente
+  // Extract patient name
   const patientRelation = rawRecord.patients
   let patientName = "Patient Record"
   if (Array.isArray(patientRelation)) {
@@ -70,7 +73,7 @@ export async function getClinicalRecordByIdServer(
     if (patientRelation.full_name) patientName = patientRelation.full_name
   }
 
-  // Extraer datos del practicante desde la relación (sin hardcodear valores institucionales)
+  // Extract practitioner information
   let practitionerName = "Unassigned Practitioner (Requires Update)"
   let practitionerCredential = "License not provided / Pending verification"
 
@@ -86,7 +89,7 @@ export async function getClinicalRecordByIdServer(
     }
   }
 
-  // Parsear metadatos JSON
+  // Json parse the metadata field if it's a string, otherwise use it directly if it's an object
   let parsedMetadata:
     | PsychologyReportMetadata
     | GeneralOrOdontologyMetadata
@@ -103,7 +106,7 @@ export async function getClinicalRecordByIdServer(
     parsedMetadata = rawRecord.metadata as Record<string, unknown>
   }
 
-  // Inyectar dinámicamente en los metadatos de firma para la vista de informe
+  // Inject dynamic practitioner information into metadata if it's a psychology report
   if (parsedMetadata && typeof parsedMetadata === "object") {
     const psychMeta = parsedMetadata as PsychologyReportMetadata
     psychMeta.professional_signature = {
@@ -115,6 +118,16 @@ export async function getClinicalRecordByIdServer(
     }
   }
 
+  // Decrypt sensitive fields (supporting both diagnosis and diagnosis_summary columns)
+  const diagnosisSource = rawRecord.diagnosis || rawRecord.diagnosis_summary
+  const decryptedDiagnosis = diagnosisSource
+    ? decryptClinicalData(diagnosisSource)
+    : undefined
+
+  const decryptedNotes = rawRecord.clinical_notes
+    ? decryptClinicalData(rawRecord.clinical_notes)
+    : undefined
+
   return {
     id: rawRecord.id,
     patient_id: rawRecord.patient_id,
@@ -123,8 +136,8 @@ export async function getClinicalRecordByIdServer(
     session: rawRecord.session_number || 1,
     status: rawRecord.status || "COMPLETED",
     date: rawRecord.date || new Date().toISOString().split("T")[0],
-    diagnosis: rawRecord.diagnosis || undefined,
-    clinical_notes: rawRecord.clinical_notes || undefined,
+    diagnosis: decryptedDiagnosis,
+    clinical_notes: decryptedNotes,
     metadata: parsedMetadata,
   }
 }

@@ -4,8 +4,8 @@ import type { UserRole } from "@/lib/types/user"
 import type {
   DashboardData,
   ClinicalRecordItem,
-  PatientItem,
 } from "@/lib/types/dashboard"
+import { PatientItem } from "../types/patient"
 
 interface RawPatientRow {
   id: string
