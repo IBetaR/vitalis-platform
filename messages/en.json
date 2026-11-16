@@ -273,6 +273,22 @@
     "description": "Technology platform for clinical management, psychology, and comprehensive health with Google Calendar sync, automated reports, and robust security."
   },
   "Users": {
+    "filterAll": "All Users",
+    "addSpecialistUser": "Add Specialist / User",
+    "noSpecialty": "General Practice",
+    "statusActive": "Active",
+    "statusInactive": "Inactive",
+    "actionLicenses": "Licenses",
+    "actionEdit": "Edit",
+    "table": {
+      "specialistUser": "Specialist / User",
+      "rolePrivileges": "Role & Privileges",
+      "specialties": "Specialty Areas",
+      "contactInfo": "Contact Info",
+      "status": "Status",
+      "joinedDate": "Joined Date",
+      "actions": "Actions"
+    },
     "form": {
       "titleEdit": "Edit User",
       "titleNew": "New User",
@@ -285,11 +301,23 @@
       "phone": "Phone Number",
       "phonePlaceholder": "+54 9 11 ...",
       "role": "User Role",
+      "specialty": "Specialty Area",
       "password": "Password",
       "passwordPlaceholder": "Minimum 6 characters",
       "saving": "Saving...",
       "saveChanges": "Save Changes",
       "create": "Create User",
+      "statusSectionTitle": "Account Operational Status",
+      "statusActiveDesc": "User has active system access and privileges.",
+      "statusInactiveDesc": "User access is revoked and account is suspended.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "confirmStatusTitle": "Confirm Status Modification",
+      "confirmActivateDesc": "Are you sure you want to reactivate this account? The user will regain system access.",
+      "confirmDeactivateDesc": "Are you sure you want to deactivate this account? The user will immediately lose system access and session privileges.",
+      "confirm": "Confirm",
+      "activation": "Activation",
+      "deactivation": "Deactivation",
       "errors": {
         "saveFailed": "Failed to save user record."
       }

@@ -1,6 +1,6 @@
 /**
  * @file user-form-dialog.tsx
- * @description Dialog component for creating and editing system users, managing roles, and toggling active/inactive status with confirmation alerts.
+ * @description Dialog component for creating and editing system users, managing institutional roles, specialties, and operational statuses.
  */
 
 "use client"
@@ -53,7 +53,13 @@ import { createUser, updateUser } from "@/lib/api/users"
 interface UserFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  user?: (User & { isActive?: boolean; phone?: string | null }) | null
+  user?:
+    | (User & {
+        isActive?: boolean
+        phone?: string | null
+        specialty?: string | null
+      })
+    | null
   onSaved: (user: User) => void
 }
 
@@ -72,7 +78,6 @@ export function UserFormDialog({
   const [error, setError] = useState<string | null>(null)
   const [isActive, setIsActive] = useState<boolean>(true)
 
-  // State for confirmation alert dialog when changing status
   const [showStatusAlert, setShowStatusAlert] = useState(false)
   const [pendingActiveState, setPendingActiveState] = useState<boolean>(true)
 
@@ -83,26 +88,33 @@ export function UserFormDialog({
     setValue,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<CreateUserFormInput, unknown, CreateUserFormOutput>({
+  } = useForm<
+    CreateUserFormInput & { specialty?: string | null },
+    unknown,
+    CreateUserFormOutput & { specialty?: string | null }
+  >({
     resolver: zodResolver(createUserSchema),
     defaultValues: {
       full_name: "",
       email: "",
       phone: "",
       role: "PSYCHOLOGIST",
+      specialty: "PSYCHOLOGY",
       password: "",
     },
   })
 
   const role = watch("role")
+  const specialty = watch("specialty")
 
   useEffect(() => {
     if (open && user) {
       reset({
-        full_name: user.name,
-        email: user.email,
+        full_name: user.name || "",
+        email: user.email || "",
         phone: user.phone || "",
-        role: user.role,
+        role: user.role || "PSYCHOLOGIST",
+        specialty: user.specialty || "PSYCHOLOGY",
         password: "DummyPassword123!",
       })
       setIsActive(user.isActive ?? true)
@@ -112,6 +124,7 @@ export function UserFormDialog({
         email: "",
         phone: "",
         role: "PSYCHOLOGIST",
+        specialty: "PSYCHOLOGY",
         password: "",
       })
       setIsActive(true)
@@ -127,7 +140,9 @@ export function UserFormDialog({
     }
   }
 
-  async function onSubmit(data: CreateUserFormOutput) {
+  async function onSubmit(
+    data: CreateUserFormOutput & { specialty?: string | null }
+  ) {
     setError(null)
     try {
       let saved: User
@@ -138,9 +153,15 @@ export function UserFormDialog({
           ...updatePayload,
           id: user.id,
           is_active: isActive,
+          phone: data.phone || null,
+          specialty: data.specialty || null,
         })
       } else {
-        saved = await createUser(data)
+        saved = await createUser({
+          ...data,
+          phone: data.phone || null,
+          specialty: data.specialty || null,
+        })
       }
 
       onSaved(saved)
@@ -213,47 +234,76 @@ export function UserFormDialog({
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="role">{t("role")}</Label>
-              <Select
-                value={role}
-                onValueChange={(next) => {
-                  if (next !== null)
-                    setValue("role", next as CreateUserFormOutput["role"], {
-                      shouldValidate: true,
-                    })
-                }}
-                disabled={isSubmitting}
-              >
-                <SelectTrigger className="h-auto min-h-9 py-2 text-left [&>span]:line-clamp-none [&>span]:whitespace-normal">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="w-(--radix-select-trigger-width) min-w-70">
-                  {USER_ROLES.map((r) => (
-                    <SelectItem
-                      key={r.value}
-                      value={r.value}
-                      className="py-2.5 [&>span]:leading-snug [&>span]:whitespace-normal"
-                    >
-                      {tRoles(r.value)}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="role">{t("role")}</Label>
+                <Select
+                  value={role}
+                  onValueChange={(next) => {
+                    if (next !== null)
+                      setValue("role", next as CreateUserFormOutput["role"], {
+                        shouldValidate: true,
+                      })
+                  }}
+                  disabled={isSubmitting}
+                >
+                  <SelectTrigger className="h-auto min-h-9 py-2 text-left">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {USER_ROLES.map((r) => (
+                      <SelectItem key={r.value} value={r.value}>
+                        {tRoles(r.value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="specialty">{t("specialty")}</Label>
+                <Select
+                  value={specialty || "PSYCHOLOGY"}
+                  onValueChange={(next) => {
+                    if (next !== null)
+                      setValue("specialty", next, {
+                        shouldValidate: true,
+                      })
+                  }}
+                  disabled={isSubmitting}
+                >
+                  <SelectTrigger className="h-auto min-h-9 py-2 text-left">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="PSYCHOLOGY">
+                      Psychology & Neurodevelopment
                     </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                    <SelectItem value="GENERAL_MEDICINE">
+                      General Medicine
+                    </SelectItem>
+                    <SelectItem value="ODONTOLOGY">
+                      Odontology & Oral Health
+                    </SelectItem>
+                    <SelectItem value="PHYSIOTHERAPY">
+                      Physiotherapy & Rehabilitation
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
-            {/* Active / Inactive Status Switcher (Only visible in Edit mode) */}
             {isEdit && (
-              <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-3.5">
+              <div className="flex flex-col gap-2 rounded-xl border bg-muted/35 p-3.5">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <Label className="text-xs font-bold tracking-wider uppercase">
-                      Account Operational Status
+                      {t("statusSectionTitle")}
                     </Label>
                     <p className="text-[11px] text-muted-foreground">
                       {isActive
-                        ? "User has active system access and privileges."
-                        : "User access is revoked and account is suspended."}
+                        ? t("statusActiveDesc")
+                        : t("statusInactiveDesc")}
                     </p>
                   </div>
                   <button
@@ -267,11 +317,11 @@ export function UserFormDialog({
                   >
                     {isActive ? (
                       <>
-                        <UserCheck className="h-3.5 w-3.5" /> Active
+                        <UserCheck className="h-3.5 w-3.5" /> {t("active")}
                       </>
                     ) : (
                       <>
-                        <UserX className="h-3.5 w-3.5" /> Inactive
+                        <UserX className="h-3.5 w-3.5" /> {t("inactive")}
                       </>
                     )}
                   </button>
@@ -328,25 +378,24 @@ export function UserFormDialog({
         </DialogContent>
       </Dialog>
 
-      {/* Confirmation Alert Dialog for Status Change */}
       <AlertDialog open={showStatusAlert} onOpenChange={setShowStatusAlert}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <div className="mb-1 flex items-center gap-2.5 text-amber-600">
               <AlertTriangle className="h-5 w-5" />
               <AlertDialogTitle className="text-base font-bold">
-                Confirm Status Modification
+                {t("confirmStatusTitle")}
               </AlertDialogTitle>
             </div>
             <AlertDialogDescription className="text-xs text-muted-foreground">
               {pendingActiveState
-                ? `Are you sure you want to reactivate this account? The user will regain system access.`
-                : `Are you sure you want to deactivate this account? The user will immediately lose system access and session privileges.`}
+                ? t("confirmActivateDesc")
+                : t("confirmDeactivateDesc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setShowStatusAlert(false)}>
-              Cancel
+              {tc("cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
@@ -359,7 +408,8 @@ export function UserFormDialog({
                   : "bg-destructive hover:bg-destructive/90"
               }
             >
-              Confirm {pendingActiveState ? "Activation" : "Deactivation"}
+              {t("confirm")}{" "}
+              {pendingActiveState ? t("activation") : t("deactivation")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

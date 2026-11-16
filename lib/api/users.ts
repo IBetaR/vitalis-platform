@@ -1,6 +1,6 @@
 /**
  * @file users.ts
- * @description API service for updating user profiles and institutional roles.
+ * @description API service for managing user profiles, institutional roles, specialties, and access permissions.
  */
 
 "use server"
@@ -93,8 +93,13 @@ export async function createUser(input: {
     .eq("id", authUser.id)
     .single()
 
-  if (!currentUser || !["SYSTEM_ADMIN", "CLINICAL_DIRECTOR"].includes(currentUser.role)) {
-    throw new Error("Forbidden: Only System Admins or Clinical Directors can create new users.")
+  if (
+    !currentUser ||
+    !["SYSTEM_ADMIN", "CLINICAL_DIRECTOR"].includes(currentUser.role)
+  ) {
+    throw new Error(
+      "Forbidden: Only System Admins or Clinical Directors can create new users."
+    )
   }
 
   const adminAuthClient = createAdminClient()
@@ -123,16 +128,19 @@ export async function createUser(input: {
   // 4. Use UPSERT instead of INSERT to avoid errors if the trigger has already created the row
   const { data: profileData, error: profileError } = await adminAuthClient
     .from("profiles")
-    .upsert({
-      id: newUserId,
-      full_name: input.full_name,
-      email: input.email,
-      phone: input.phone || null,
-      role: input.role,
-      specialty: input.specialty || null,
-      is_department_head: input.is_department_head || false,
-      is_active: true,
-    }, { onConflict: "id" })
+    .upsert(
+      {
+        id: newUserId,
+        full_name: input.full_name,
+        email: input.email,
+        phone: input.phone || null,
+        role: input.role,
+        specialty: input.specialty || null,
+        is_department_head: input.is_department_head || false,
+        is_active: true,
+      },
+      { onConflict: "id" }
+    )
     .select()
     .single()
 
@@ -151,6 +159,7 @@ export async function updateUser(input: {
   email?: string
   phone?: string | null
   role?: UserRole
+  specialty?: string | null
   is_active?: boolean
 }): Promise<User> {
   const supabase = await createClient()
@@ -169,7 +178,9 @@ export async function updateUser(input: {
     .eq("id", authUser.id)
     .single()
 
-  const isAdmin = currentUser?.role === "SYSTEM_ADMIN"
+  const isAdmin =
+    currentUser?.role === "SYSTEM_ADMIN" ||
+    currentUser?.role === "CLINICAL_DIRECTOR"
 
   if (!isAdmin && input.id !== authUser.id) {
     throw new Error("Forbidden: You can only update your own profile.")
@@ -182,12 +193,14 @@ export async function updateUser(input: {
     email?: string
     phone?: string | null
     role?: UserRole
+    specialty?: string | null
     is_active?: boolean
   }
 
   const cleanUpdates: UpdatePayload = {
     ...updates,
     phone: updates.phone === "" ? null : updates.phone,
+    specialty: updates.specialty === "" ? null : updates.specialty,
   }
 
   if (!isAdmin) {

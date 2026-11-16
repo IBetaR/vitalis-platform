@@ -273,6 +273,22 @@
     "description": "Plataforma tecnológica para gestión clínica, psicología y salud integral con sincronización en Google Calendar, informes automatizados y robusta seguridad."
   },
   "Users": {
+    "filterAll": "Todos los Usuarios",
+    "addSpecialistUser": "Agregar Especialista / Usuario",
+    "noSpecialty": "Práctica General",
+    "statusActive": "Activo",
+    "statusInactive": "Inactivo",
+    "actionLicenses": "Licencias",
+    "actionEdit": "Editar",
+    "table": {
+      "specialistUser": "Especialista / Usuario",
+      "rolePrivileges": "Rol y Privilegios",
+      "specialties": "Áreas de Especialidad",
+      "contactInfo": "Información de Contacto",
+      "status": "Estado",
+      "joinedDate": "Fecha de Ingreso",
+      "actions": "Acciones"
+    },
     "form": {
       "titleEdit": "Editar Usuario",
       "titleNew": "Nuevo Usuario",
@@ -285,11 +301,23 @@
       "phone": "Número de Teléfono",
       "phonePlaceholder": "+54 9 11 ...",
       "role": "Rol de Usuario",
+      "specialty": "Área de Especialidad",
       "password": "Contraseña",
       "passwordPlaceholder": "Mínimo 6 caracteres",
       "saving": "Guardando...",
       "saveChanges": "Guardar Cambios",
       "create": "Crear Usuario",
+      "statusSectionTitle": "Estado Operativo de la Cuenta",
+      "statusActiveDesc": "El usuario tiene acceso activo al sistema y privilegios.",
+      "statusInactiveDesc": "Se ha revocado el acceso del usuario y la cuenta está suspendida.",
+      "active": "Activo",
+      "inactive": "Inactivo",
+      "confirmStatusTitle": "Confirmar Modificación de Estado",
+      "confirmActivateDesc": "¿Está seguro de que desea reactivar esta cuenta? El usuario recuperará el acceso al sistema.",
+      "confirmDeactivateDesc": "¿Está seguro de que desea desactivar esta cuenta? El usuario perderá inmediatamente el acceso al sistema y los privilegios de sesión.",
+      "confirm": "Confirmar",
+      "activation": "Activación",
+      "deactivation": "Desactivación",
       "errors": {
         "saveFailed": "Error al guardar el registro de usuario."
       }
