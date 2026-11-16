@@ -2,8 +2,9 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getUserById } from "@/lib/api/users"
-import { getClinicalRecordByIdServer } from "@/lib/api/records-server"
+import { getClinicalRecordByIdServer } from "@/lib/api/clinical-records-server"
 import { ClinicalRecordViewer } from "@/components/dashboard/clinical-record-viewer"
+import { ClinicalRecordDialog } from "@/components/clinical/clinical-record-dialog" // <-- Importar el diálogo
 import { ArrowLeft, FileCheck } from "lucide-react"
 
 interface RecordDetailPageProps {
@@ -49,9 +50,18 @@ export default async function RecordDetailPage({
               </p>
             </div>
           </div>
-          <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground uppercase">
-            {record.specialty}
-          </span>
+          
+          <div className="flex items-center gap-3">
+            {/* Botón de Edición del Registro Clínico */}
+            <ClinicalRecordDialog
+              patientId={record.patient_id || ""}
+              specialty={record.specialty}
+              recordToEdit={record}
+            />
+            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground uppercase">
+              {record.specialty}
+            </span>
+          </div>
         </div>
       </div>
 
