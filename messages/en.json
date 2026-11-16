@@ -140,10 +140,13 @@
   },
   "SpecialistProfile": {
     "backToDirectory": "Back to Users Directory",
+    "backToDashboard": "Back to Dashboard",
     "subtitle": "Specialist Profile & Institutional Credential Management",
     "activeAccount": "Active Account",
     "inactiveAccount": "Inactive Account",
     "institutionalRole": "Institutional Role",
+    "specialtyArea": "Specialty Area",
+    "generalPractice": "General Practice",
     "contactEmail": "Contact Email",
     "phoneRegistry": "Phone & Registry",
     "notProvided": "Not provided",
@@ -161,6 +164,7 @@
     "administration": "Administration",
     "clients": "Clients & Partners",
     "users": "System Users",
+    "myCredentials": "My Profile & Licenses",
     "settings": "Settings"
   },
   "Landing": {
@@ -273,6 +277,9 @@
     "description": "Technology platform for clinical management, psychology, and comprehensive health with Google Calendar sync, automated reports, and robust security."
   },
   "Users": {
+    "title": "User & Specialist Management",
+    "subtitle": "Monitor institutional accounts, specialist roles, credentials, and access privileges.",
+    "totalAccounts": "Total Accounts",
     "filterAll": "All Users",
     "addSpecialistUser": "Add Specialist / User",
     "noSpecialty": "General Practice",

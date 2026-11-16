@@ -1,10 +1,11 @@
 /**
- * @file vitalis-platform/app/(dashboard)/dashboard/users/page.tsx
- * @description Server Component for managing system users, specialists, and role-based access control.
+ * @file page.tsx
+ * @description Server Component for managing system users, specialists, and role-based access control with internationalization support.
  */
 
 import "server-only"
 import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getUserById } from "@/lib/api/users"
 import { createClient } from "@/lib/supabase/server"
@@ -19,6 +20,9 @@ export default async function UsersManagementPage() {
   const fullUser = await getUserById(sessionUser.id)
   if (!fullUser) redirect("/login")
 
+  const t = await getTranslations("Users")
+  const tSpecialist = await getTranslations("SpecialistProfile")
+
   // Strict role verification: Only SYSTEM_ADMIN and CLINICAL_DIRECTOR can access user administration
   const isAdminOrDirector =
     fullUser.role === "SYSTEM_ADMIN" || fullUser.role === "CLINICAL_DIRECTOR"
@@ -30,11 +34,10 @@ export default async function UsersManagementPage() {
           <ShieldAlert className="h-8 w-8" />
         </div>
         <h2 className="text-xl font-bold tracking-tight text-foreground">
-          Access Restricted
+          {tSpecialist("accessRestricted")}
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          You do not have administrative privileges required to access the user
-          and specialist management directory.
+          {tSpecialist("restrictedMessage")}
         </p>
       </div>
     )
@@ -61,6 +64,7 @@ export default async function UsersManagementPage() {
     email: p.email || "",
     role: p.role || "PSYCHOLOGIST",
     phone: p.phone || undefined,
+    specialty: p.specialty || undefined,
     isActive: p.is_active ?? true,
     createdAt: p.created_at || new Date().toISOString(),
   }))
@@ -71,15 +75,15 @@ export default async function UsersManagementPage() {
       <div className="flex flex-col gap-2 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-            User & Specialist Management
+            {t("title") || "User & Specialist Management"}
           </h1>
           <p className="text-xs text-muted-foreground">
-            Monitor institutional accounts, specialist roles, credentials, and
-            access privileges.
+            {t("subtitle") ||
+              "Monitor institutional accounts, specialist roles, credentials, and access privileges."}
           </p>
         </div>
         <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-          Total Accounts: {users.length}
+          {t("totalAccounts") || "Total Accounts"}: {users.length}
         </span>
       </div>
 

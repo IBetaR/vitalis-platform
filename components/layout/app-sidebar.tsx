@@ -1,3 +1,9 @@
+/**
+ * @file app-sidebar.tsx
+ * @description Sidebar navigation component supporting role-based filtering,
+ *  dynamic paths, and localized labels.
+ */
+
 "use client"
 
 import Link from "next/link"
@@ -13,13 +19,14 @@ interface AppSidebarProps {
   className?: string
   onNavigate?: () => void
   userRole?: string
+  userId?: string
 }
 
-function isActive(pathname: string, href: string) {
-  if (href === "/dashboard") {
+function isActive(pathname: string, resolvedHref: string) {
+  if (resolvedHref === "/dashboard") {
     return pathname === "/dashboard"
   }
-  return pathname === href || pathname.startsWith(`${href}/`)
+  return pathname === resolvedHref || pathname.startsWith(`${resolvedHref}/`)
 }
 
 function filterByRole(items: NavItem[], userRole?: string) {
@@ -33,6 +40,7 @@ export function AppSidebar({
   className,
   onNavigate,
   userRole,
+  userId,
 }: AppSidebarProps) {
   const pathname = usePathname()
   const t = useTranslations("Navigation")
@@ -45,7 +53,7 @@ export function AppSidebar({
       )}
     >
       <div className="flex h-14 shrink-0 items-center border-b border-sidebar-border px-4">
-        <BrandLogo size="md" href="/dashboard"/>
+        <BrandLogo size="md" href="/dashboard" />
       </div>
 
       <ScrollArea className="flex-1">
@@ -63,13 +71,21 @@ export function AppSidebar({
                 )}
 
                 {visibleItems.map((item) => {
-                  const active = isActive(pathname, item.href)
+                  // Resolver href si es una función que requiere userId
+                  const resolvedHref =
+                    typeof item.href === "function"
+                      ? userId
+                        ? item.href(userId)
+                        : "#"
+                      : item.href
+
+                  const active = isActive(pathname, resolvedHref)
                   const Icon = item.icon
 
                   return (
                     <Link
-                      key={item.href}
-                      href={item.href}
+                      key={resolvedHref}
+                      href={resolvedHref}
                       onClick={onNavigate}
                       className={cn(
                         "group flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",

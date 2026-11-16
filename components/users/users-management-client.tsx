@@ -1,6 +1,7 @@
 /**
  * @file users-management-client.tsx
- * @description Client component for filtering, searching, and managing user profiles, specialties, and institutional roles with internationalization support.
+ * @description Client component for filtering, searching, and managing user profiles,
+ *  specialties, and institutional roles with internationalization support.
  */
 
 "use client"

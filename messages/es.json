@@ -138,18 +138,6 @@
     "deleteConfirm": "¿Está seguro de que desea eliminar esta credencial?",
     "complianceNotice": "Aviso: Cualquier registro o modificación de credenciales será sometido a revisión y validación por parte del equipo de administración y cumplimiento."
   },
-  "SpecialistProfile": {
-    "backToDirectory": "Volver al Directorio de Usuarios",
-    "subtitle": "Perfil de Especialista y Gestión de Credenciales Institucionales",
-    "activeAccount": "Cuenta Activa",
-    "inactiveAccount": "Cuenta Inactiva",
-    "institutionalRole": "Rol Institucional",
-    "contactEmail": "Correo de Contacto",
-    "phoneRegistry": "Teléfono y Registro",
-    "notProvided": "No proveído",
-    "accessRestricted": "Acceso Restringido",
-    "restrictedMessage": "No posee los privilegios administrativos requeridos para ver las credenciales de otros especialistas."
-  },
   "Navigation": {
     "dashboard": "Panel de Control",
     "consulting": "Clínica y Consultoría",
@@ -161,7 +149,23 @@
     "administration": "Administración",
     "clients": "Clientes y Socios",
     "users": "Usuarios del Sistema",
+    "myCredentials": "Mi Perfil y Licencias",
     "settings": "Configuración"
+  },
+  "SpecialistProfile": {
+    "backToDirectory": "Volver al Directorio de Usuarios",
+    "backToDashboard": "Volver al Panel de Control",
+    "subtitle": "Perfil de Especialista y Gestión de Credenciales Institucionales",
+    "activeAccount": "Cuenta Activa",
+    "inactiveAccount": "Cuenta Inactiva",
+    "institutionalRole": "Rol Institucional",
+    "specialtyArea": "Área de Especialidad",
+    "generalPractice": "Práctica General",
+    "contactEmail": "Correo de Contacto",
+    "phoneRegistry": "Teléfono y Registro",
+    "notProvided": "No proveído",
+    "accessRestricted": "Acceso Restringido",
+    "restrictedMessage": "No posee los privilegios administrativos requeridos para ver las credenciales de otros especialistas."
   },
   "Landing": {
     "badge": "Plataforma Certificada de Salud, Seguridad y Privacidad",
@@ -273,6 +277,9 @@
     "description": "Plataforma tecnológica para gestión clínica, psicología y salud integral con sincronización en Google Calendar, informes automatizados y robusta seguridad."
   },
   "Users": {
+    "title": "Gestión de Usuarios y Especialistas",
+    "subtitle": "Monitoree cuentas institucionales, roles de especialistas, credenciales y privilegios de acceso.",
+    "totalAccounts": "Cuentas Totales",
     "filterAll": "Todos los Usuarios",
     "addSpecialistUser": "Agregar Especialista / Usuario",
     "noSpecialty": "Práctica General",

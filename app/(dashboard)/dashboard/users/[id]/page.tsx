@@ -1,6 +1,7 @@
 /**
- * @file app/(dashboard)/dashboard/users/[id]/page.tsx
- * @description Server Component for viewing and managing an individual specialist profile and their professional credentials with internationalization support.
+ * @file page.tsx
+ * @description Server Component for viewing and managing an individual specialist profile and their
+ *  professional credentials with dynamic routing and internationalization support.
  */
 
 import "server-only"
@@ -20,6 +21,7 @@ import {
   Mail,
   Phone,
   Shield,
+  Stethoscope,
 } from "lucide-react"
 
 interface SpecialistDetailPageProps {
@@ -38,7 +40,7 @@ export default async function SpecialistDetailPage({
 
   const t = await getTranslations("SpecialistProfile")
 
-  // Strict role verification: Only SYSTEM_ADMIN and CLINICAL_DIRECTOR can access
+  // Strict role verification: Only SYSTEM_ADMIN and CLINICAL_DIRECTOR or the user themselves can access
   const isAdminOrDirector =
     fullUser.role === "SYSTEM_ADMIN" || fullUser.role === "CLINICAL_DIRECTOR"
 
@@ -72,14 +74,18 @@ export default async function SpecialistDetailPage({
   // Fetch practitioner licenses associated with this user
   const licenses = await getLicensesByPractitionerServer(id)
 
+  // Dynamic back navigation depending on viewer role
+  const backHref = isAdminOrDirector ? "/dashboard/users" : "/dashboard"
+  const backLabel = isAdminOrDirector ? t("backToDirectory") : t("backToDashboard")
+
   return (
-    <div className="mx-auto flex w-full max-w-auto flex-col gap-6 p-4 sm:p-6 lg:p-8">
+    <div className="max-w-auto mx-auto flex w-full flex-col gap-6 p-4 sm:p-6 lg:p-8">
       <div>
         <Link
-          href="/dashboard/users"
+          href={backHref}
           className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" /> {t("backToDirectory")}
+          <ArrowLeft className="h-4 w-4" /> {backLabel}
         </Link>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -108,14 +114,23 @@ export default async function SpecialistDetailPage({
         </div>
       </div>
 
-      {/* Profile Summary Card */}
-      <div className="grid grid-cols-1 gap-4 rounded-2xl border bg-card p-6 shadow-sm sm:grid-cols-3">
+      {/* Profile Summary Card with Specialty Area */}
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border bg-card p-6 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1">
           <span className="text-[11px] font-bold text-muted-foreground uppercase">
             {t("institutionalRole")}
           </span>
           <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <Shield className="h-4 w-4 text-teal-700" /> {profile.role}
+          </p>
+        </div>
+        <div className="space-y-1">
+          <span className="text-[11px] font-bold text-muted-foreground uppercase">
+            Specialty Area
+          </span>
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <Stethoscope className="h-4 w-4 text-teal-700" />{" "}
+            {profile.specialty || "General Practice"}
           </p>
         </div>
         <div className="space-y-1">

@@ -12,6 +12,7 @@ import {
   Users,
   Building2,
   HeartPulse,
+  UserCheck,
   type LucideIcon,
 } from "lucide-react"
 
@@ -26,11 +27,12 @@ export type NavTitleKey =
   | "administration"
   | "clients"
   | "users"
+  | "myCredentials"
   | "settings"
 
 export interface NavItem {
   titleKey: NavTitleKey
-  href: string
+  href: string | ((userId: string) => string)
   icon: LucideIcon
   color?: string
   roles?: Array<
@@ -87,6 +89,13 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: FileText,
         color: "text-teal-700 dark:text-teal-300",
         roles: ["SYSTEM_ADMIN", "CLINICAL_DIRECTOR", "PSYCHOLOGIST"],
+      },
+      {
+        titleKey: "myCredentials",
+        href: (userId: string) => `/dashboard/users/${userId}`,
+        icon: UserCheck,
+        color: "text-teal-600 dark:text-teal-400",
+        roles: ["PSYCHOLOGIST", "CLINICAL_ASSISTANT"],
       },
     ],
   },
