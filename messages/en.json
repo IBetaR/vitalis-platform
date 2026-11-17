@@ -93,6 +93,15 @@
     "subtitle": "Institutional patient directory, legal identification records, and clinical files.",
     "searchPlaceholder": "Search by name, document or email...",
     "filterSpecialty": "All Specialties",
+    "partnerAffiliated": "Partner Affiliated: {code}",
+    "newRecord": "New Record",
+    "editPatient": "Edit Patient",
+    "partnerLabel": "Partner: {name} {code}",
+    "corporateDefault": "Corporate",
+    "emailLabel": "Email",
+    "phoneLabel": "Phone",
+    "addressLabel": "Address",
+    "totalRecords": "Total Records",
     "table": {
       "name": "Patient",
       "document": "Document",
@@ -106,7 +115,11 @@
     "legalData": "Legal / Tax Data",
     "clinicalHistory": "Clinical Records History",
     "noRecords": "No clinical records found for this patient.",
-    "backToList": "← Back to Directory"
+    "backToList": "Back to Directory",
+    "corporatePartner": "Corporate Partner & Institutional Affiliation",
+    "partnerOrganization": "Partner Organization (B2B Billing)",
+    "privatePatient": "-- Private (B2C Patient) --",
+    "affiliationCode": "Affiliation / Policy Code"
   },
   "Licenses": {
     "title": "Register New Professional Credential",

@@ -1,6 +1,6 @@
 /**
  * @file patient.ts
- * @description Patient and Specialty definitions.
+ * @description Patient and Clinical Specialty definitions.
  */
 
 export enum Specialty {
@@ -9,6 +9,7 @@ export enum Specialty {
   ODONTOLOGY = "ODONTOLOGY",
   PEDIATRICS = "PEDIATRICS",
   PSYCHIATRY = "PSYCHIATRY",
+  CONSULTANCY = "CONSULTANCY",
 }
 
 export interface PatientItem {
@@ -24,9 +25,11 @@ export interface PatientItem {
   emergency_contact_name?: string
   emergency_contact_phone?: string
   emergency_contact_relation?: string
-  specialty: Specialty | string
+  specialty: Specialty | string // Clinical department
   status: string
   user_id?: string | null
+  partner_id?: string | null
+  affiliation_code?: string | null
   created_at: string
   practitioner_ids?: string[]
 }

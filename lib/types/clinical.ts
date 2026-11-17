@@ -1,9 +1,17 @@
 /**
  * @file clinical.ts
- * @description Clinical records and report metadata definitions.
+ * @description Clinical records, specialized service metadata, pricing, and report definitions.
  */
 
 import { Specialty } from "./patient"
+
+export type ServiceType =
+  | "ADVISORY"
+  | "MENTORSHIP"
+  | "THERAPIES"
+  | "RECRUITMENT_HR"
+  | "APPOINTMENT"
+  | "CLINICAL_REPORT"
 
 export interface PsychologyReportMetadata {
   report_code: string
@@ -53,27 +61,31 @@ export interface ClinicalRecordItem {
   id: string
   patient_id?: string
   patient: string
-  specialty: Specialty | string
+  specialty: Specialty | string // e.g. PSYCHOLOGY
+  service_type: ServiceType | string // e.g. THERAPIES or CLINICAL_REPORT
   session: number
   status: string
   date: string
   diagnosis?: string
   clinical_notes?: string
-  metadata?:
-    | PsychologyReportMetadata
-    | GeneralOrOdontologyMetadata
-    | Record<string, unknown>
+  price?: number
+  is_paid?: boolean
+  partner_id?: string | null
+  metadata?: Record<string, unknown>
 }
 
 export interface ClinicalRecord {
   id: string
   patient_id: string
   practitioner_id?: string
-  specialty: Specialty
+  specialty: Specialty | ServiceType | string
   session_number: number
   diagnosis_summary: string
   clinical_notes: string
   custom_metadata: Record<string, unknown>
+  price: number
+  is_paid: boolean
+  partner_id?: string | null
   created_at: string
   updated_at: string
 }

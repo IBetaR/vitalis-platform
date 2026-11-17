@@ -1,6 +1,7 @@
 /**
  * @file patient-create-dialog.tsx
- * @description Dialog component for creating or updating patient records with operational status toggle and confirmation alert.
+ * @description Dialog component for creating or updating patient records with corporate partner assignment,
+ * operational status toggle, confirmation alert, and full i18n translation integration.
  */
 
 "use client"
@@ -19,6 +20,7 @@ import {
   ShieldAlert,
   UserCheck,
   UserX,
+  Building2,
   AlertTriangle,
 } from "lucide-react"
 
@@ -50,6 +52,12 @@ interface PractitionerOption {
   specialty?: string
 }
 
+interface PartnerOption {
+  id: string
+  name: string
+  entity_type: string
+}
+
 interface PatientCreateDialogProps {
   isOpen: boolean
   onClose: () => void
@@ -66,6 +74,7 @@ export function PatientCreateDialog({
   const [serverError, setServerError] = useState<string | null>(null)
   const [isAdminOrHead, setIsAdminOrHead] = useState(false)
   const [practitioners, setPractitioners] = useState<PractitionerOption[]>([])
+  const [partners, setPartners] = useState<PartnerOption[]>([])
 
   // State for status change confirmation alert
   const [showStatusAlert, setShowStatusAlert] = useState(false)
@@ -85,7 +94,12 @@ export function PatientCreateDialog({
     setValue,
     watch,
     formState: { errors },
-  } = useForm<PatientFormValues>({
+  } = useForm<
+    PatientFormValues & {
+      partner_id?: string | null
+      affiliation_code?: string | null
+    }
+  >({
     resolver: zodResolver(schema) as Resolver<PatientFormValues>,
     defaultValues: {
       full_name: patientToEdit?.full_name || "",
@@ -103,14 +117,16 @@ export function PatientCreateDialog({
       specialty:
         (patientToEdit?.specialty as Specialty) || Specialty.PSYCHOLOGY,
       status: (patientToEdit?.status as "ACTIVE" | "INACTIVE") || "ACTIVE",
+      partner_id: patientToEdit?.partner_id || null,
+      affiliation_code: patientToEdit?.affiliation_code || "",
       practitioner_ids: [],
     },
   })
 
-  // Watch status value directly from react-hook-form to avoid redundant state and effect triggers
+  // Watch status value directly from react-hook-form
   const patientStatus = watch("status") || "ACTIVE"
 
-  // Synchronize form when patientToEdit or isOpen changes (fetching session/practitioners only)
+  // Synchronize form and fetch supporting options (practitioners and partner organizations)
   useEffect(() => {
     if (!isOpen) return
 
@@ -133,10 +149,12 @@ export function PatientCreateDialog({
       specialty:
         (patientToEdit?.specialty as Specialty) || Specialty.PSYCHOLOGY,
       status: currentStatus,
+      partner_id: patientToEdit?.partner_id || null,
+      affiliation_code: patientToEdit?.affiliation_code || "",
       practitioner_ids: [],
     })
 
-    const fetchSessionAndPractitioners = async () => {
+    const fetchData = async () => {
       const supabase = createServerClient()
       const {
         data: { user },
@@ -156,6 +174,14 @@ export function PatientCreateDialog({
 
       setIsAdminOrHead(adminOrHead)
 
+      // Fetch Partner Organizations for B2B dropdown
+      const { data: partnersData } = await supabase
+        .from("partner_organizations")
+        .select("id, name, entity_type")
+        .eq("is_active", true)
+
+      if (partnersData) setPartners(partnersData)
+
       if (adminOrHead && !patientToEdit) {
         const { data: staffData } = await supabase
           .from("profiles")
@@ -172,7 +198,7 @@ export function PatientCreateDialog({
       }
     }
 
-    fetchSessionAndPractitioners()
+    fetchData()
   }, [isOpen, patientToEdit, reset])
 
   if (!isOpen) return null
@@ -186,15 +212,33 @@ export function PatientCreateDialog({
     }
   }
 
-  const onSubmit = async (values: PatientFormValues) => {
+  const onSubmit = async (
+    values: PatientFormValues & {
+      partner_id?: string | null
+      affiliation_code?: string | null
+    }
+  ) => {
     setLoading(true)
     setServerError(null)
 
+    // Ensure partner_id is explicitly null if empty string is selected (Private/B2C default)
+    const sanitizedValues = {
+      ...values,
+      partner_id:
+        values.partner_id && values.partner_id !== ""
+          ? values.partner_id
+          : null,
+      affiliation_code:
+        values.affiliation_code && values.affiliation_code.trim() !== ""
+          ? values.affiliation_code
+          : null,
+    }
+
     let res
     if (isEditMode && patientToEdit) {
-      res = await updatePatientClient(patientToEdit.id, values)
+      res = await updatePatientClient(patientToEdit.id, sanitizedValues)
     } else {
-      res = await createPatientClient(values)
+      res = await createPatientClient(sanitizedValues)
     }
 
     setLoading(false)
@@ -295,7 +339,7 @@ export function PatientCreateDialog({
               {/* Tax ID */}
               <div className="space-y-1.5">
                 <label className="font-medium text-foreground">
-                  Tax ID / CUIT
+                  {t("Patients.legalData")} / CUIT
                 </label>
                 <input
                   {...register("tax_id")}
@@ -353,6 +397,42 @@ export function PatientCreateDialog({
                 />
               </div>
 
+              {/* Corporate Partner Organization & Affiliation Code */}
+              <div className="space-y-3 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 sm:col-span-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400">
+                  <Building2 className="h-4 w-4" />
+                  Corporate Partner & Institutional Affiliation
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-muted-foreground">
+                      Partner Organization (B2B Billing)
+                    </label>
+                    <select
+                      {...register("partner_id")}
+                      className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                    >
+                      <option value="">-- Private (B2C Patient) --</option>
+                      {partners.map((partner) => (
+                        <option key={partner.id} value={partner.id}>
+                          {partner.name} ({partner.entity_type})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-muted-foreground">
+                      Affiliation / Policy Code
+                    </label>
+                    <input
+                      {...register("affiliation_code")}
+                      placeholder="e.g. CORP-POLICY-8841"
+                      className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* Specialty & Operational Status Toggle */}
               <div className="space-y-1.5">
                 <label className="font-medium text-foreground">
@@ -369,6 +449,7 @@ export function PatientCreateDialog({
                   <option value={Specialty.ODONTOLOGY}>Odontology</option>
                   <option value={Specialty.PEDIATRICS}>Pediatrics</option>
                   <option value={Specialty.PSYCHIATRY}>Psychiatry</option>
+                  <option value={Specialty.CONSULTANCY}>Consultancy</option>
                 </select>
               </div>
 
@@ -417,7 +498,7 @@ export function PatientCreateDialog({
               <div className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 sm:col-span-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-destructive">
                   <ShieldAlert className="h-4 w-4" />
-                  Emergency Contact Details
+                  {t("Patients.emergencyContact")} Details
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="space-y-1">
@@ -526,7 +607,7 @@ export function PatientCreateDialog({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setShowStatusAlert(false)}>
-              Cancel
+              {t("Common.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {

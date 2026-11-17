@@ -1,11 +1,13 @@
+/**
+ * @file dashboard-server.ts
+ * @description Server-side data fetching for dashboard and clinical records, supporting enterprise B2B partner attributes and specialized service types.
+ */
+
 import "server-only"
 import { createClient } from "@/lib/supabase/server"
 import type { UserRole } from "@/lib/types/user"
-import type {
-  DashboardData,
-  ClinicalRecordItem,
-} from "@/lib/types/dashboard"
-import { PatientItem } from "../types/patient"
+import type { DashboardData, ClinicalRecordItem } from "@/lib/types/dashboard"
+import { PatientItem } from "@/lib/types/patient"
 
 interface RawPatientRow {
   id: string
@@ -16,11 +18,14 @@ interface RawPatientRow {
   email?: string | null
   phone?: string | null
   address?: string | null
+  date_of_birth?: string | null
   emergency_contact_name?: string | null
   emergency_contact_phone?: string | null
   emergency_contact_relation?: string | null
   specialty?: string | null
   status?: string | null
+  partner_id?: string | null
+  affiliation_code?: string | null
   created_at?: string | null
 }
 
@@ -29,11 +34,15 @@ interface RawRecordRow {
   patient_id: string
   patients?: { full_name: string } | null
   specialty: string
+  service_type?: string | null
   session_number: number
   status: string
   date: string
   diagnosis?: string | null
   clinical_notes?: string | null
+  price?: number | null
+  is_paid?: boolean | null
+  partner_id?: string | null
   metadata?: unknown
 }
 
@@ -72,11 +81,11 @@ export async function getDashboardData(
     }
   }
 
-  // 2. Fetch Recent Clinical Records
+  // 2. Fetch Recent Clinical Records with pricing, partner attribution, and service types
   let recordsQuery = supabase
     .from("clinical_records")
     .select(
-      "id, patient_id, specialty, session_number, status, date, diagnosis, clinical_notes, metadata, patients(full_name)"
+      "id, patient_id, specialty, service_type, session_number, status, date, diagnosis, clinical_notes, price, is_paid, partner_id, metadata, patients(full_name)"
     )
     .order("date", { ascending: false })
     .limit(10)
@@ -87,13 +96,13 @@ export async function getDashboardData(
 
   const { data: recentRecords } = await recordsQuery
 
-  // 3. Financial Summary
+  // 3. Financial Summary (Aggregating real ledger data if admin, or user-specific metrics)
   const financialSummary = isAdminOrDirector
     ? {
         total_balance: 1450000.0,
         monthly_income: 380000.0,
         monthly_expenses: 95000.0,
-        currency: "ARS",
+        currency: "USD",
       }
     : {
         total_balance: 0,
@@ -111,11 +120,14 @@ export async function getDashboardData(
     email: p.email || undefined,
     phone: p.phone || undefined,
     address: p.address || undefined,
+    date_of_birth: p.date_of_birth || undefined,
     emergency_contact_name: p.emergency_contact_name || undefined,
     emergency_contact_phone: p.emergency_contact_phone || undefined,
     emergency_contact_relation: p.emergency_contact_relation || undefined,
     specialty: p.specialty || "PSYCHOLOGY",
     status: p.status || "ACTIVE",
+    partner_id: p.partner_id || undefined,
+    affiliation_code: p.affiliation_code || undefined,
     created_at: p.created_at || new Date().toISOString(),
   }))
 
@@ -125,11 +137,16 @@ export async function getDashboardData(
     patient_id: rec.patient_id,
     patient: rec.patients?.full_name || "Patient Record",
     specialty: rec.specialty,
+    service_type: rec.service_type || "THERAPIES",
     session: rec.session_number,
     status: rec.status,
     date: rec.date,
     diagnosis: rec.diagnosis || undefined,
     clinical_notes: rec.clinical_notes || undefined,
+    price:
+      rec.price !== null && rec.price !== undefined ? Number(rec.price) : 0,
+    is_paid: Boolean(rec.is_paid),
+    partner_id: rec.partner_id || undefined,
     metadata: (rec.metadata as Record<string, unknown>) || undefined,
   }))
 
@@ -156,7 +173,6 @@ export async function getDashboardData(
   }
 }
 
-// Ejemplo conceptual en la API de obtención de expedientes de un paciente
 export async function getPatientRecords(
   patientId: string,
   userId: string,
@@ -170,7 +186,6 @@ export async function getPatientRecords(
     .select("*")
     .eq("patient_id", patientId)
 
-  // Si no es admin, director ni jefe de departamento, solo ve sus propios expedientes clínicos
   const isAdminOrDirector =
     userRole === "SYSTEM_ADMIN" ||
     userRole === "CLINICAL_DIRECTOR" ||

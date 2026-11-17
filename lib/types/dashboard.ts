@@ -1,8 +1,9 @@
 /**
  * @file dashboard.ts
- * @description Global TypeScript definitions and Enums for Vitalis Platform.
+ * @description Global TypeScript definitions and Enums for Vitalis Platform, integrating enterprise B2B partner billing and specialized service types.
  */
 
+import { ServiceType } from "./clinical"
 import { PatientItem, Specialty } from "./patient"
 
 export interface FinancialSummary {
@@ -70,11 +71,15 @@ export interface ClinicalRecordItem {
   patient_id?: string
   patient: string
   specialty: Specialty | string
+  service_type?: ServiceType | string
   session: number
   status: string
   date: string
   diagnosis?: string
   clinical_notes?: string
+  price?: number
+  is_paid?: boolean
+  partner_id?: string | null
   metadata?:
     | PsychologyReportMetadata
     | GeneralOrOdontologyMetadata
@@ -87,4 +92,3 @@ export interface DashboardData {
   recent_records: ClinicalRecordItem[]
   patients: PatientItem[]
 }
-

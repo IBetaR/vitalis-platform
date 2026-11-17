@@ -1,6 +1,6 @@
 /**
  * @file patients-client.ts
- * @description Client-side Supabase API service for patient creation, updating, and automatic assignment handling.
+ * @description Client-side Supabase API service for patient creation, updating, and automatic assignment handling with sanitization for B2B partner attributes.
  */
 
 "use client"
@@ -10,7 +10,10 @@ import type { PatientItem } from "@/lib/types/patient"
 import type { PatientFormValues } from "@/lib/schemas/patient"
 
 export async function createPatientClient(
-  values: PatientFormValues
+  values: PatientFormValues & {
+    partner_id?: string | null
+    affiliation_code?: string | null
+  }
 ): Promise<{ success: boolean; error?: string; data?: PatientItem }> {
   const supabase = createServerClient()
 
@@ -23,7 +26,15 @@ export async function createPatientClient(
     return { success: false, error: "Unauthorized session." }
   }
 
-  // 2. Insert patient record
+  // Sanitize B2B partner fields (convert empty strings or unselected values to null)
+  const sanitizedPartnerId =
+    values.partner_id && values.partner_id !== "" ? values.partner_id : null
+  const sanitizedAffiliationCode =
+    values.affiliation_code && values.affiliation_code.trim() !== ""
+      ? values.affiliation_code.trim()
+      : null
+
+  // 2. Insert patient record with sanitized corporate partner fields
   const { data: patient, error: patientError } = await supabase
     .from("patients")
     .insert([
@@ -35,11 +46,14 @@ export async function createPatientClient(
         email: values.email || null,
         phone: values.phone || null,
         address: values.address || null,
+        date_of_birth: values.date_of_birth || null,
         emergency_contact_name: values.emergency_contact_name || null,
         emergency_contact_phone: values.emergency_contact_phone || null,
         emergency_contact_relation: values.emergency_contact_relation || null,
         specialty: values.specialty,
         status: values.status,
+        partner_id: sanitizedPartnerId,
+        affiliation_code: sanitizedAffiliationCode,
       },
     ])
     .select()
@@ -73,7 +87,6 @@ export async function createPatientClient(
   ) {
     practitionersToAssign = values.practitioner_ids
   } else {
-    // Regular specialist auto-assigns themselves
     practitionersToAssign = [user.id]
   }
 
@@ -102,7 +115,10 @@ export async function createPatientClient(
 
 export async function updatePatientClient(
   patientId: string,
-  values: PatientFormValues
+  values: PatientFormValues & {
+    partner_id?: string | null
+    affiliation_code?: string | null
+  }
 ): Promise<{ success: boolean; error?: string; data?: PatientItem }> {
   const supabase = createServerClient()
 
@@ -114,6 +130,14 @@ export async function updatePatientClient(
     return { success: false, error: "Unauthorized session." }
   }
 
+  // Sanitize B2B partner fields during update
+  const sanitizedPartnerId =
+    values.partner_id && values.partner_id !== "" ? values.partner_id : null
+  const sanitizedAffiliationCode =
+    values.affiliation_code && values.affiliation_code.trim() !== ""
+      ? values.affiliation_code.trim()
+      : null
+
   const { data: patient, error: patientError } = await supabase
     .from("patients")
     .update({
@@ -124,12 +148,14 @@ export async function updatePatientClient(
       email: values.email || null,
       phone: values.phone || null,
       address: values.address || null,
-      date_of_birth: values.date_of_birth || null, // <--- Guardado en BD
+      date_of_birth: values.date_of_birth || null,
       emergency_contact_name: values.emergency_contact_name || null,
       emergency_contact_phone: values.emergency_contact_phone || null,
       emergency_contact_relation: values.emergency_contact_relation || null,
       specialty: values.specialty,
       status: values.status,
+      partner_id: sanitizedPartnerId,
+      affiliation_code: sanitizedAffiliationCode,
       updated_at: new Date().toISOString(),
     })
     .eq("id", patientId)

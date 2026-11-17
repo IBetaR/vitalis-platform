@@ -5,6 +5,14 @@
 
 import { Specialty } from "./patient"
 
+export type SpecializedServiceType =
+  | "ADVISORY"
+  | "MENTORSHIP"
+  | "THERAPIES"
+  | "RECRUITMENT_HR"
+  | "APPOINTMENT"
+  | "CLINICAL_REPORT"
+
 export interface PractitionerLicense {
   id: string
   practitioner_id: string
@@ -25,7 +33,7 @@ export interface PractitionerLicense {
 export interface PractitionerSpecialty {
   id: string
   practitioner_id: string
-  specialty: Specialty
+  specialty: Specialty | string
   license_number?: string
   created_at: string
 }

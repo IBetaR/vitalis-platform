@@ -1,9 +1,10 @@
 /**
  * @file patients-server.ts
- * @description Server-side Supabase API service for fetching patients with diagnostic logging and full column mapping.
+ * @description Server-side Supabase API service for fetching patients with corporate partner mapping and clinical records.
  */
 
-import "server-only"
+"import server-only"
+
 import { createClient } from "@/lib/supabase/server"
 import type {
   ClinicalRecordItem,
@@ -28,6 +29,8 @@ interface RawPatientRow {
   specialty?: string | null
   status?: string | null
   user_id?: string | null
+  partner_id?: string | null
+  affiliation_code?: string | null
   created_at?: string | null
 }
 
@@ -51,32 +54,19 @@ export async function getPatientsServer(
   const isAdminOrDirector =
     userRole === "SYSTEM_ADMIN" || userRole === "CLINICAL_DIRECTOR"
 
-  console.log(
-    `[DEBUG getPatientsServer] User ID: ${userId}, Role: ${userRole}, IsAdmin: ${isAdminOrDirector}`
-  )
-
   let query = supabase
     .from("patients")
     .select("*")
     .order("created_at", { ascending: false })
 
   if (!isAdminOrDirector) {
-    const { data: assignments, error: assignError } = await supabase
+    const { data: assignments } = await supabase
       .from("patient_assignments")
       .select("patient_id")
       .eq("practitioner_id", userId)
 
-    console.log(
-      `[DEBUG getPatientsServer] Assignments for practitioner:`,
-      assignments,
-      assignError
-    )
-
     const patientIds = (assignments || []).map((a) => a.patient_id)
     if (patientIds.length === 0) {
-      console.log(
-        `[DEBUG getPatientsServer] No patient assignments found for non-admin user. Returning []`
-      )
       return []
     }
     query = query.in("id", patientIds)
@@ -84,20 +74,9 @@ export async function getPatientsServer(
 
   const { data, error } = await query
 
-  if (error) {
-    console.error(
-      "[DEBUG getPatientsServer] Supabase Query Error:",
-      JSON.stringify(error, null, 2)
-    )
+  if (error || !data || data.length === 0) {
     return []
   }
-
-  console.log(
-    `[DEBUG getPatientsServer] Raw patients fetched from DB:`,
-    data?.length || 0
-  )
-
-  if (!data || data.length === 0) return []
 
   const rawPatients = data as RawPatientRow[]
 
@@ -117,6 +96,8 @@ export async function getPatientsServer(
     specialty: p.specialty || "PSYCHOLOGY",
     status: p.status || "ACTIVE",
     user_id: p.user_id || undefined,
+    partner_id: p.partner_id || undefined,
+    affiliation_code: p.affiliation_code || undefined,
     created_at: p.created_at || new Date().toISOString(),
   }))
 }
@@ -154,22 +135,16 @@ export async function getPatientByIdServer(
       rawPatient.emergency_contact_relation || undefined,
     specialty: rawPatient.specialty || "PSYCHOLOGY",
     status: rawPatient.status || "ACTIVE",
+    partner_id: rawPatient.partner_id || undefined,
+    affiliation_code: rawPatient.affiliation_code || undefined,
     created_at: rawPatient.created_at || new Date().toISOString(),
   }
 
-  // Consulta robusta de clinical_records
-  const { data: recordsData, error: recordsError } = await supabase
+  const { data: recordsData } = await supabase
     .from("clinical_records")
     .select("*")
     .eq("patient_id", patientId)
     .order("created_at", { ascending: false })
-
-  if (recordsError) {
-    console.error(
-      "Error fetching clinical records (JSON):",
-      JSON.stringify(recordsError, null, 2)
-    )
-  }
 
   const rawRecords = (recordsData || []) as unknown as RawRecordRow[]
 

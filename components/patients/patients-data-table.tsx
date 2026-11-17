@@ -1,6 +1,6 @@
 /**
  * @file patients-data-table.tsx
- * @description Patient directory table with search filtering and integrated new patient modal dialog.
+ * @description Patient directory table with corporate partner indicators, search filtering, and integrated new patient modal dialog.
  */
 
 "use client"
@@ -8,7 +8,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Search, Eye, UserPlus } from "lucide-react"
+import { Search, Eye, UserPlus, Building2 } from "lucide-react"
 import type { PatientItem } from "@/lib/types/patient"
 import { PatientCreateDialog } from "./patient-create-dialog"
 
@@ -25,7 +25,8 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
     (p) =>
       p.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.document_number?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.email?.toLowerCase().includes(searchQuery.toLowerCase())
+      p.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.affiliation_code?.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
   return (
@@ -70,6 +71,7 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
                 <th className="p-4 font-semibold">{t("table.name")}</th>
                 <th className="p-4 font-semibold">{t("table.document")}</th>
                 <th className="p-4 font-semibold">{t("table.specialty")}</th>
+                <th className="p-4 font-semibold">Partner / Affiliation</th>
                 <th className="p-4 font-semibold">{t("table.status")}</th>
                 <th className="p-4 font-semibold">{t("table.created")}</th>
                 <th className="p-4 text-right font-semibold">
@@ -81,7 +83,7 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
               {filteredPatients.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="p-8 text-center text-muted-foreground"
                   >
                     No patients found matching your criteria.
@@ -111,6 +113,20 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
                       <span className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary uppercase">
                         {patient.specialty}
                       </span>
+                    </td>
+                    <td className="p-4">
+                      {patient.partner_id ? (
+                        <div className="inline-flex items-center gap-1.5 rounded-md bg-blue-500/10 px-2.5 py-1 text-xs font-medium text-blue-600 dark:text-blue-400">
+                          <Building2 className="h-3.5 w-3.5" />
+                          <span>
+                            {patient.affiliation_code || "Corporate Partner"}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          Private (B2C)
+                        </span>
+                      )}
                     </td>
                     <td className="p-4">
                       <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">

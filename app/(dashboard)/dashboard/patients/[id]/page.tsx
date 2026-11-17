@@ -1,6 +1,6 @@
 /**
  * @file page.tsx
- * @description Server Component for patient detail view with edit capabilities and internationalization support.
+ * @description Server Component for patient detail view with corporate partner affiliation indicators, edit capabilities, and internationalization support.
  */
 
 import "server-only"
@@ -10,6 +10,7 @@ import { getTranslations } from "next-intl/server"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getUserById } from "@/lib/api/users"
 import { getPatientByIdServer } from "@/lib/api/patients-server"
+import { createClient } from "@/lib/supabase/server"
 import { ClinicalRecordsTabs } from "@/components/patients/clinical-records-tabs"
 import { PatientDetailHeader } from "@/components/patients/patient-detail-header"
 import {
@@ -19,6 +20,7 @@ import {
   ShieldCheck,
   Mail,
   CreditCard,
+  Building2,
 } from "lucide-react"
 
 interface PatientDetailPageProps {
@@ -39,9 +41,23 @@ export default async function PatientDetailPage({
   const { patient, records } = await getPatientByIdServer(id)
   if (!patient) notFound()
 
+  // Fetch partner organization name if partner_id is assigned
+  let partnerName: string | null = null
+  if (patient.partner_id) {
+    const supabase = await createClient()
+    const { data: partnerData } = await supabase
+      .from("partner_organizations")
+      .select("name")
+      .eq("id", patient.partner_id)
+      .single()
+    if (partnerData) {
+      partnerName = partnerData.name
+    }
+  }
+
   return (
     <div className="max-w-8xl mx-auto flex w-full flex-col gap-4 p-4 sm:gap-6 sm:p-6 lg:p-4">
-      {/* 1. Cabecera Institucional, Datos Resumidos y Botón de Edición */}
+      {/* 1. Institutional Header, Summary Data & Actions */}
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
@@ -59,13 +75,27 @@ export default async function PatientDetailPage({
           </div>
         </div>
 
-        <div className="space-y-1">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
             {patient.full_name}
           </h1>
+
+          {patient.partner_id && (
+            <div className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
+              <Building2 className="h-4 w-4" />
+              <span>
+                {t("partnerLabel", {
+                  name: partnerName || t("corporateDefault"),
+                  code: patient.affiliation_code
+                    ? `(${patient.affiliation_code})`
+                    : "",
+                })}
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* Barra Compacta de Datos Demográficos y Emergencia */}
+        {/* Compact Demographic and Emergency Data Bar */}
         <div className="grid grid-cols-2 gap-3 border-t pt-3 text-xs sm:grid-cols-3 lg:grid-cols-6">
           <div className="space-y-0.5">
             <span className="flex items-center gap-1 font-medium text-muted-foreground">
@@ -79,7 +109,7 @@ export default async function PatientDetailPage({
 
           <div className="space-y-0.5">
             <span className="flex items-center gap-1 font-medium text-muted-foreground">
-              <Mail className="h-3 w-3 text-primary" /> Email
+              <Mail className="h-3 w-3 text-primary" /> {t("emailLabel")}
             </span>
             <span
               className="block truncate font-semibold text-foreground"
@@ -91,7 +121,7 @@ export default async function PatientDetailPage({
 
           <div className="space-y-0.5">
             <span className="flex items-center gap-1 font-medium text-muted-foreground">
-              <Phone className="h-3 w-3 text-primary" /> Phone
+              <Phone className="h-3 w-3 text-primary" /> {t("phoneLabel")}
             </span>
             <span className="block truncate font-semibold text-foreground">
               {patient.phone || "N/A"}
@@ -100,7 +130,7 @@ export default async function PatientDetailPage({
 
           <div className="col-span-2 space-y-0.5 sm:col-span-1">
             <span className="flex items-center gap-1 font-medium text-muted-foreground">
-              <FileText className="h-3 w-3 text-primary" /> Address
+              <FileText className="h-3 w-3 text-primary" /> {t("addressLabel")}
             </span>
             <span
               className="block truncate font-semibold text-foreground"
@@ -123,14 +153,14 @@ export default async function PatientDetailPage({
         </div>
       </div>
 
-      {/* 2. Área Principal: Pestañas de Expedientes Clínicos */}
+      {/* 2. Main Area: Clinical Records Tabs */}
       <div className="w-full space-y-4">
         <div className="flex items-center justify-between px-2">
           <h2 className="flex items-center gap-2 text-lg font-bold text-muted-foreground sm:text-xl">
             <FileText className="h-5 w-5 text-primary" /> {t("clinicalHistory")}
           </h2>
           <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
-            Total Records:{" "}
+            {t("totalRecords")}:{" "}
             <strong className="ml-1 text-foreground">{records.length}</strong>
           </span>
         </div>

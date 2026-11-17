@@ -1,6 +1,6 @@
 /**
  * @file clinical-record-dialog.tsx
- * @description Reusable dialog component wrapping the clinical record form for creating or editing secure health records with safe decryption handling.
+ * @description Reusable dialog component wrapping the clinical record form for creating or editing secure health records with partner billing and pricing.
  */
 
 "use client"
@@ -10,11 +10,12 @@ import { useRouter } from "next/navigation"
 import {
   Plus,
   X,
-  ShieldCheck,
   Brain,
   Stethoscope,
   FileText,
   Pencil,
+  DollarSign,
+  Building2,
 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { Loader2 } from "lucide-react"
@@ -28,13 +29,17 @@ import type {
 interface ClinicalRecordDialogProps {
   patientId: string
   specialty: string
+  partnerId?: string | null
   recordToEdit?: ClinicalRecordItem
   isOpen?: boolean
   onClose?: () => void
 }
 
 interface FormValues {
+  service_type: string
   session_number: number
+  price: number
+  is_paid: boolean
   diagnosis: string
   clinical_notes: string
   educational_level?: string
@@ -51,6 +56,7 @@ interface FormValues {
 export function ClinicalRecordDialog({
   patientId,
   specialty,
+  partnerId,
   recordToEdit,
   isOpen: externalIsOpen,
   onClose: externalOnClose,
@@ -74,13 +80,11 @@ export function ClinicalRecordDialog({
     }
   }
 
-  // Helper para detectar si una cadena es un hash cifrado AES (iv:tag:data)
   const cleanEncryptedText = (text?: string) => {
     if (!text) return ""
-    // Patrón típico de cifrado AES de 3 partes separadas por dos puntos con formato hexadecimal
     const aesPattern = /^[0-9a-fA-F]{24}:[0-9a-fA-F]{32}:[0-9a-fA-F]+$/
     if (aesPattern.test(text.trim())) {
-      return "" // Retorna vacío para que el especialista ingrese el texto actualizado legible
+      return ""
     }
     return text
   }
@@ -89,7 +93,10 @@ export function ClinicalRecordDialog({
 
   const { register, handleSubmit, reset } = useForm<FormValues>({
     defaultValues: {
+      service_type: recordToEdit?.service_type || "THERAPIES",
       session_number: recordToEdit?.session || 1,
+      price: recordToEdit?.price || 0,
+      is_paid: recordToEdit?.is_paid || false,
       diagnosis: cleanEncryptedText(recordToEdit?.diagnosis),
       clinical_notes: cleanEncryptedText(recordToEdit?.clinical_notes),
       educational_level: meta.education_level || "",
@@ -109,12 +116,14 @@ export function ClinicalRecordDialog({
     },
   })
 
-  // Sincronizar valores cuando cambia el registro a editar
   useEffect(() => {
     if (recordToEdit) {
       const m = (recordToEdit.metadata || {}) as PsychologyReportMetadata
       reset({
+        service_type: recordToEdit.service_type || "THERAPIES",
         session_number: recordToEdit.session || 1,
+        price: recordToEdit.price || 0,
+        is_paid: recordToEdit.is_paid || false,
         diagnosis: cleanEncryptedText(recordToEdit.diagnosis),
         clinical_notes: cleanEncryptedText(recordToEdit.clinical_notes),
         educational_level: m.education_level || "",
@@ -156,7 +165,11 @@ export function ClinicalRecordDialog({
         record_id: recordToEdit?.id,
         patient_id: patientId,
         specialty,
+        service_type: values.service_type,
         session_number: Number(values.session_number),
+        price: Number(values.price),
+        is_paid: Boolean(values.is_paid),
+        partner_id: partnerId || null,
         diagnosis: values.diagnosis,
         clinical_notes: values.clinical_notes,
         metadata,
@@ -226,7 +239,34 @@ export function ClinicalRecordDialog({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {partnerId && (
+                <div className="flex items-center gap-2 rounded-xl bg-blue-500/10 p-3 text-xs font-medium text-blue-600 dark:text-blue-400">
+                  <Building2 className="h-4 w-4" />
+                  <span>
+                    Corporate Billing Enabled: Charges will be routed to the
+                    affiliated organization.
+                  </span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    Service Type
+                  </label>
+                  <select
+                    {...register("service_type")}
+                    className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                  >
+                    <option value="THERAPIES">Therapies</option>
+                    <option value="ADVISORY">Advisory</option>
+                    <option value="MENTORSHIP">Mentorship</option>
+                    <option value="RECRUITMENT_HR">Recruitment & HR</option>
+                    <option value="APPOINTMENT">Appointment</option>
+                    <option value="CLINICAL_REPORT">Clinical Report</option>
+                  </select>
+                </div>
+
                 <div className="space-y-1.5">
                   <label className="font-medium text-foreground">
                     {t("sessionNumber")}
@@ -239,6 +279,24 @@ export function ClinicalRecordDialog({
                   />
                 </div>
 
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    Price (USD / ARS)
+                  </label>
+                  <div className="relative">
+                    <DollarSign className="absolute top-3 left-3 h-4 w-4 text-muted-foreground" />
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      {...register("price")}
+                      className="w-full rounded-xl border bg-background py-2.5 pr-4 pl-9 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {isPsychology && (
                   <div className="space-y-1.5">
                     <label className="font-medium text-foreground">
@@ -252,6 +310,21 @@ export function ClinicalRecordDialog({
                     />
                   </div>
                 )}
+
+                <div className="flex items-center gap-2 pt-6">
+                  <input
+                    type="checkbox"
+                    id="is_paid"
+                    {...register("is_paid")}
+                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                  />
+                  <label
+                    htmlFor="is_paid"
+                    className="cursor-pointer font-medium text-foreground"
+                  >
+                    Mark session / report as Paid (Settle Ledger)
+                  </label>
+                </div>
               </div>
 
               <div className="space-y-1.5">
