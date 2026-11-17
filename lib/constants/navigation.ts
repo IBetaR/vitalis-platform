@@ -1,6 +1,7 @@
 /**
  * @file navigation.ts
- * @description Centralized navigation items and section definitions with role-based access control.
+ * @description Centralized navigation items and section definitions with role-based access control 
+ * for B2B partners and clinical specialists.
  */
 
 import {
@@ -90,6 +91,19 @@ export const NAV_SECTIONS: NavSection[] = [
         color: "text-teal-700 dark:text-teal-300",
         roles: ["SYSTEM_ADMIN", "CLINICAL_DIRECTOR", "PSYCHOLOGIST"],
       },
+      // Added Clients & Partners access so specialists can inspect corporate affiliations
+      {
+        titleKey: "clients",
+        href: "/dashboard/clients",
+        icon: Building2,
+        color: "text-blue-600 dark:text-blue-400",
+        roles: [
+          "SYSTEM_ADMIN",
+          "CLINICAL_DIRECTOR",
+          "PSYCHOLOGIST",
+          "CLINICAL_ASSISTANT",
+        ],
+      },
       {
         titleKey: "myCredentials",
         href: (userId: string) => `/dashboard/users/${userId}`,
@@ -114,13 +128,6 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     titleKey: "administration",
     items: [
-      {
-        titleKey: "clients",
-        href: "/dashboard/clients",
-        icon: Building2,
-        color: "text-slate-700 dark:text-slate-300",
-        roles: ["SYSTEM_ADMIN"],
-      },
       {
         titleKey: "users",
         href: "/dashboard/users",

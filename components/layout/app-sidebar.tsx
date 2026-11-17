@@ -1,11 +1,12 @@
 /**
  * @file app-sidebar.tsx
  * @description Sidebar navigation component supporting role-based filtering,
- *  dynamic paths, and localized labels.
+ *  dynamic paths, localized labels, and hydration-safe rendering.
  */
 
 "use client"
 
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -44,6 +45,27 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname()
   const t = useTranslations("Navigation")
+  const [mounted, setMounted] = useState(false)
+
+  // Ensure complete synchronization between server and client during hydration
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  if (!mounted) {
+    return (
+      <aside
+        className={cn(
+          "flex h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
+          className
+        )}
+      >
+        <div className="flex h-14 shrink-0 items-center border-b border-sidebar-border px-4">
+          <div className="h-5 w-32 animate-pulse rounded bg-sidebar-accent/30" />
+        </div>
+      </aside>
+    )
+  }
 
   return (
     <aside

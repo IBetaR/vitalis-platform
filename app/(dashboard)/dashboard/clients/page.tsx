@@ -27,7 +27,11 @@ export default async function PartnersManagementPage() {
     .single()
 
   const isAdminOrDirector =
-    profile?.role === "SYSTEM_ADMIN" || profile?.role === "CLINICAL_DIRECTOR"
+    profile?.role === "SYSTEM_ADMIN" ||
+    profile?.role === "CLINICAL_DIRECTOR" ||
+    profile?.role === "AUDITOR" ||
+    profile?.role === "PSYCHOLOGIST" ||
+    profile?.role === "CLINICAL_ASSISTANT"
 
   if (!isAdminOrDirector) {
     redirect("/dashboard")
