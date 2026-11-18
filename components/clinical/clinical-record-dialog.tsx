@@ -1,6 +1,7 @@
 /**
  * @file clinical-record-dialog.tsx
- * @description Reusable dialog component wrapping the clinical record form for creating or editing secure health records with partner billing and pricing.
+ * @description Reusable dialog component wrapping the clinical record form
+ * for creating or editing secure health records with partner billing and pricing.
  */
 
 "use client"
@@ -24,7 +25,7 @@ import { upsertClinicalRecordAction } from "@/app/actions/clinical-records"
 import type {
   ClinicalRecordItem,
   PsychologyReportMetadata,
-} from "@/lib/types/dashboard"
+} from "@/lib/types/clinical"
 
 interface ClinicalRecordDialogProps {
   patientId: string
