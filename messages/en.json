@@ -69,6 +69,7 @@
     "specialistSubtitle": "Welcome back, {name}. Here is your assigned patient practice and active clinical records.",
     "adminTitle": "Executive Administration Dashboard",
     "adminSubtitle": "Global overview of the multi-specialty practice, clinical compliance, and operational audits.",
+    "allPatientsTitle": "All Institution Patients",
     "recentRecordsTitle": "Recent Clinical Records",
     "noRecords": "No recent clinical records found.",
     "noPatients": "No patients registered in this view.",
@@ -78,6 +79,17 @@
       "generalPractice": "General Medicine",
       "financials": "Financial Ledger",
       "audits": "Audit Logs"
+    },
+    "psychologySection": {
+      "patientsTitle": "Psychology & Neurodevelopment Patients",
+      "patientsSubtitle": "Patients assigned to psychology and neurodevelopment care under scoped access.",
+      "reportsTitle": "Psychological Reports & Clinical Evaluations",
+      "emptyRecords": "No psychology or neurodevelopment clinical records found in this view.",
+      "selectPrompt": "Select a clinical record above to inspect the structured evaluation and report."
+    },
+    "auditsSection": {
+      "title": "System Audit Logs",
+      "description": "Immutable traceability of clinical access, role permissions, and institutional security events."
     },
     "kpis": {
       "activePatients": "Active Patients",
@@ -428,20 +440,21 @@
     "whitelistNotice": "Access to Vitalis Platform is governed by strict Row-Level Security (RLS), verified credentials, and role-based access control."
   },
   "AuthPanel": {
+    "badge": "Encrypted Clinical Workspace",
     "headline": "Comprehensive Health, Ethics & Clinical Governance",
-    "subheadline": "Interdisciplinary patient coordination, scheduling, and traceable clinical reports with privacy by design.",
+    "subheadline": "Interdisciplinary patient coordination, verified credentials, and traceable clinical records protected by design.",
     "highlights": {
       "patientManagement": {
-        "title": "Care Team & Patient Records",
-        "description": "Centralized clinical histories, multi-specialist assignments, and rigorous progress tracking."
+        "title": "Multi-Specialty Care Teams",
+        "description": "Centralized patient histories with scoped access per assigned specialist and clinical discipline."
       },
       "calendarSync": {
-        "title": "Scheduling & Hybrid Care",
-        "description": "Seamless appointment management with calendar sync and secure video consultations."
+        "title": "Privacy, RLS & Role Governance",
+        "description": "Database-level row isolation, verified practitioner licenses, and strict RBAC permissions."
       },
       "clinicalReports": {
-        "title": "Traceable Clinical Reports",
-        "description": "Standardized institutional reports with unique correlative codes and audit trails."
+        "title": "Traceable Clinical Documentation",
+        "description": "Standardized session records and institutional reports backed by continuous audit trails."
       }
     },
     "region": "Secure Clinical Node / LATAM"
@@ -449,6 +462,7 @@
   "AuthRecoveryPanel": {
     "headline": "Clinical Security & Data Privacy",
     "subheadline": "Rigorous clinical governance, encrypted health records, and strict RLS access controls safeguarding every session.",
+    "badge": "Secure Credential Recovery",
     "highlights": {
       "infrastructure": {
         "title": "End-to-End Encryption",

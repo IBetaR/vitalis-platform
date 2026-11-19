@@ -1,19 +1,43 @@
+/**
+ * @file user.ts
+ * @description Core RBAC roles, clinical specialties, audit log types,
+ * and Zod-inferred DTOs aligned with `public.profiles`.
+ */
+
 import { z } from "zod"
-import { createClinicalRecordSchema, psychologyMetadataSchema } from "@/lib/schemas/clinical"
+import {
+  createClinicalRecordSchema,
+  psychologyMetadataSchema,
+} from "@/lib/schemas/clinical"
 import { createUserSchema } from "@/lib/schemas/auth"
 
 // =========================================================================
 // 1. Roles, Specialties, and Audit Actions
 // =========================================================================
-export type UserRole = 
-  | "SYSTEM_ADMIN"
-  | "CLINICAL_DIRECTOR"
-  | "PSYCHOLOGIST"
-  | "CLINICAL_ASSISTANT"
-  | "AUDITOR"
-  | "CLIENT_VIEWER"
 
-export type AuditAction = "SELECT" | "INSERT" | "UPDATE" | "DELETE" | "EXPORT"
+export const USER_ROLES = [
+  "SYSTEM_ADMIN",
+  "CLINICAL_DIRECTOR",
+  "PSYCHOLOGIST",
+  "PHYSICIAN",
+  "CLINICAL_ASSISTANT",
+  "AUDITOR",
+  "CLIENT_VIEWER",
+  "PATIENT",
+] as const
+
+export type UserRole = (typeof USER_ROLES)[number]
+
+export type ClinicalSpecialty =
+  | "PSYCHOLOGY"
+  | "PSYCHIATRY"
+  | "GENERAL_PRACTICE"
+  | "ODONTOLOGY"
+  | "PEDIATRICS"
+  | "NEURODEVELOPMENT"
+
+export type AuditAction =
+  "SELECT" | "INSERT" | "UPDATE" | "DELETE" | "EXPORT" | "PRINT" | "LOGIN"
 
 // =========================================================================
 // 2. Entities and Interfaces
@@ -22,26 +46,29 @@ export type AuditAction = "SELECT" | "INSERT" | "UPDATE" | "DELETE" | "EXPORT"
 export interface User {
   id: string
   name: string
+  full_name: string
   email: string
+  phone?: string | null
   role: UserRole
+  specialty?: ClinicalSpecialty | string | null
+  is_department_head?: boolean
+  is_active?: boolean
   avatarUrl?: string
-  createdAt: string
+  createdAt?: string
+  created_at?: string
 }
 
-// Interface for user profile, extending the base User interface
 export interface UserProfile extends User {
-  phone?: string
-  isActive?: boolean
   updatedAt?: string
 }
 
 export interface SecurityAuditLog {
   id: string
-  actor_id?: string
+  actor_id?: string | null
   action_type: AuditAction
   target_table: string
-  target_record_id?: string
-  ip_address?: string
+  target_record_id?: string | null
+  ip_address?: string | null
   timestamp: string
   metadata?: Record<string, unknown>
 }

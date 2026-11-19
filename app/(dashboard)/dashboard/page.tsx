@@ -1,9 +1,14 @@
+/**
+ * @file page.tsx
+ * @description Role-aware clinical dashboard entry point routing administrators,
+ * department heads, specialists, and portal patients to their corresponding workspaces.
+ */
+
 import type { Metadata } from "next"
 import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 
 import { getCurrentUserServer } from "@/lib/api/auth-server"
-import { getUserById } from "@/lib/api/users"
 import { getDashboardData } from "@/lib/api/dashboard"
 import { AdminDashboardView } from "@/components/dashboard/admin-dashboard-view"
 import { SpecialistDashboardView } from "@/components/dashboard/specialist-dashboard-view"
@@ -18,23 +23,31 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function DashboardPage() {
-  const sessionUser = await getCurrentUserServer()
-  if (!sessionUser) redirect("/login")
+  const currentUser = await getCurrentUserServer()
+  if (!currentUser || currentUser.is_active === false) {
+    redirect("/login")
+  }
 
-  const fullUser = await getUserById(sessionUser.id)
-  if (!fullUser) redirect("/login")
+  // Route patient portal accounts away from clinical practitioner views
+  if (currentUser.role === "PATIENT") {
+    redirect("/dashboard/portal")
+  }
 
-  const data = await getDashboardData(fullUser.id, fullUser.role)
-  const isAdminOrDirector =
-    fullUser.role === "SYSTEM_ADMIN" || fullUser.role === "CLINICAL_DIRECTOR"
+  const data = await getDashboardData(currentUser.id, currentUser.role)
+
+  const hasExecutiveAccess =
+    currentUser.role === "SYSTEM_ADMIN" ||
+    currentUser.role === "CLINICAL_DIRECTOR" ||
+    currentUser.role === "AUDITOR" ||
+    currentUser.is_department_head === true
 
   return (
     <div className="flex flex-col pb-10">
       <UnauthorizedAlert />
-      {isAdminOrDirector ? (
-        <AdminDashboardView data={data} user={fullUser} />
+      {hasExecutiveAccess ? (
+        <AdminDashboardView data={data} user={currentUser} />
       ) : (
-        <SpecialistDashboardView data={data} user={fullUser} />
+        <SpecialistDashboardView data={data} user={currentUser} />
       )}
     </div>
   )

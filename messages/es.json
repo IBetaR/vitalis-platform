@@ -64,24 +64,36 @@
   },
   "Dashboard": {
     "title": "Panel Clínico Integral",
-    "subtitle": "Gestión centralizada de pacientes, expedientes multi-especialidad y gobernanza operativa.",
-    "specialistTitle": "Panel Clínico Especializado",
-    "specialistSubtitle": "Bienvenido/a, {name}. Aquí tienes tu práctica de pacientes asignados y registros clínicos activos.",
-    "adminTitle": "Panel de Administración Ejecutiva",
-    "adminSubtitle": "Vista global de la práctica multi-especialidad, cumplimiento clínico y auditorías operativas.",
+    "subtitle": "Gestión centralizada de pacientes, historias clínicas multi-especialidad y gobernanza operativa.",
+    "specialistTitle": "Panel Clínico del Especialista",
+    "specialistSubtitle": "Bienvenido de nuevo, {name}. Aquí tienes tu práctica asignada y registros clínicos activos.",
+    "adminTitle": "Panel Ejecutivo de Administración",
+    "adminSubtitle": "Visión global de la práctica multi-especialidad, cumplimiento clínico y auditorías operativas.",
+    "allPatientsTitle": "Todos los Pacientes de la Institución",
     "recentRecordsTitle": "Registros Clínicos Recientes",
     "noRecords": "No se encontraron registros clínicos recientes.",
     "noPatients": "No hay pacientes registrados en esta vista.",
     "tabs": {
-      "overview": "Resumen Global",
+      "overview": "Vista Global",
       "psychology": "Psicología y Neurodesarrollo",
       "generalPractice": "Medicina General",
       "financials": "Libro Financiero",
-      "audits": "Registros de Auditoría"
+      "audits": "Auditoría del Sistema"
+    },
+    "psychologySection": {
+      "patientsTitle": "Pacientes de Psicología y Neurodesarrollo",
+      "patientsSubtitle": "Pacientes asignados a psicología y neurodesarrollo bajo control de acceso por rol.",
+      "reportsTitle": "Informes Psicológicos y Evaluaciones Clínicas",
+      "emptyRecords": "No se encontraron registros clínicos de psicología ni neurodesarrollo en esta vista.",
+      "selectPrompt": "Selecciona un registro clínico arriba para inspeccionar la evaluación y el informe estructurado."
+    },
+    "auditsSection": {
+      "title": "Registros de Auditoría del Sistema",
+      "description": "Trazabilidad inmutable de accesos clínicos, permisos por rol y eventos de seguridad institucional."
     },
     "kpis": {
       "activePatients": "Pacientes Activos",
-      "clinicalSessions": "Sesiones Este Mes",
+      "clinicalSessions": "Sesiones del Mes",
       "monthlyRevenue": "Ingresos Mensuales",
       "pendingReports": "Informes Pendientes"
     },
@@ -428,20 +440,21 @@
     "whitelistNotice": "El acceso a Vitalis Platform está regido por estrictas políticas de Row-Level Security (RLS), credenciales verificadas y control de acceso basado en roles."
   },
   "AuthPanel": {
+    "badge": "Entorno Clínico Cifrado",
     "headline": "Salud Integral, Ética y Gobernanza Clínica",
-    "subheadline": "Coordinación interdisciplinaria de pacientes, agenda e informes clínicos trazables con privacidad por diseño.",
+    "subheadline": "Coordinación interdisciplinaria de pacientes, credenciales verificadas e historias clínicas trazables con privacidad por diseño.",
     "highlights": {
       "patientManagement": {
-        "title": "Equipo Tratante y Expedientes",
-        "description": "Historias clínicas centralizadas, asignaciones multi-especialista y seguimiento riguroso de evolución."
+        "title": "Equipos Multi-Especialidad",
+        "description": "Historias clínicas centralizadas con acceso delimitado según especialista asignado y disciplina."
       },
       "calendarSync": {
-        "title": "Agenda y Atención Híbrida",
-        "description": "Gestión fluida de citas con sincronización de calendario y videoconsultas seguras."
+        "title": "Privacidad, RLS y Control por Roles",
+        "description": "Aislamiento de datos a nivel de fila, licencias profesionales verificadas y permisos granulares RBAC."
       },
       "clinicalReports": {
-        "title": "Informes Clínicos Trazables",
-        "description": "Informes institucionales estandarizados con códigos correlativos únicos y pistas de auditoría."
+        "title": "Documentación Clínica Trazable",
+        "description": "Registros de sesión e informes institucionales estandarizados con pistas de auditoría continua."
       }
     },
     "region": "Nodo Clínico Seguro / LATAM"
@@ -449,6 +462,7 @@
   "AuthRecoveryPanel": {
     "headline": "Seguridad Clínica y Privacidad de Datos",
     "subheadline": "Gobernanza clínica rigurosa, registros de salud cifrados y estrictos controles de acceso RLS salvaguardando cada sesión.",
+    "badge": "Recuperación Segura de Credenciales",
     "highlights": {
       "infrastructure": {
         "title": "Cifrado de Extremo a Extremo",

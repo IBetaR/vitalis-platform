@@ -1,9 +1,10 @@
-import {
-  Stethoscope,
-  CalendarCheck,
-  FileText,
-  type LucideIcon,
-} from "lucide-react"
+/**
+ * @file auth-side-panel.tsx
+ * @description Institutional side panel for authentication screens preserving clean
+ * vertical spacing, subtle grid aesthetic, and localized brand & governance highlights.
+ */
+
+import { Users, ShieldCheck, FileCheck, type LucideIcon } from "lucide-react"
 import { getTranslations } from "next-intl/server"
 
 import { BrandLogo } from "@/components/layout/brand-logo"
@@ -17,9 +18,9 @@ interface Highlight {
 }
 
 const HIGHLIGHTS: Highlight[] = [
-  { key: "patientManagement", icon: Stethoscope },
-  { key: "calendarSync", icon: CalendarCheck },
-  { key: "clinicalReports", icon: FileText },
+  { key: "patientManagement", icon: Users },
+  { key: "calendarSync", icon: ShieldCheck },
+  { key: "clinicalReports", icon: FileCheck },
 ]
 
 const DELAY_CLASSES = [
@@ -30,6 +31,7 @@ const DELAY_CLASSES = [
 
 export async function AuthSidePanel() {
   const t = await getTranslations("AuthPanel")
+  const tBrand = await getTranslations("Brand")
 
   return (
     <div className="relative hidden flex-col overflow-hidden border-r bg-muted/40 p-8 lg:flex lg:p-10 xl:p-12">
@@ -46,11 +48,16 @@ export async function AuthSidePanel() {
 
       {/* Top: brand — pinned */}
       <div className="relative z-10">
-        <BrandLogo size="md" showSubtitle />
+        <BrandLogo
+          size="md"
+          showSubtitle
+          name={tBrand("name")}
+          subtitle={tBrand("subtitle")}
+        />
       </div>
 
       {/* Middle: narrative + highlights */}
-      <div className="relative z-10 flex flex-1 flex-col justify-center py-12">
+      <div className="relative z-10 flex flex-1 flex-col justify-center py-8 xl:py-12">
         <div className="max-w-md space-y-3 lg:max-w-lg xl:max-w-xl">
           <h2 className="text-3xl leading-tight font-bold tracking-tight xl:text-4xl">
             {t("headline")}
@@ -60,7 +67,7 @@ export async function AuthSidePanel() {
           </p>
         </div>
 
-        <ul className="mt-10 max-w-md space-y-4 lg:max-w-lg xl:max-w-xl">
+        <ul className="mt-8 max-w-md space-y-4 lg:max-w-lg xl:mt-10 xl:max-w-xl">
           {HIGHLIGHTS.map((h, index) => {
             const Icon = h.icon
             return (
@@ -75,7 +82,7 @@ export async function AuthSidePanel() {
                   className="auth-icon-breathe mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300"
                   style={{ animationDelay: `${index * 400}ms` }}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4" aria-hidden />
                 </div>
                 <div className="space-y-0.5">
                   <div className="text-sm leading-tight font-medium">
