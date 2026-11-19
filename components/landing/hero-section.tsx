@@ -1,6 +1,18 @@
-// components/landing/hero-section.tsx
+/**
+ * @file hero-section.tsx
+ * @description Primary hero banner for Vitalis Platform presenting clinical governance,
+ * multi-specialty coordination, and privacy-by-design positioning.
+ */
+
 import Link from "next/link"
-import { ArrowRight, Activity, type LucideIcon } from "lucide-react"
+import {
+  ArrowRight,
+  Activity,
+  ShieldCheck,
+  Users,
+  FileCheck,
+  type LucideIcon,
+} from "lucide-react"
 import { getTranslations } from "next-intl/server"
 
 import { buttonVariants } from "@/components/ui/button"
@@ -31,43 +43,71 @@ export async function HeroSection({
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-4 text-center md:gap-5",
+        "flex flex-col items-center justify-center gap-5 text-center lg:gap-6",
         className
       )}
     >
       <Badge
         variant="secondary"
-        className="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+        className="border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-medium text-emerald-700 sm:text-sm dark:text-emerald-400"
       >
-        <BadgeIcon className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-        {badgeLabel ?? t("badge")}
+        <BadgeIcon className="mr-1.5 h-4 w-4 shrink-0" aria-hidden />
+        <span>{badgeLabel ?? t("badge")}</span>
       </Badge>
 
-      <h1 className="max-w-4xl text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl">
+      <h1 className="max-w-5xl text-3xl leading-[1.1] font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
         {t("headline")}
       </h1>
 
-      <p className="max-w-2xl text-sm text-muted-foreground sm:text-base md:text-lg">
+      <p className="max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-lg lg:text-xl">
         {t("subheadline")}
       </p>
 
-      <div className="flex w-full flex-col gap-2 pt-1 sm:w-auto sm:flex-row sm:gap-3">
+      <div className="flex w-full flex-col gap-3 pt-1 sm:w-auto sm:flex-row sm:gap-4">
         <Link
           href={primaryCtaHref}
           className={cn(
             buttonVariants({ size: "lg" }),
-            "gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+            "h-11 gap-2 bg-emerald-600 px-7 text-sm font-medium text-white shadow-xs transition-colors hover:bg-emerald-700 sm:h-12 sm:text-base"
           )}
         >
-          {primaryCtaLabel ?? t("ctaPrimary")}
-          <ArrowRight className="h-4 w-4" />
+          <span>{primaryCtaLabel ?? t("ctaPrimary")}</span>
+          <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
+
         <Link
           href={secondaryCtaHref}
-          className={buttonVariants({ size: "lg", variant: "outline" })}
+          className={cn(
+            buttonVariants({ size: "lg", variant: "outline" }),
+            "h-11 bg-background/80 px-7 text-sm font-medium backdrop-blur-xs sm:h-12 sm:text-base"
+          )}
         >
           {secondaryCtaLabel ?? t("ctaSecondary")}
         </Link>
+      </div>
+
+      <div className="mt-1 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 border-t border-border/60 pt-5 text-xs text-muted-foreground sm:text-sm">
+        <span className="inline-flex items-center gap-2">
+          <Users
+            className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+            aria-hidden
+          />
+          <span>Multi-Specialty Care Teams</span>
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <ShieldCheck
+            className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+            aria-hidden
+          />
+          <span>Row-Level Security &amp; RBAC</span>
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <FileCheck
+            className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+            aria-hidden
+          />
+          <span>Traceable Clinical Records</span>
+        </span>
       </div>
     </div>
   )

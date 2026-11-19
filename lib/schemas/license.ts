@@ -16,7 +16,7 @@ export function createPractitionerLicenseSchema(t: (key: string) => string) {
     expiration_date: z.string().optional().nullable(),
     status: z.enum(["PENDING_VERIFICATION", "VERIFIED", "REJECTED", "EXPIRED"]).default("PENDING_VERIFICATION"),
     verification_url: z.url(t("Validation.invalidUrl")).optional().or(z.literal("")),
-    document_url: z.string().url(t("Validation.invalidUrl")).optional().or(z.literal("")),
+    document_url: z.url(t("Validation.invalidUrl")).optional().or(z.literal("")),
   })
 }
 

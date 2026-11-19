@@ -51,23 +51,24 @@
   },
   "Brand": {
     "name": "Vitalis Platform",
-    "subtitle": "Consultoría y Salud Integral"
+    "subtitle": "Gobernanza Clínica y Salud Integral"
   },
   "SiteHeader": {
     "signIn": "Iniciar Sesión",
-    "getStarted": "Acceso Clínico"
+    "getStarted": "Acceso Clínico",
+    "exploreFeatures": "Capacidades"
   },
   "SiteFooter": {
-    "tagline": "Plataforma tecnológica para la gestión clínica, psicología y salud integral con máxima seguridad y privacidad.",
+    "tagline": "Plataforma de gestión clínica multi-especialidad, psicología y salud integral construida con privacidad por diseño y gobernanza institucional.",
     "developedBy": "Desarrollado por"
   },
   "Dashboard": {
     "title": "Panel Clínico Integral",
-    "subtitle": "Gestión centralizada de pacientes, expedientes multi-especialidad y flujo de caja financiero.",
+    "subtitle": "Gestión centralizada de pacientes, expedientes multi-especialidad y gobernanza operativa.",
     "specialistTitle": "Panel Clínico Especializado",
     "specialistSubtitle": "Bienvenido/a, {name}. Aquí tienes tu práctica de pacientes asignados y registros clínicos activos.",
     "adminTitle": "Panel de Administración Ejecutiva",
-    "adminSubtitle": "Vista global de la práctica multi-especialidad, métricas financieras y auditorías operativas.",
+    "adminSubtitle": "Vista global de la práctica multi-especialidad, cumplimiento clínico y auditorías operativas.",
     "recentRecordsTitle": "Registros Clínicos Recientes",
     "noRecords": "No se encontraron registros clínicos recientes.",
     "noPatients": "No hay pacientes registrados en esta vista.",
@@ -94,12 +95,18 @@
   },
   "Patients": {
     "title": "Gestión de Pacientes",
-    "subtitle": "Directorio institucional de pacientes, registros de identificación legal y expedientes clínicos.",
+    "subtitle": "Directorio institucional de pacientes, registros de identificación legal, asignación de equipos tratantes y expedientes clínicos.",
     "searchPlaceholder": "Buscar por nombre, documento o correo...",
     "filterSpecialty": "Todas las Especialidades",
     "partnerAffiliated": "Código Afiliado: {code}",
     "newRecord": "Nuevo Registro",
     "editPatient": "Editar Paciente",
+    "assignSpecialists": "Asignar Equipo Tratante",
+    "assignedSpecialists": "Especialistas Asignados",
+    "noSpecialistsAssigned": "Sin especialistas asignados aún",
+    "portalAccess": "Acceso al Portal del Paciente",
+    "portalLinked": "Cuenta de Portal Vinculada",
+    "portalNotLinked": "Sin Cuenta de Portal",
     "partnerLabel": "Afiliado: {name} {code}",
     "corporateDefault": "Corporativo",
     "emailLabel": "Correo",
@@ -185,85 +192,87 @@
     "settings": "Configuración"
   },
   "Landing": {
-    "badge": "Plataforma Certificada de Salud, Seguridad y Privacidad",
-    "headline": "Gestión clínica avanzada, citas y trazabilidad con gobernanza de datos internacional",
-    "subheadline": "Optimice la atención al paciente, automatice informes clínicos y salvaguarde la confidencialidad médica con cifrado AES-256 y estricta seguridad a nivel de filas (RLS).",
-    "ctaPrimary": "Acceder al Sistema",
-    "ctaSecondary": "Explorar Módulos",
+    "badge": "Gobernanza Clínica, Ética y Privacidad por Diseño",
+    "headline": "Gestión clínica multi-especialidad y trazabilidad segura para equipos, instituciones y pacientes",
+    "subheadline": "Coordina la atención interdisciplinaria, estandariza informes clínicos y protege cada historia clínica con control de acceso por roles (RBAC), Row-Level Security y auditoría continua.",
+    "ctaPrimary": "Ingresar a la Plataforma",
+    "ctaSecondary": "Conocer Capacidades",
     "features": {
+      "sectionTitle": "Capacidades Clínicas, Éticas y de Gobernanza",
+      "sectionSubtitle": "Diseñadas para equipos multidisciplinarios, direcciones médicas, instituciones y pacientes que exigen privacidad y trazabilidad.",
       "patientManagement": {
-        "title": "Gestión de Pacientes",
-        "description": "Historias clínicas protegidas, datos de contacto, seguimiento de evolución y registros centralizados bajo estrictos estándares de privacidad."
+        "title": "Expedientes Clínicos Seguros",
+        "description": "Historias clínicas centralizadas, evolución por sesión y acceso estricto según rol y asignación activa del equipo tratante."
       },
       "calendarSync": {
-        "title": "Agenda y Google Calendar",
-        "description": "Programación de citas con notificaciones automatizadas y enlaces cifrados de Google Meet."
+        "title": "Agenda y Atención Híbrida",
+        "description": "Gestión de sesiones presenciales y remotas con sincronización de calendario, enlaces de videollamada cifrados y recordatorios oportunos."
       },
       "clinicalReports": {
-        "title": "Informes Automatizados",
-        "description": "Plantillas de Google Docs vinculadas con códigos correlativos únicos y controles de pista de auditoría."
+        "title": "Informes Clínicos Trazables",
+        "description": "Informes clínicos y evaluaciones estructuradas con códigos correlativos únicos y trazabilidad institucional de versiones."
       },
       "securityPrivacy": {
-        "title": "Seguridad y Privacidad",
-        "description": "Cifrado de extremo a extremo, RLS en Supabase, lista blanca de bases de datos y pleno cumplimiento con estándares internacionales de salud."
+        "title": "Seguridad, RLS y Auditoría",
+        "description": "Aislamiento de filas en base de datos, cifrado moderno, verificación de credenciales y registros auditables para acciones sensibles."
       },
       "neuroDevelopment": {
-        "title": "Área de Neurodesarrollo",
-        "description": "Evaluaciones especializadas en TEA, TDAH, dislexia y asesoramiento de inclusión escolar bajo estricta confidencialidad."
+        "title": "Neurodesarrollo e Inclusión",
+        "description": "Acompañamiento interdisciplinario en neurodivergencia, evaluaciones educativas y orientación familiar confidencial."
       },
       "corporateHr": {
         "title": "Consultoría Organizacional",
-        "description": "Procesos de selección, Assessment Centers, perfilado de puestos y evaluación de personal con seguridad de datos empresariales."
+        "description": "Evaluaciones de selección, perfilado de puestos y valoración de talento bajo estrictos estándares éticos y de privacidad."
       },
       "adultPsychotherapy": {
-        "title": "Psicoterapia de Adultos",
-        "description": "Atención clínica presencial y online garantizando un espacio seguro, confidencial y regulado."
+        "title": "Psicoterapia y Salud Mental",
+        "description": "Atención clínica ética y continua orientada a la regulación emocional y el bienestar psicológico."
       },
       "multiSpecialty": {
-        "title": "Escalable y Modular",
-        "description": "Construido inicialmente para psicología y fácilmente ampliable a medicina general con arquitectura Zero Trust."
+        "title": "Escala Multi-Especialidad y Portal",
+        "description": "Arquitectura modular diseñada para escalar entre especialidades médicas, direcciones clínicas y portales de autogestión para pacientes."
       }
     },
     "highlights": {
-      "sectionTitle": "Nuestros 4 Frentes de Consultoría y Salud",
-      "sectionSubtitle": "Enfoque integral respaldado por sólida experiencia clínica y rigurosos estándares de seguridad y privacidad.",
+      "sectionTitle": "Áreas de Práctica Clínica y Consultoría",
+      "sectionSubtitle": "Rigor clínico, ética y privacidad de datos adaptados a diversos contextos de salud e institucionales.",
       "clinical": {
         "title": "Infantil, Educativo y Neurodesarrollo",
-        "description": "Atención especializada para niños y adolescentes enfocada en la inclusión y neurodiversidad.",
-        "p1": "Evaluación diagnóstica (TEA, TDAH, Dislexia)",
-        "p2": "Apoyo a la inclusión escolar y adaptaciones curriculares"
+        "description": "Atención especializada y orientación para niños, adolescentes, familias y centros educativos.",
+        "p1": "Evaluación diagnóstica del neurodesarrollo (TEA, TDAH, Dislexia)",
+        "p2": "Articulación escolar y estrategias de inclusión"
       },
       "organizational": {
-        "title": "Organizacional y Reclutamiento (RRHH)",
-        "description": "Soluciones de talento para corporaciones, ministerios e instituciones de alta exigencia.",
+        "title": "Consultoría Organizacional y Talento",
+        "description": "Flujos estructurados de evaluación y desarrollo de talento para empresas, ministerios e instituciones.",
         "p1": "Assessment Centers y entrevistas por competencias",
-        "p2": "Perfilado de puestos y evaluaciones de ascenso"
+        "p2": "Perfilado de roles y reportes institucionales confidenciales"
       },
       "psychotherapy": {
-        "title": "Psicoterapia de Adultos y Bienestar",
-        "description": "Espacio clínico seguro para la regulación emocional y la salud mental.",
-        "p1": "Manejo de ansiedad, depresión y conducta",
-        "p2": "Modalidades de sesión presencial y online"
+        "title": "Psicoterapia y Salud Mental",
+        "description": "Atención clínica ética y continua que acompaña el bienestar emocional y la salud conductual.",
+        "p1": "Abordaje de ansiedad, regulación anímica y dinámicas relacionales",
+        "p2": "Modalidades de sesión presencial y en línea segura"
       },
       "social": {
-        "title": "Consultoría Social y Penitenciaria",
-        "description": "Intervención socioeducativa y valoraciones en contextos vulnerables.",
-        "p1": "Psicodiagnóstico forense y seguimiento",
-        "p2": "Talleres de prevención y programas de apoyo"
+        "title": "Evaluación Social y Pericial",
+        "description": "Valoraciones y programas de apoyo en contextos institucionales, comunitarios o de alta sensibilidad.",
+        "p1": "Informes técnicos, psicodiagnóstico y seguimiento estructurado de casos",
+        "p2": "Iniciativas preventivas y orientación institucional"
       }
     },
     "services": {
-      "title": "Cómo Funciona Vitalis Platform",
-      "subtitle": "Un ecosistema tecnológico diseñado para optimizar el tiempo del especialista garantizando absoluta privacidad de datos.",
-      "step1Title": "Pacientes y Registros",
-      "step1Desc": "Gestión centralizada de expedientes e historiales de pacientes bajo estrictas normativas de confidencialidad.",
-      "step2Title": "Agenda y Google Meet",
-      "step2Desc": "Programación de citas con sincronización segura de calendarios y notificaciones.",
-      "step3Title": "Informes Clínicos",
-      "step3Desc": "Generación automatizada de informes utilizando plantillas con trazabilidad única.",
-      "step4Title": "Seguridad y Privacidad RLS",
-      "step4Desc": "Protección absoluta de datos médicos y financieros mediante Supabase y estrictas políticas RLS.",
-      "ctaAccess": "Acceder a la Plataforma"
+      "title": "Cómo Escala Vitalis Platform",
+      "subtitle": "Un flujo claro para directores clínicos, especialistas y pacientes con gobernanza en cada etapa.",
+      "step1Title": "Alta y Asignación de Equipo",
+      "step1Desc": "Registre pacientes y asigne uno o múltiples especialistas según disciplina, necesidades clínicas y permisos.",
+      "step2Title": "Agenda y Seguimiento",
+      "step2Desc": "Coordine citas y sesiones híbridas con visibilidad clara para equipos tratantes y pacientes autorizados.",
+      "step3Title": "Registros e Informes",
+      "step3Desc": "Mantenga documentación clínica estructurada y genere informes trazables bajo supervisión profesional.",
+      "step4Title": "Privacidad y Gobernanza",
+      "step4Desc": "Proteja datos sensibles de forma continua con políticas RLS, credenciales verificadas y pistas de auditoría.",
+      "ctaAccess": "Acceder al Portal Clínico"
     }
   },
   "LanguageSwitcher": {
@@ -272,8 +281,8 @@
     "es": "Español"
   },
   "Consulting": {
-    "title": "Vitalis Platform — Consultoría y Salud Integral",
-    "subtitle": "Gestión de pacientes multifrente, agendas de especialistas y máxima seguridad y privacidad para datos clínicos."
+    "title": "Vitalis Platform — Gobernanza Clínica y Salud Integral",
+    "subtitle": "Gestión interdisciplinaria de pacientes, agendas de especialistas y máxima seguridad y privacidad para datos clínicos."
   },
   "ClinicalRecordDetail": {
     "backToPatient": "Volver al Perfil del Paciente",
@@ -291,12 +300,12 @@
     "experienceTitle": "Áreas de Experiencia Destacada"
   },
   "Reports": {
-    "title": "Generación de Informes Psicológicos",
-    "subtitle": "Informes automatizados vinculados a plantillas estándar de Google Drive con trazabilidad."
+    "title": "Generación de Informes Clínicos y Psicológicos",
+    "subtitle": "Informes institucionales estandarizados con códigos correlativos únicos y trazabilidad de auditoría."
   },
   "Metadata": {
-    "title": "Vitalis Platform — Consultoría, Salud Integral y Privacidad",
-    "description": "Plataforma tecnológica para gestión clínica, psicología y salud integral con sincronización en Google Calendar, informes automatizados y robusta seguridad."
+    "title": "Vitalis Platform — Gobernanza Clínica, Salud Integral y Privacidad",
+    "description": "Plataforma de gestión clínica multi-especialidad para psicología, medicina y salud integral con gobernanza basada en roles, informes trazables y privacidad por diseño."
   },
   "PsychologyReport": {
     "traceabilityCode": "CÓDIGO DE TRAZABILIDAD: {code}",
@@ -382,7 +391,8 @@
       "PSYCHOLOGIST": "Psicólogo/a",
       "CLINICAL_ASSISTANT": "Asistente Clínico",
       "AUDITOR": "Auditor",
-      "CLIENT_VIEWER": "Visor de Clientes"
+      "CLIENT_VIEWER": "Visor de Clientes",
+      "PATIENT": "Portal del Paciente"
     }
   },
   "UserMenu": {
@@ -391,13 +401,13 @@
     "signOut": "Cerrar sesión"
   },
   "Login": {
-    "title": "Acceso Clínico Seguro",
-    "subtitle": "Inicie sesión para acceder a sus citas, pacientes e informes clínicos bajo autenticación cifrada y protegida.",
+    "title": "Acceso Clínico y Portal Seguro",
+    "subtitle": "Inicie sesión para acceder a sus citas, expedientes clínicos o seguimiento de paciente bajo autenticación cifrada y gobernada por roles.",
     "backToHome": "Volver al inicio",
     "continueWithGoogle": "Continuar con Google",
     "orContinueWith": "O continuar con",
     "email": "Correo electrónico",
-    "emailPlaceholder": "doctor@vitalis.com",
+    "emailPlaceholder": "usuario@vitalis.com",
     "password": "Contraseña",
     "passwordPlaceholder": "••••••••",
     "forgot": "¿Olvidó su contraseña?",
@@ -415,42 +425,42 @@
     "backToLogin": "Volver al inicio de sesión",
     "checkYourEmail": "Revise su correo electrónico",
     "resetEmailSentDescription": "Si su correo está registrado y autorizado en la base de datos de la práctica, le hemos enviado un enlace seguro de restablecimiento de contraseña a su bandeja de entrada.",
-    "whitelistNotice": "El acceso a Vitalis Platform está regido por estrictas políticas de RLS, listas blancas de bases de datos y control de acceso basado en roles."
+    "whitelistNotice": "El acceso a Vitalis Platform está regido por estrictas políticas de Row-Level Security (RLS), credenciales verificadas y control de acceso basado en roles."
   },
   "AuthPanel": {
-    "headline": "Salud Integral, Seguridad y Gobernanza Clínica",
-    "subheadline": "Control seguro de pacientes multifrente, sincronización de calendarios e informes psicológicos con privacidad garantizada.",
+    "headline": "Salud Integral, Ética y Gobernanza Clínica",
+    "subheadline": "Coordinación interdisciplinaria de pacientes, agenda e informes clínicos trazables con privacidad por diseño.",
     "highlights": {
       "patientManagement": {
-        "title": "Gestión de Pacientes",
-        "description": "Historias clínicas centralizadas, registros protegidos y riguroso seguimiento de evolución."
+        "title": "Equipo Tratante y Expedientes",
+        "description": "Historias clínicas centralizadas, asignaciones multi-especialista y seguimiento riguroso de evolución."
       },
       "calendarSync": {
-        "title": "Sincronización con Google Calendar",
-        "description": "Programación fluida de citas con enlaces automatizados y seguros a Google Meet."
+        "title": "Agenda y Atención Híbrida",
+        "description": "Gestión fluida de citas con sincronización de calendario y videoconsultas seguras."
       },
       "clinicalReports": {
-        "title": "Informes Automatizados",
-        "description": "Plantillas de Google Docs vinculadas con códigos correlativos únicos de paciente y pistas de auditoría."
+        "title": "Informes Clínicos Trazables",
+        "description": "Informes institucionales estandarizados con códigos correlativos únicos y pistas de auditoría."
       }
     },
-    "region": "Nodo Clínico Seguro / Buenos Aires"
+    "region": "Nodo Clínico Seguro / LATAM"
   },
   "AuthRecoveryPanel": {
     "headline": "Seguridad Clínica y Privacidad de Datos",
-    "subheadline": "Gobernanza clínica rigurosa, registros de pacientes cifrados y estrictos controles de acceso RLS salvaguardando cada sesión.",
+    "subheadline": "Gobernanza clínica rigurosa, registros de salud cifrados y estrictos controles de acceso RLS salvaguardando cada sesión.",
     "highlights": {
       "infrastructure": {
         "title": "Cifrado de Extremo a Extremo",
-        "description": "Protección absoluta para registros de salud sensibles y notas confidenciales."
+        "description": "Protección en tránsito y en reposo para registros de salud sensibles y notas clínicas."
       },
       "whitelisting": {
-        "title": "Listas Blancas de Base de Datos",
-        "description": "Verificación estricta de proveedores de salud autorizados y especialistas."
+        "title": "Registro Verificado de Profesionales",
+        "description": "Verificación estricta de proveedores de salud autorizados, credenciales y cuentas de pacientes."
       },
       "rbac": {
         "title": "Control de Acceso por Roles (RBAC)",
-        "description": "Permisos granulares para directores clínicos, psicólogos y personal autorizado."
+        "description": "Permisos granulares para directores clínicos, especialistas, auditores y pacientes."
       }
     },
     "region": "Nodo Asegurado / TLS 1.3"

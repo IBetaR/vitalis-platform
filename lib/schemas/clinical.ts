@@ -1,6 +1,6 @@
 /**
  * @file clinical-validation.ts
- * @description Zod validation schemas for clinical records, 
+ * @description Zod validation schemas for clinical records,
  * specialties, and the formal Venezuelan F.P.V. Psychology Report structure.
  */
 
@@ -23,9 +23,11 @@ export const specialtyEnum = z.enum([
   "PSYCHOLOGY",
   "PSYCHIATRY",
   "DENTISTRY",
+  "ODONTOLOGY",
   "GENERAL_MEDICINE",
   "NEURODEVELOPMENT",
   "PEDIATRICS",
+  "CLINICAL_REPORT",
 ])
 
 // Esquema específico para Informe Psicológico Formal (Venezuela / FPV)
@@ -104,7 +106,7 @@ export const psychologyMetadataSchema = z.object({
     }),
   practitioner_credentials: z
     .object({
-      name: z.string().default("María E. Betancourt"),
+      name: z.string().default("María Betancourt"),
       title: z.string().default("Psicóloga U.C.V."),
       fpv_number: z.string().default("7.040"),
       location: z
@@ -112,7 +114,7 @@ export const psychologyMetadataSchema = z.object({
         .default("Consultorio Psicológico Club de Leones, Barinas"),
     })
     .default({
-      name: "María E. Betancourt",
+      name: "María Betancourt",
       title: "Psicóloga U.C.V.",
       fpv_number: "7.040",
       location: "Consultorio Psicológico Club de Leones, Barinas",
@@ -121,13 +123,17 @@ export const psychologyMetadataSchema = z.object({
 
 // Esquema base para registro clínico
 const baseClinicalRecordSchema = z.object({
-  patient_id: z.string().uuid("ID de paciente inválido"),
-  practitioner_id: z.string().uuid("ID de especialista inválido").optional(),
+  patient_id: z.uuid("ID de paciente inválido"),
+  practitioner_id: z.uuid("ID de especialista inválido").optional(),
   session_number: z.coerce.number().int().positive().default(1),
   service_type: z.string().optional().default("THERAPIES"),
   price: z.coerce.number().min(0).default(0),
   is_paid: z.boolean().default(false),
-  partner_id: z.string().uuid().nullable().optional(),
+  partner_id: z
+    .uuid()
+    .nullable()
+    .optional()
+    .transform((val) => (val === "" ? null : val)),
   diagnosis_summary: z
     .string()
     .min(2, "El resumen de diagnóstico es obligatorio"),
@@ -136,56 +142,38 @@ const baseClinicalRecordSchema = z.object({
     .min(2, "Las notas clínicas detalladas son obligatorias"),
 })
 
+const defaultPsychologyMeta = () => psychologyMetadataSchema.parse({})
+
+const dentistryMetadataSchema = z
+  .object({
+    tooth_number: z.string().optional(),
+    procedure_performed: z.string().optional(),
+    anesthesia_used: z.string().optional(),
+  })
+  .optional()
+  .default({})
+
 // Esquema discriminado por especialidad
 export const createClinicalRecordSchema = z.discriminatedUnion("specialty", [
   baseClinicalRecordSchema.extend({
     specialty: z.literal("PSYCHOLOGY"),
-    custom_metadata: psychologyMetadataSchema.optional().default(() => ({
-      correlative_code: "INF-2026-0001",
-      general_data: {
-        birth_date: "",
-        age: "",
-        schooling: "",
-        evaluation_date: "",
-        exploration_methods: [],
-        consultation_reason: "",
-        report_date: "",
-      },
-      psychological_exploration: {
-        physical_appearance: "",
-        behavior_during_evaluation: "",
-        cognitive_and_affective_areas: "",
-      },
-      tests_and_results: { test_summary: "" },
-      diagnosis: { primary: "", secondary: [] },
-      conclusions_and_suggestions: {
-        general_conclusion: "",
-        recommendations: [],
-      },
-      intervention_areas: {
-        cognitive_academic: "",
-        communicative_social: "",
-        environment_recommendations: "",
-        follow_up: "",
-      },
-      practitioner_credentials: {
-        name: "María E. Betancourt",
-        title: "Psicóloga U.C.V.",
-        fpv_number: "7.040",
-        location: "Consultorio Psicológico Club de Leones, Barinas",
-      },
-    })),
+    custom_metadata: psychologyMetadataSchema
+      .optional()
+      .default(defaultPsychologyMeta),
+  }),
+  baseClinicalRecordSchema.extend({
+    specialty: z.literal("CLINICAL_REPORT"),
+    custom_metadata: psychologyMetadataSchema
+      .optional()
+      .default(defaultPsychologyMeta),
   }),
   baseClinicalRecordSchema.extend({
     specialty: z.literal("DENTISTRY"),
-    custom_metadata: z
-      .object({
-        tooth_number: z.string().optional(),
-        procedure_performed: z.string().optional(),
-        anesthesia_used: z.string().optional(),
-      })
-      .optional()
-      .default({}),
+    custom_metadata: dentistryMetadataSchema,
+  }),
+  baseClinicalRecordSchema.extend({
+    specialty: z.literal("ODONTOLOGY"),
+    custom_metadata: dentistryMetadataSchema,
   }),
   baseClinicalRecordSchema.extend({
     specialty: z.literal("GENERAL_MEDICINE"),

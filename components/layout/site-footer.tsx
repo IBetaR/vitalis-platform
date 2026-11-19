@@ -1,4 +1,12 @@
+/**
+ * @file site-footer.tsx
+ * @description Institutional footer displaying brand copyright, build version,
+ * security posture badge, and development attribution.
+ */
+
 import { getTranslations } from "next-intl/server"
+import { ShieldCheck } from "lucide-react"
+
 import { BrandLogo } from "@/components/layout/brand-logo"
 import { cn } from "@/lib/utils"
 import { APP_VERSION } from "@/lib/config/version"
@@ -16,10 +24,13 @@ export async function SiteFooter({ className, hideCredit }: SiteFooterProps) {
 
   return (
     <footer
-      className={cn("mt-auto shrink-0 border-t bg-background", className)}
+      className={cn(
+        "mt-auto shrink-0 border-t bg-background/95 backdrop-blur-xs",
+        className
+      )}
     >
-      <div className="container mx-auto flex flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:py-4">
-        <div className="flex items-center gap-2.5">
+      <div className="container mx-auto flex flex-col items-center justify-between gap-4 px-4 py-6 text-xs text-muted-foreground lg:flex-row lg:py-4">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
           <BrandLogo
             size="sm"
             showText={false}
@@ -27,18 +38,25 @@ export async function SiteFooter({ className, hideCredit }: SiteFooterProps) {
             name={tBrand("name")}
             subtitle=""
           />
-          <span>
+          <span className="font-medium text-foreground/90">
             © {currentYear} {tBrand("name")}
           </span>
           <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
             v{APP_VERSION}
           </span>
+          <span className="inline-flex items-center gap-1 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+            <ShieldCheck
+              className="h-3 w-3 text-emerald-600 dark:text-emerald-400"
+              aria-hidden
+            />
+            RBAC · RLS
+          </span>
         </div>
 
-        <span className="text-center">{t("tagline")}</span>
+        <p className="max-w-lg text-center leading-relaxed">{t("tagline")}</p>
 
         {!hideCredit && (
-          <div className="flex items-center gap-1.5 font-medium text-foreground/80">
+          <div className="flex shrink-0 items-center gap-1.5 font-medium text-foreground/80">
             <span>{t("developedBy")}</span>
             <span className="text-emerald-600 dark:text-emerald-400">
               {d("core")}

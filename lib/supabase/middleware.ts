@@ -1,5 +1,37 @@
+/**
+ * @file middleware.ts
+ * @description Refreshes Supabase auth session cookies and enforces route protection
+ * while keeping public routes ("/", "/login", "/auth", "/consulting") accessible.
+ */
+
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
+
+function isPublicPath(pathname: string): boolean {
+  if (
+    pathname === "/" ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/auth") ||
+    pathname === "/consulting" ||
+    pathname.startsWith("/consulting/")
+  ) {
+    return true
+  }
+
+  // Support optional locale prefixes (/es, /en) if present in URL
+  if (/^\/(es|en)(\/|$)/.test(pathname)) {
+    const withoutLocale = pathname.replace(/^\/(es|en)/, "") || "/"
+    return (
+      withoutLocale === "/" ||
+      withoutLocale.startsWith("/login") ||
+      withoutLocale.startsWith("/auth") ||
+      withoutLocale === "/consulting" ||
+      withoutLocale.startsWith("/consulting/")
+    )
+  }
+
+  return false
+}
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -29,20 +61,16 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  // IMPORTANTE: Evitar refrescar la sesión de auth en bucles infinitos
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (
-    !user &&
-    !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/auth") &&
-    request.nextUrl.pathname !== "/consulting" &&
-    !request.nextUrl.pathname.startsWith("/consulting/")
-  ) {
+  const { pathname } = request.nextUrl
+
+  if (!user && !isPublicPath(pathname)) {
     const url = request.nextUrl.clone()
     url.pathname = "/login"
+    url.searchParams.set("next", pathname)
     return NextResponse.redirect(url)
   }
 
