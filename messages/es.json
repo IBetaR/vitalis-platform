@@ -156,6 +156,7 @@
   },
   "LicensesManager": {
     "title": "Credenciales y Licencias Profesionales",
+    "practiceScope": "Alcance de Práctica Clínica",
     "addCredential": "Añadir Credencial",
     "newCredentialForm": "Formulario de Nueva Credencial",
     "editCredentialForm": "Editar Credencial Profesional",
@@ -175,19 +176,20 @@
     "complianceNotice": "Aviso: Cualquier envío o modificación de credenciales será sometido a revisión y verificación por el equipo de administración y cumplimiento."
   },
   "SpecialistProfile": {
-    "backToDirectory": "Volver al Directorio de Usuarios",
+    "subtitle": "Ficha del profesional, rol institucional y credenciales verificadas.",
+    "backToDirectory": "Volver al Directorio de Profesionales",
     "backToDashboard": "Volver al Panel",
-    "subtitle": "Perfil de Especialista y Gestión de Credenciales Institucionales",
     "activeAccount": "Cuenta Activa",
     "inactiveAccount": "Cuenta Inactiva",
+    "departmentHead": "Jefatura de Área",
     "institutionalRole": "Rol Institucional",
     "specialtyArea": "Área de Especialidad",
-    "generalPractice": "Medicina General",
+    "generalPractice": "Práctica General",
     "contactEmail": "Correo de Contacto",
-    "phoneRegistry": "Teléfono y Registro",
-    "notProvided": "No proporcionado",
+    "phoneRegistry": "Teléfono Registrado",
+    "notProvided": "No registrado",
     "accessRestricted": "Acceso Restringido",
-    "restrictedMessage": "No posee los privilegios administrativos requeridos para ver las credenciales de otros especialistas."
+    "restrictedMessage": "No tienes permisos para consultar este perfil profesional ni sus credenciales."
   },
   "Navigation": {
     "dashboard": "Panel de Control",

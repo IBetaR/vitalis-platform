@@ -1,7 +1,7 @@
 /**
  * @file page.tsx
- * @description Server Component for viewing and managing an individual specialist profile and their
- *  professional credentials with dynamic routing and internationalization support.
+ * @description Server Component for viewing and managing an individual specialist profile
+ * and their professional credentials with RBAC checks and internationalization support.
  */
 
 import "server-only"
@@ -36,7 +36,7 @@ export default async function SpecialistDetailPage({
   if (!sessionUser) redirect("/login")
 
   const fullUser = await getUserById(sessionUser.id)
-  if (!fullUser) redirect("/login")
+  if (!fullUser || fullUser.is_active === false) redirect("/login")
 
   const t = await getTranslations("SpecialistProfile")
 
@@ -48,12 +48,12 @@ export default async function SpecialistDetailPage({
     return (
       <div className="mx-auto flex h-[70vh] max-w-md flex-col items-center justify-center p-6 text-center">
         <div className="mb-3 rounded-full bg-destructive/10 p-4 text-destructive">
-          <ShieldAlert className="h-8 w-8" />
+          <ShieldAlert className="h-8 w-8" aria-hidden />
         </div>
         <h2 className="text-xl font-bold tracking-tight text-foreground">
           {t("accessRestricted")}
         </h2>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           {t("restrictedMessage")}
         </p>
       </div>
@@ -76,20 +76,24 @@ export default async function SpecialistDetailPage({
 
   // Dynamic back navigation depending on viewer role
   const backHref = isAdminOrDirector ? "/dashboard/users" : "/dashboard"
-  const backLabel = isAdminOrDirector ? t("backToDirectory") : t("backToDashboard")
+  const backLabel = isAdminOrDirector
+    ? t("backToDirectory")
+    : t("backToDashboard")
 
   return (
-    <div className="max-w-auto mx-auto flex w-full flex-col gap-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto flex w-full flex-col gap-6 p-4 sm:p-6 lg:p-2">
       <div>
         <Link
           href={backHref}
           className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" /> {backLabel}
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          <span>{backLabel}</span>
         </Link>
+
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700/10 text-lg font-bold text-teal-700">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-700/10 text-lg font-bold text-teal-700 dark:text-teal-300">
               {profile.full_name?.slice(0, 2).toUpperCase() || "SP"}
             </div>
             <div>
@@ -100,14 +104,22 @@ export default async function SpecialistDetailPage({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {profile.is_department_head && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-700 dark:text-teal-300">
+                <Shield className="h-3.5 w-3.5" aria-hidden />
+                {t("departmentHead")}
+              </span>
+            )}
             {profile.is_active !== false ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600">
-                <UserCheck className="h-3.5 w-3.5" /> {t("activeAccount")}
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                <UserCheck className="h-3.5 w-3.5" aria-hidden />
+                {t("activeAccount")}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-3 py-1 text-xs font-bold text-destructive">
-                <UserX className="h-3.5 w-3.5" /> {t("inactiveAccount")}
+                <UserX className="h-3.5 w-3.5" aria-hidden />
+                {t("inactiveAccount")}
               </span>
             )}
           </div>
@@ -115,39 +127,56 @@ export default async function SpecialistDetailPage({
       </div>
 
       {/* Profile Summary Card with Specialty Area */}
-      <div className="grid grid-cols-1 gap-4 rounded-2xl border bg-card p-6 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border bg-card p-6 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">
+          <span className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
             {t("institutionalRole")}
           </span>
           <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Shield className="h-4 w-4 text-teal-700" /> {profile.role}
+            <Shield
+              className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
+              aria-hidden
+            />
+            <span>{profile.role}</span>
           </p>
         </div>
+
         <div className="space-y-1">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">
-            Specialty Area
+          <span className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+            {t("specialtyArea")}
           </span>
           <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Stethoscope className="h-4 w-4 text-teal-700" />{" "}
-            {profile.specialty || "General Practice"}
+            <Stethoscope
+              className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
+              aria-hidden
+            />
+            <span>{profile.specialty || t("generalPractice")}</span>
           </p>
         </div>
+
         <div className="space-y-1">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">
+          <span className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
             {t("contactEmail")}
           </span>
           <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Mail className="h-4 w-4 text-teal-700" /> {profile.email}
+            <Mail
+              className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
+              aria-hidden
+            />
+            <span className="truncate">{profile.email}</span>
           </p>
         </div>
+
         <div className="space-y-1">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">
+          <span className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
             {t("phoneRegistry")}
           </span>
           <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Phone className="h-4 w-4 text-teal-700" />{" "}
-            {profile.phone || t("notProvided")}
+            <Phone
+              className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
+              aria-hidden
+            />
+            <span>{profile.phone || t("notProvided")}</span>
           </p>
         </div>
       </div>

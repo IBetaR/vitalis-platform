@@ -1,12 +1,12 @@
 /**
  * @file users-management-client.tsx
  * @description Client component for filtering, searching, and managing user profiles,
- *  specialties, and institutional roles with internationalization support.
+ * specialties, and institutional roles with internationalization support.
  */
 
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -47,12 +47,17 @@ export function UsersManagementClient({
 
   const router = useRouter()
 
+  useEffect(() => {
+    setUsers(initialUsers)
+  }, [initialUsers])
+
   // Role filter tabs mapping utilizing JSON translations
   const roleTabs: { label: string; value: string }[] = [
     { label: tUsers("filterAll") || "All Users", value: "ALL" },
     { label: tUsers("roles.SYSTEM_ADMIN"), value: "SYSTEM_ADMIN" },
     { label: tUsers("roles.CLINICAL_DIRECTOR"), value: "CLINICAL_DIRECTOR" },
     { label: tUsers("roles.PSYCHOLOGIST"), value: "PSYCHOLOGIST" },
+    { label: tUsers("roles.PHYSICIAN"), value: "PHYSICIAN" },
     { label: tUsers("roles.CLINICAL_ASSISTANT"), value: "CLINICAL_ASSISTANT" },
     { label: tUsers("roles.AUDITOR"), value: "AUDITOR" },
     { label: tUsers("roles.CLIENT_VIEWER"), value: "CLIENT_VIEWER" },
@@ -61,7 +66,7 @@ export function UsersManagementClient({
   // Filter users with safe string evaluation to prevent undefined runtime errors
   const filteredUsers = users.filter((user) => {
     const matchesRole = selectedRole === "ALL" || user.role === selectedRole
-    const userName = (user.name || "").toLowerCase()
+    const userName = (user.full_name || user.name || "").toLowerCase()
     const userEmail = (user.email || "").toLowerCase()
     const query = searchQuery.toLowerCase()
 
@@ -74,24 +79,37 @@ export function UsersManagementClient({
     setIsDialogOpen(true)
   }
 
-  const handleOpenEdit = (
-    profile: UserProfile & { phone?: string | null; specialty?: string | null }
-  ) => {
-    const userToEdit = {
+  const handleOpenEdit = (profile: UserProfile) => {
+    const resolvedName = profile.full_name || profile.name || ""
+    const resolvedCreatedAt =
+      profile.createdAt || profile.created_at || new Date().toISOString()
+    const resolvedActive = profile.is_active ?? profile.isActive ?? true
+
+    const userToEdit: User = {
       id: profile.id,
-      name: profile.name || "",
+      name: resolvedName,
+      full_name: resolvedName,
       email: profile.email || "",
       role: profile.role,
-      phone: profile.phone || "",
-      specialty: profile.specialty || "PSYCHOLOGY",
-      isActive: profile.isActive,
-      createdAt: profile.createdAt,
+      phone: profile.phone ?? "",
+      specialty: profile.specialty ?? "PSYCHOLOGY",
+      is_department_head: Boolean(profile.is_department_head),
+      is_active: resolvedActive,
+      isActive: resolvedActive,
+      createdAt: resolvedCreatedAt,
+      created_at: resolvedCreatedAt,
     }
+
     setSelectedUser(userToEdit)
     setIsDialogOpen(true)
   }
 
   const handleSavedUser = (savedUser: User) => {
+    const resolvedName = savedUser.full_name || savedUser.name || "Unnamed User"
+    const resolvedCreatedAt =
+      savedUser.createdAt || savedUser.created_at || new Date().toISOString()
+    const resolvedActive = savedUser.is_active ?? savedUser.isActive ?? true
+
     setUsers((prev) => {
       const exists = prev.some((u) => u.id === savedUser.id)
       if (exists) {
@@ -99,24 +117,39 @@ export function UsersManagementClient({
           u.id === savedUser.id
             ? {
                 ...u,
-                name: savedUser.name,
+                name: resolvedName,
+                full_name: resolvedName,
                 email: savedUser.email,
                 role: savedUser.role,
+                phone: savedUser.phone ?? u.phone,
+                specialty: savedUser.specialty ?? u.specialty,
+                is_department_head:
+                  savedUser.is_department_head ?? u.is_department_head,
+                is_active: resolvedActive,
+                isActive: resolvedActive,
               }
             : u
         )
-      } else {
-        const newProfile: UserProfile = {
-          id: savedUser.id,
-          name: savedUser.name,
-          email: savedUser.email,
-          role: savedUser.role,
-          isActive: true,
-          createdAt: savedUser.createdAt || new Date().toISOString(),
-        }
-        return [newProfile, ...prev]
       }
+
+      const newProfile: UserProfile = {
+        id: savedUser.id,
+        name: resolvedName,
+        full_name: resolvedName,
+        email: savedUser.email,
+        role: savedUser.role,
+        phone: savedUser.phone ?? null,
+        specialty: savedUser.specialty ?? null,
+        is_department_head: Boolean(savedUser.is_department_head),
+        is_active: resolvedActive,
+        isActive: resolvedActive,
+        createdAt: resolvedCreatedAt,
+        created_at: resolvedCreatedAt,
+      }
+
+      return [newProfile, ...prev]
     })
+
     router.refresh()
   }
 
@@ -125,7 +158,10 @@ export function UsersManagementClient({
       {/* Search and Filter Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute top-3 left-3 h-4 w-4 text-muted-foreground" />
+          <Search
+            className="absolute top-3 left-3 h-4 w-4 text-muted-foreground"
+            aria-hidden
+          />
           <input
             type="text"
             placeholder={tPatients("searchPlaceholder")}
@@ -136,10 +172,11 @@ export function UsersManagementClient({
         </div>
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={handleOpenCreate}
             className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-teal-800"
           >
-            <UserPlus className="h-4 w-4" />{" "}
+            <UserPlus className="h-4 w-4" aria-hidden />{" "}
             {tUsers("addSpecialistUser") || "Add Specialist / User"}
           </button>
         </div>
@@ -155,6 +192,7 @@ export function UsersManagementClient({
           return (
             <button
               key={tab.value}
+              type="button"
               onClick={() => setSelectedRole(tab.value)}
               className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                 selectedRole === tab.value
@@ -209,10 +247,11 @@ export function UsersManagementClient({
                 </tr>
               ) : (
                 filteredUsers.map((user) => {
-                  const displayName = user.name || "Unnamed User"
-                  const userSpecialty = (
-                    user as UserProfile & { specialty?: string | null }
-                  ).specialty
+                  const displayName =
+                    user.full_name || user.name || "Unnamed User"
+                  const joinedDate = user.createdAt || user.created_at
+                  const isUserActive =
+                    user.is_active !== false && user.isActive !== false
 
                   return (
                     <tr
@@ -236,15 +275,18 @@ export function UsersManagementClient({
                       </td>
                       <td className="px-4 py-3">
                         <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-secondary-foreground">
-                          <Shield className="h-3 w-3 text-primary" />
+                          <Shield
+                            className="h-3 w-3 text-primary"
+                            aria-hidden
+                          />
                           {user.role}
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        {userSpecialty ? (
+                        {user.specialty ? (
                           <span className="inline-flex items-center gap-1 rounded-md bg-teal-500/10 px-2 py-1 text-[11px] font-semibold text-teal-700 dark:text-teal-400">
-                            <Stethoscope className="h-3 w-3" />
-                            {userSpecialty}
+                            <Stethoscope className="h-3 w-3" aria-hidden />
+                            {user.specialty}
                           </span>
                         ) : (
                           <span className="text-[11px] text-muted-foreground italic">
@@ -255,35 +297,41 @@ export function UsersManagementClient({
                       <td className="px-4 py-3">
                         <div className="flex flex-col gap-0.5 text-muted-foreground">
                           <span className="flex items-center gap-1">
-                            <Mail className="h-3 w-3 text-primary" />{" "}
+                            <Mail
+                              className="h-3 w-3 text-primary"
+                              aria-hidden
+                            />{" "}
                             {user.email}
                           </span>
                           {user.phone && (
                             <span className="flex items-center gap-1">
-                              <Phone className="h-3 w-3 text-primary" />{" "}
+                              <Phone
+                                className="h-3 w-3 text-primary"
+                                aria-hidden
+                              />{" "}
                               {user.phone}
                             </span>
                           )}
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        {user.isActive !== false ? (
+                        {isUserActive ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-600">
-                            <UserCheck className="h-3 w-3" />{" "}
+                            <UserCheck className="h-3 w-3" aria-hidden />{" "}
                             {tUsers("statusActive") || "Active"}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-0.5 text-[11px] font-bold text-destructive">
-                            <UserX className="h-3 w-3" />{" "}
+                            <UserX className="h-3 w-3" aria-hidden />{" "}
                             {tUsers("statusInactive") || "Inactive"}
                           </span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
                         <span className="flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          {user.createdAt
-                            ? new Date(user.createdAt).toLocaleDateString()
+                          <Calendar className="h-3 w-3" aria-hidden />
+                          {joinedDate
+                            ? new Date(joinedDate).toLocaleDateString()
                             : "N/A"}
                         </span>
                       </td>
@@ -294,15 +342,22 @@ export function UsersManagementClient({
                             className="inline-flex items-center gap-1 rounded-lg border bg-background px-3 py-1.5 text-xs font-semibold shadow-xs transition-colors hover:bg-muted"
                             title="View Licenses & Credentials"
                           >
-                            <Award className="h-3.5 w-3.5 text-teal-700" />{" "}
+                            <Award
+                              className="h-3.5 w-3.5 text-teal-700"
+                              aria-hidden
+                            />{" "}
                             {tUsers("actionLicenses") || "Licenses"}
                           </Link>
                           <button
+                            type="button"
                             onClick={() => handleOpenEdit(user)}
                             className="inline-flex items-center gap-1 rounded-lg border bg-background px-3 py-1.5 text-xs font-semibold shadow-xs transition-colors hover:bg-muted"
                             title="Edit User Profile"
                           >
-                            <Pencil className="h-3 w-3 text-teal-700" />{" "}
+                            <Pencil
+                              className="h-3 w-3 text-teal-700"
+                              aria-hidden
+                            />{" "}
                             {tUsers("actionEdit") || "Edit"}
                           </button>
                         </div>

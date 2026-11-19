@@ -28,13 +28,16 @@ export const USER_ROLES = [
 
 export type UserRole = (typeof USER_ROLES)[number]
 
-export type ClinicalSpecialty =
-  | "PSYCHOLOGY"
-  | "PSYCHIATRY"
-  | "GENERAL_PRACTICE"
-  | "ODONTOLOGY"
-  | "PEDIATRICS"
-  | "NEURODEVELOPMENT"
+export const CLINICAL_SPECIALTIES = [
+  "PSYCHOLOGY",
+  "PSYCHIATRY",
+  "GENERAL_PRACTICE",
+  "ODONTOLOGY",
+  "PEDIATRICS",
+  "NEURODEVELOPMENT",
+] as const
+
+export type ClinicalSpecialty = (typeof CLINICAL_SPECIALTIES)[number]
 
 export type AuditAction =
   "SELECT" | "INSERT" | "UPDATE" | "DELETE" | "EXPORT" | "PRINT" | "LOGIN"
@@ -42,6 +45,18 @@ export type AuditAction =
 // =========================================================================
 // 2. Entities and Interfaces
 // =========================================================================
+
+export interface ProfileRow {
+  id: string
+  full_name: string
+  email: string
+  phone: string | null
+  role: UserRole
+  is_active: boolean
+  created_at: string
+  specialty: ClinicalSpecialty | string | null
+  is_department_head: boolean | null
+}
 
 export interface User {
   id: string
@@ -53,6 +68,7 @@ export interface User {
   specialty?: ClinicalSpecialty | string | null
   is_department_head?: boolean
   is_active?: boolean
+  isActive?: boolean
   avatarUrl?: string
   createdAt?: string
   created_at?: string

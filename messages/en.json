@@ -156,6 +156,7 @@
   },
   "LicensesManager": {
     "title": "Professional Credentials & Licenses",
+    "practiceScope": "Clinical Practice Scope",
     "addCredential": "Add Credential",
     "newCredentialForm": "New Credential Form",
     "editCredentialForm": "Edit Professional Credential",
@@ -175,19 +176,20 @@
     "complianceNotice": "Notice: Any new credential submission or modification will be submitted for review and verification by the administration and compliance team."
   },
   "SpecialistProfile": {
-    "backToDirectory": "Back to Users Directory",
+    "subtitle": "Practitioner record, institutional role, and verified professional credentials.",
+    "backToDirectory": "Back to Practitioners Directory",
     "backToDashboard": "Back to Dashboard",
-    "subtitle": "Specialist Profile & Institutional Credential Management",
     "activeAccount": "Active Account",
     "inactiveAccount": "Inactive Account",
+    "departmentHead": "Department Head",
     "institutionalRole": "Institutional Role",
     "specialtyArea": "Specialty Area",
     "generalPractice": "General Practice",
     "contactEmail": "Contact Email",
-    "phoneRegistry": "Phone & Registry",
+    "phoneRegistry": "Phone Registry",
     "notProvided": "Not provided",
     "accessRestricted": "Access Restricted",
-    "restrictedMessage": "You do not have administrative privileges required to view other specialist credentials."
+    "restrictedMessage": "You do not have permission to inspect this practitioner profile or its credentials."
   },
   "Navigation": {
     "dashboard": "Dashboard",
