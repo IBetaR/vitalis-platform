@@ -17,6 +17,8 @@ export type PartnerEntityType =
 export type TransactionStatus =
   "PENDING" | "CONFIRMED" | "PAID" | "PARTIAL" | "REFUNDED" | "CANCELLED"
 
+export type CurrencyCode = "USD" | "USDT" | "VES" | "ARS" | "COP" | "USDC"
+
 export type PaymentStatus = "PENDING" | "PAID" | "PARTIAL" | "REFUNDED"
 
 export type PaymentMethodType =

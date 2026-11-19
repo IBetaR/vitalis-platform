@@ -18,6 +18,7 @@ import { createUserSchema } from "@/lib/schemas/auth"
 export const USER_ROLES = [
   "SYSTEM_ADMIN",
   "CLINICAL_DIRECTOR",
+  "FINANCE_ADMIN",
   "PSYCHOLOGIST",
   "PHYSICIAN",
   "CLINICAL_ASSISTANT",

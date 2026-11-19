@@ -2,7 +2,7 @@
  * @file clinical-records.ts
  * @description Server actions for securely creating and updating clinical records with Zod validation,
  * AES-256-GCM encryption, dual-column metadata synchronization, RBAC enforcement,
- * practitioner license hydration, and ledger synchronization.
+ * and practitioner license hydration. Payment settlement is handled separately in financial actions.
  */
 
 "use server"
@@ -11,6 +11,26 @@ import { createClient } from "@/lib/supabase/server"
 import { encryptClinicalData } from "@/lib/security/encryption"
 import { revalidatePath } from "next/cache"
 import { createClinicalRecordSchema } from "@/lib/schemas/clinical"
+import type { CurrencyCode } from "@/lib/types/clinical"
+
+const SUPPORTED_CURRENCIES: CurrencyCode[] = [
+  "USD",
+  "USDT",
+  "USDC",
+  "ARS",
+  "VES",
+  "COP",
+]
+
+function normalizeCurrencyCode(raw: unknown): CurrencyCode {
+  if (typeof raw === "string") {
+    const upper = raw.trim().toUpperCase() as CurrencyCode
+    if (SUPPORTED_CURRENCIES.includes(upper)) {
+      return upper
+    }
+  }
+  return "USD"
+}
 
 function computeAgeLabel(
   birthDateStr?: string | null,
@@ -30,6 +50,12 @@ function computeAgeLabel(
     age--
   }
   return age >= 0 ? `${age} años` : ""
+}
+
+function normalizeSpecialtyForLookup(specialty: string): string {
+  if (specialty === "CLINICAL_REPORT") return "PSYCHOLOGY"
+  if (specialty === "ODONTOLOGY") return "DENTISTRY"
+  return specialty
 }
 
 export async function upsertClinicalRecordAction(input: unknown) {
@@ -61,7 +87,7 @@ export async function upsertClinicalRecordAction(input: unknown) {
     throw new Error("Unauthorized: Active session required.")
   }
 
-  // 3. Validate authorized clinical roles from profiles table (using exact columns)
+  // 3. Validate authorized clinical roles from profiles table
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("id, full_name, role, is_active, specialty")
@@ -92,6 +118,8 @@ export async function upsertClinicalRecordAction(input: unknown) {
     )
   }
 
+  const lookupSpecialty = normalizeSpecialtyForLookup(data.specialty)
+
   // Fetch practitioner license from practitioner_licenses (and fallback to practitioner_specialties)
   const [{ data: licenses }, { data: specRow }] = await Promise.all([
     supabase
@@ -103,7 +131,7 @@ export async function upsertClinicalRecordAction(input: unknown) {
       .from("practitioner_specialties")
       .select("license_number, specialty")
       .eq("practitioner_id", user.id)
-      .eq("specialty", data.specialty)
+      .eq("specialty", lookupSpecialty)
       .maybeSingle(),
   ])
 
@@ -119,7 +147,7 @@ export async function upsertClinicalRecordAction(input: unknown) {
       ? `Especialista en ${profile.specialty}`
       : "Psicólogo/a"
 
-  // Fetch patient data to hydrate F.P.V. general_data fields
+  // Fetch patient data to hydrate F.P.V. general_data and default partner billing
   const { data: patientRow } = await supabase
     .from("patients")
     .select("full_name, date_of_birth, partner_id")
@@ -133,9 +161,10 @@ export async function upsertClinicalRecordAction(input: unknown) {
   const serviceType = data.service_type || "THERAPIES"
   const rawPrice = Number(data.price)
   const price = Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : 0.0
-  const isPaid = Boolean(data.is_paid)
+  const currency = normalizeCurrencyCode(
+    (data as { currency?: unknown }).currency ?? rawInput.currency
+  )
   const partnerId = data.partner_id ?? patientRow?.partner_id ?? null
-  const isCorporate = Boolean(partnerId)
   const sessionNumber = Math.max(1, Number(data.session_number) || 1)
 
   const incomingMeta =
@@ -148,7 +177,7 @@ export async function upsertClinicalRecordAction(input: unknown) {
 
   // Hydrate general_data and practitioner_credentials for psychology records
   let finalMetadata: Record<string, unknown> = incomingMeta
-  if (data.specialty === "PSYCHOLOGY") {
+  if (lookupSpecialty === "PSYCHOLOGY") {
     const existingGeneralData =
       incomingMeta.general_data && typeof incomingMeta.general_data === "object"
         ? (incomingMeta.general_data as Record<string, unknown>)
@@ -218,24 +247,47 @@ export async function upsertClinicalRecordAction(input: unknown) {
 
   if (targetRecordId) {
     // --- UPDATE EXISTING RECORD ---
-    const { error } = await supabase
+    const { data: existingRecord } = await supabase
       .from("clinical_records")
-      .update({
-        practitioner_id: user.id,
-        specialty: data.specialty,
-        service_type: serviceType,
-        session_number: sessionNumber,
-        diagnosis_summary: encryptedDiagnosis,
-        diagnosis: encryptedDiagnosis,
-        clinical_notes: encryptedNotes,
-        price: price,
-        is_paid: isPaid,
-        partner_id: partnerId,
-        metadata: finalMetadata,
-        custom_metadata: finalMetadata,
-        updated_at: new Date().toISOString(),
-      })
+      .select("is_paid")
       .eq("id", targetRecordId)
+      .maybeSingle()
+
+    const preservedIsPaid =
+      existingRecord?.is_paid !== undefined
+        ? Boolean(existingRecord.is_paid)
+        : Boolean(data.is_paid)
+
+    const updatePayload = {
+      practitioner_id: user.id,
+      specialty: data.specialty,
+      service_type: serviceType,
+      session_number: sessionNumber,
+      diagnosis_summary: encryptedDiagnosis,
+      diagnosis: encryptedDiagnosis,
+      clinical_notes: encryptedNotes,
+      price,
+      currency,
+      is_paid: preservedIsPaid,
+      partner_id: partnerId,
+      metadata: finalMetadata,
+      custom_metadata: finalMetadata,
+      updated_at: new Date().toISOString(),
+    }
+
+    let { error } = await supabase
+      .from("clinical_records")
+      .update(updatePayload)
+      .eq("id", targetRecordId)
+
+    if (error && error.message.toLowerCase().includes("currency")) {
+      const { currency: _ignoredCurrency, ...fallbackPayload } = updatePayload
+      const fallbackRes = await supabase
+        .from("clinical_records")
+        .update(fallbackPayload)
+        .eq("id", targetRecordId)
+      error = fallbackRes.error
+    }
 
     if (error) {
       console.error("Error updating clinical record:", error.message)
@@ -243,27 +295,42 @@ export async function upsertClinicalRecordAction(input: unknown) {
     }
   } else {
     // --- INSERT NEW RECORD ---
-    const { data: newRecord, error } = await supabase
+    const insertPayload = {
+      patient_id: data.patient_id,
+      practitioner_id: user.id,
+      specialty: data.specialty,
+      service_type: serviceType,
+      session_number: sessionNumber,
+      diagnosis_summary: encryptedDiagnosis,
+      diagnosis: encryptedDiagnosis,
+      clinical_notes: encryptedNotes,
+      price,
+      currency,
+      is_paid: false,
+      partner_id: partnerId,
+      metadata: finalMetadata,
+      custom_metadata: finalMetadata,
+      status: "COMPLETED",
+      date: recordDate,
+    }
+
+    let { data: newRecord, error } = await supabase
       .from("clinical_records")
-      .insert({
-        patient_id: data.patient_id,
-        practitioner_id: user.id,
-        specialty: data.specialty,
-        service_type: serviceType,
-        session_number: sessionNumber,
-        diagnosis_summary: encryptedDiagnosis,
-        diagnosis: encryptedDiagnosis,
-        clinical_notes: encryptedNotes,
-        price: price,
-        is_paid: isPaid,
-        partner_id: partnerId,
-        metadata: finalMetadata,
-        custom_metadata: finalMetadata,
-        status: "COMPLETED",
-        date: recordDate,
-      })
+      .insert(insertPayload)
       .select("id")
       .single()
+
+    if (error && error.message.toLowerCase().includes("currency")) {
+      const { currency: _ignoredCurrency, ...fallbackInsertPayload } =
+        insertPayload
+      const fallbackRes = await supabase
+        .from("clinical_records")
+        .insert(fallbackInsertPayload)
+        .select("id")
+        .single()
+      newRecord = fallbackRes.data
+      error = fallbackRes.error
+    }
 
     if (error || !newRecord) {
       console.error("Error creating clinical record:", error?.message)
@@ -273,38 +340,9 @@ export async function upsertClinicalRecordAction(input: unknown) {
     persistedRecordId = newRecord.id
   }
 
-  // 5. Synchronize with Financial Transactions Ledger (Idempotent Upsert)
-  if (persistedRecordId && price > 0) {
-    const paymentStatus = isPaid ? "PAID" : "PENDING"
-    const paidAt = isPaid ? new Date().toISOString() : null
-
-    const { error: txError } = await supabase
-      .from("financial_transactions")
-      .upsert(
-        {
-          practitioner_id: user.id,
-          service_type: serviceType,
-          reference_id: persistedRecordId,
-          amount: price,
-          status: "CONFIRMED",
-          payment_status: paymentStatus,
-          payment_method: isCorporate ? "CORPORATE_AGREEMENT" : "CASH",
-          is_corporate_billing: isCorporate,
-          billed_to_partner_id: partnerId,
-          paid_at: paidAt,
-        },
-        { onConflict: "reference_id" }
-      )
-
-    if (txError) {
-      console.error(
-        "Warning: Clinical record saved but ledger sync failed:",
-        txError.message
-      )
-    }
-  }
-
   revalidatePath(`/dashboard/patients/${data.patient_id}`)
+  revalidatePath("/dashboard/partners")
+  revalidatePath("/dashboard/finance")
   if (persistedRecordId) {
     revalidatePath(`/dashboard/records/${persistedRecordId}`)
   }

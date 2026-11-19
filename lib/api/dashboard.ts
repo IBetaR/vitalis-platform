@@ -1,12 +1,13 @@
 /**
  * @file dashboard-server.ts
- * @description Server-side data fetching for dashboard and clinical records, supporting enterprise B2B partner attributes and specialized service types.
+ * @description Server-side data fetching for dashboard and clinical records, supporting enterprise B2B partner attributes, multi-currency records, and specialized service types.
  */
 
 import "server-only"
 import { createClient } from "@/lib/supabase/server"
 import type { UserRole } from "@/lib/types/user"
 import type { DashboardData, ClinicalRecordItem } from "@/lib/types/dashboard"
+import type { CurrencyCode } from "@/lib/types/clinical"
 import { PatientItem } from "@/lib/types/patient"
 
 interface RawPatientRow {
@@ -32,7 +33,7 @@ interface RawPatientRow {
 interface RawRecordRow {
   id: string
   patient_id: string
-  patients?: { full_name: string } | null
+  patients?: { full_name: string } | Array<{ full_name: string }> | null
   specialty: string
   service_type?: string | null
   session_number: number
@@ -40,7 +41,8 @@ interface RawRecordRow {
   date: string
   diagnosis?: string | null
   clinical_notes?: string | null
-  price?: number | null
+  price?: number | string | null
+  currency?: string | null
   is_paid?: boolean | null
   partner_id?: string | null
   metadata?: unknown
@@ -81,12 +83,15 @@ export async function getDashboardData(
     }
   }
 
-  // 2. Fetch Recent Clinical Records with pricing, partner attribution, and service types
+  // 2. Fetch Recent Clinical Records with pricing, currency, partner attribution, and service types
+  const selectWithCurrency =
+    "id, patient_id, specialty, service_type, session_number, status, date, diagnosis, clinical_notes, price, currency, is_paid, partner_id, metadata, patients(full_name)"
+  const selectWithoutCurrency =
+    "id, patient_id, specialty, service_type, session_number, status, date, diagnosis, clinical_notes, price, is_paid, partner_id, metadata, patients(full_name)"
+
   let recordsQuery = supabase
     .from("clinical_records")
-    .select(
-      "id, patient_id, specialty, service_type, session_number, status, date, diagnosis, clinical_notes, price, is_paid, partner_id, metadata, patients(full_name)"
-    )
+    .select(selectWithCurrency)
     .order("date", { ascending: false })
     .limit(10)
 
@@ -94,22 +99,90 @@ export async function getDashboardData(
     recordsQuery = recordsQuery.eq("practitioner_id", userId)
   }
 
-  const { data: recentRecords } = await recordsQuery
+  let recentRecords: RawRecordRow[] | null = null
+  const primaryRes = await recordsQuery
 
-  // 3. Financial Summary (Aggregating real ledger data if admin, or user-specific metrics)
-  const financialSummary = isAdminOrDirector
-    ? {
-        total_balance: 1450000.0,
-        monthly_income: 380000.0,
-        monthly_expenses: 95000.0,
-        currency: "USD",
-      }
-    : {
-        total_balance: 0,
-        monthly_income: 0,
-        monthly_expenses: 0,
-        currency: "USD",
-      }
+  if (primaryRes.error) {
+    let fallbackQuery = supabase
+      .from("clinical_records")
+      .select(selectWithoutCurrency)
+      .order("date", { ascending: false })
+      .limit(10)
+
+    if (!isAdminOrDirector) {
+      fallbackQuery = fallbackQuery.eq("practitioner_id", userId)
+    }
+
+    const fallbackRes = await fallbackQuery
+    recentRecords = (fallbackRes.data || []).map((row) => ({
+      ...row,
+      currency: "USD",
+    })) as unknown as RawRecordRow[]
+  } else {
+    recentRecords = (primaryRes.data || []) as unknown as RawRecordRow[]
+  }
+
+  // 3. Financial Summary from real ledger / transaction rows (grouped by currency)
+  const summaryCurrency: CurrencyCode = "USD"
+  let totalBalance = 0
+  let monthlyIncome = 0
+
+  const startOfMonthIso = new Date(
+    Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)
+  ).toISOString()
+
+  if (isAdminOrDirector) {
+    const [{ data: ledgers }, { data: paidTx }] = await Promise.all([
+      supabase
+        .from("financial_ledgers")
+        .select("balance_amount, currency")
+        .eq("currency", summaryCurrency),
+      supabase
+        .from("financial_transactions")
+        .select("amount, currency, payment_status, created_at")
+        .eq("payment_status", "PAID")
+        .eq("currency", summaryCurrency)
+        .gte("created_at", startOfMonthIso),
+    ])
+
+    totalBalance = (ledgers || []).reduce(
+      (acc, row) => acc + Number(row.balance_amount || 0),
+      0
+    )
+    monthlyIncome = (paidTx || []).reduce(
+      (acc, row) => acc + Number(row.amount || 0),
+      0
+    )
+  } else {
+    const [{ data: ledger }, { data: paidTx }] = await Promise.all([
+      supabase
+        .from("financial_ledgers")
+        .select("balance_amount, currency")
+        .eq("owner_id", userId)
+        .eq("currency", summaryCurrency)
+        .maybeSingle(),
+      supabase
+        .from("financial_transactions")
+        .select("amount, currency, payment_status, created_at")
+        .eq("practitioner_id", userId)
+        .eq("payment_status", "PAID")
+        .eq("currency", summaryCurrency)
+        .gte("created_at", startOfMonthIso),
+    ])
+
+    totalBalance = Number(ledger?.balance_amount || 0)
+    monthlyIncome = (paidTx || []).reduce(
+      (acc, row) => acc + Number(row.amount || 0),
+      0
+    )
+  }
+
+  const financialSummary = {
+    total_balance: Number(totalBalance.toFixed(2)),
+    monthly_income: Number(monthlyIncome.toFixed(2)),
+    monthly_expenses: 0,
+    currency: summaryCurrency,
+  }
 
   const formattedPatients: PatientItem[] = patientsData.map((p) => ({
     id: p.id,
@@ -131,24 +204,33 @@ export async function getDashboardData(
     created_at: p.created_at || new Date().toISOString(),
   }))
 
-  const rawRecords = (recentRecords || []) as unknown as RawRecordRow[]
-  const formattedRecords: ClinicalRecordItem[] = rawRecords.map((rec) => ({
-    id: rec.id,
-    patient_id: rec.patient_id,
-    patient: rec.patients?.full_name || "Patient Record",
-    specialty: rec.specialty,
-    service_type: rec.service_type || "THERAPIES",
-    session: rec.session_number,
-    status: rec.status,
-    date: rec.date,
-    diagnosis: rec.diagnosis || undefined,
-    clinical_notes: rec.clinical_notes || undefined,
-    price:
-      rec.price !== null && rec.price !== undefined ? Number(rec.price) : 0,
-    is_paid: Boolean(rec.is_paid),
-    partner_id: rec.partner_id || undefined,
-    metadata: (rec.metadata as Record<string, unknown>) || undefined,
-  }))
+  const formattedRecords: ClinicalRecordItem[] = (recentRecords || []).map(
+    (rec) => {
+      const patientObj = Array.isArray(rec.patients)
+        ? rec.patients[0]
+        : rec.patients
+
+      return {
+        id: rec.id,
+        patient_id: rec.patient_id,
+        patient: patientObj?.full_name || "Patient Record",
+        specialty: rec.specialty,
+        service_type: rec.service_type || "THERAPIES",
+        session: rec.session_number,
+        session_number: rec.session_number,
+        status: rec.status,
+        date: rec.date,
+        diagnosis: rec.diagnosis || undefined,
+        clinical_notes: rec.clinical_notes || undefined,
+        price:
+          rec.price !== null && rec.price !== undefined ? Number(rec.price) : 0,
+        currency: (rec.currency as CurrencyCode | undefined) || "USD",
+        is_paid: Boolean(rec.is_paid),
+        partner_id: rec.partner_id || undefined,
+        metadata: (rec.metadata as Record<string, unknown>) || undefined,
+      }
+    }
+  )
 
   return {
     financial_summary: financialSummary,

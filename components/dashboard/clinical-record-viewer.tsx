@@ -1,13 +1,13 @@
 /**
  * @file clinical-record-viewer.tsx
  * @description Dynamic clinical record viewer component delegating
- * to specific specialty and service type views with integrated edit 
- * capabilities and robust property normalization.
+ * to specific specialty and service type views with integrated edit
+ * and payment settlement capabilities and robust property normalization.
  */
 
 "use client"
 
-import type { ClinicalRecordItem } from "@/lib/types/clinical"
+import type { ClinicalRecordItem, CurrencyCode } from "@/lib/types/clinical"
 import { PsychologyReportView } from "@/components/clinical/psychology-report-view"
 import { GeneralPracticeView } from "@/components/clinical/metadata/general-practice-view"
 import { OdontologyView } from "@/components/clinical/metadata/odontology-view"
@@ -16,15 +16,17 @@ import { AdvisoryMentorshipView } from "@/components/clinical/metadata/advisory-
 import { TherapiesView } from "@/components/clinical/metadata/therapies-view"
 import { RecruitmentHrView } from "@/components/clinical/metadata/recruitment-hr-view"
 import { ClinicalRecordDialog } from "@/components/clinical/clinical-record-dialog"
+import { RecordPaymentTrigger } from "@/components/clinical/record-payment-trigger"
 import { Stethoscope } from "lucide-react"
 
 interface ClinicalRecordViewerProps {
-  record: ClinicalRecordItem
+  record: ClinicalRecordItem & {
+    payment_reference?: string | null
+    external_gateway_id?: string | null
+  }
 }
 
 export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
-
-  console.log("ClinicalRecordViewer: Rendering record price:", record.price)
   const specialtyOrService =
     record.specialty || record.service_type || "PSYCHOLOGY"
   const sessionNumber = record.session_number ?? record.session ?? 1
@@ -35,20 +37,27 @@ export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
     Number.isFinite(parsedPrice)
       ? parsedPrice
       : 0
+  const currencyValue: CurrencyCode = (record.currency as CurrencyCode) || "USD"
 
   const normalizedMetadata =
-    record.metadata || (record as any).custom_metadata || {}
+    record.metadata ||
+    (record as { custom_metadata?: unknown }).custom_metadata ||
+    {}
 
-  const normalizedRecord: ClinicalRecordItem = {
+  const normalizedRecord: ClinicalRecordItem & {
+    payment_reference?: string | null
+    external_gateway_id?: string | null
+  } = {
     ...record,
     session_number: sessionNumber,
     session: sessionNumber,
     price: priceValue,
+    currency: currencyValue,
     is_paid: Boolean(record.is_paid),
     partner_id: record.partner_id ?? null,
     service_type: record.service_type || "THERAPIES",
     diagnosis: record.diagnosis || record.diagnosis_summary,
-    metadata: normalizedMetadata,
+    metadata: normalizedMetadata as Record<string, unknown>,
   }
 
   return (
@@ -65,7 +74,8 @@ export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
             </span>{" "}
             — Session #{sessionNumber} | Date:{" "}
             {record.date || new Date().toISOString().split("T")[0]}
-            {priceValue > 0 && ` | Price: $${priceValue.toFixed(2)}`}
+            {priceValue > 0 &&
+              ` | Price: ${currencyValue} ${priceValue.toFixed(2)}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -76,6 +86,8 @@ export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
             partnerId={record.partner_id ?? null}
             recordToEdit={normalizedRecord}
           />
+          {/* Dedicated Payment & Billing Dialog Trigger */}
+          <RecordPaymentTrigger record={normalizedRecord} />
           <span className="inline-flex items-center gap-1 rounded-lg border bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground">
             <Stethoscope className="h-3.5 w-3.5 text-primary" />
             Specialist Evaluation
@@ -97,28 +109,28 @@ export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
           status={record.status || "COMPLETED"}
           price={priceValue}
           isPaid={Boolean(record.is_paid)}
-          metadata={normalizedMetadata as any}
+          metadata={normalizedMetadata as never}
           notes={record.clinical_notes}
         />
       )}
 
       {specialtyOrService === "GENERAL_PRACTICE" && (
         <GeneralPracticeView
-          metadata={normalizedMetadata as any}
+          metadata={normalizedMetadata as never}
           notes={record.clinical_notes}
         />
       )}
 
       {specialtyOrService === "ODONTOLOGY" && (
         <OdontologyView
-          metadata={normalizedMetadata as any}
+          metadata={normalizedMetadata as never}
           notes={record.clinical_notes}
         />
       )}
 
       {specialtyOrService === "PEDIATRICS" && (
         <PediatricsView
-          metadata={normalizedMetadata as any}
+          metadata={normalizedMetadata as never}
           notes={record.clinical_notes}
         />
       )}
@@ -126,21 +138,21 @@ export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
       {(specialtyOrService === "ADVISORY" ||
         specialtyOrService === "MENTORSHIP") && (
         <AdvisoryMentorshipView
-          metadata={normalizedMetadata as any}
+          metadata={normalizedMetadata as never}
           notes={record.clinical_notes}
         />
       )}
 
       {specialtyOrService === "THERAPIES" && (
         <TherapiesView
-          metadata={normalizedMetadata as any}
+          metadata={normalizedMetadata as never}
           notes={record.clinical_notes}
         />
       )}
 
       {specialtyOrService === "RECRUITMENT_HR" && (
         <RecruitmentHrView
-          metadata={normalizedMetadata as any}
+          metadata={normalizedMetadata as never}
           notes={record.clinical_notes}
         />
       )}

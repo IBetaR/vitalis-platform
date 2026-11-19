@@ -1,18 +1,20 @@
 /**
  * @file patients-server.ts
  * @description Server-side Supabase API service for fetching patients
- *  with corporate partner mapping and clinical records.
+ * with corporate partner mapping and clinical records.
  */
 
 import "server-only"
 
 import { createClient } from "@/lib/supabase/server"
 import { decryptClinicalData } from "@/lib/security/encryption"
+import type { CurrencyCode } from "@/lib/types/clinical"
 import type {
   ClinicalRecordItem,
   GeneralOrOdontologyMetadata,
   PsychologyReportMetadata,
 } from "@/lib/types/dashboard"
+import type { PaymentMethodType } from "@/lib/types/financial"
 import { PatientItem } from "../types/patient"
 
 interface RawPatientRow {
@@ -44,7 +46,11 @@ interface RawRecordRow {
   service_type?: string | null
   session_number?: number | null
   price?: number | string | null
+  currency?: string | null
   is_paid?: boolean | null
+  payment_method?: PaymentMethodType | null
+  payment_reference?: string | null
+  external_gateway_id?: string | null
   partner_id?: string | null
   status?: string | null
   date?: string | null
@@ -53,6 +59,25 @@ interface RawRecordRow {
   clinical_notes?: string | null
   metadata?: unknown
   custom_metadata?: unknown
+}
+
+const SUPPORTED_CURRENCIES: CurrencyCode[] = [
+  "USD",
+  "USDT",
+  "USDC",
+  "ARS",
+  "VES",
+  "COP",
+]
+
+function normalizeCurrency(raw?: string | null): CurrencyCode {
+  if (typeof raw === "string") {
+    const upper = raw.trim().toUpperCase() as CurrencyCode
+    if (SUPPORTED_CURRENCIES.includes(upper)) {
+      return upper
+    }
+  }
+  return "USD"
 }
 
 function parseJsonObject(source: unknown): Record<string, unknown> {
@@ -215,7 +240,11 @@ export async function getPatientByIdServer(
       session: sessionNum,
       session_number: sessionNum,
       price: safePrice,
+      currency: normalizeCurrency(rec.currency),
       is_paid: Boolean(rec.is_paid),
+      payment_method: rec.payment_method ?? null,
+      payment_reference: rec.payment_reference ?? null,
+      external_gateway_id: rec.external_gateway_id ?? null,
       partner_id: rec.partner_id ?? rawPatient.partner_id ?? null,
       status: rec.status || "COMPLETED",
       date: rec.date || new Date().toISOString().split("T")[0],

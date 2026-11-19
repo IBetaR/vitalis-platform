@@ -63,6 +63,17 @@ interface UserFormDialogProps {
   onSaved: (user: User) => void
 }
 
+const VALID_ROLES = createUserSchema.shape.role.options
+
+const normalizeFormRole = (
+  rawRole?: string | null
+): CreateUserFormOutput["role"] => {
+  if (rawRole && (VALID_ROLES as readonly string[]).includes(rawRole)) {
+    return rawRole as CreateUserFormOutput["role"]
+  }
+  return "PSYCHOLOGIST"
+}
+
 export function UserFormDialog({
   open,
   onOpenChange,
@@ -113,7 +124,7 @@ export function UserFormDialog({
         full_name: user.name || "",
         email: user.email || "",
         phone: user.phone || "",
-        role: user.role || "PSYCHOLOGIST",
+        role: normalizeFormRole(user.role),
         specialty: user.specialty || "PSYCHOLOGY",
         password: "DummyPassword123!",
       })

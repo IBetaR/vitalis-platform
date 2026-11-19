@@ -14,6 +14,7 @@ import type {
   PsychologyReportMetadata,
   GeneralOrOdontologyMetadata,
 } from "@/lib/types/dashboard"
+import type { PaymentMethodType } from "@/lib/types/financial"
 
 interface PractitionerLicenseRow {
   credential_code?: string | null
@@ -42,6 +43,7 @@ interface RawClinicalRecordRow {
   service_type?: string | null
   session_number?: number | null
   price?: number | string | null
+  currency?: string | null
   is_paid?: boolean | null
   partner_id?: string | null
   status?: string | null
@@ -125,22 +127,26 @@ export async function getClinicalRecordByIdServer(
   const supabase = await createClient()
 
   const selectWithFk =
-    "id, patient_id, practitioner_id, specialty, service_type, session_number, price, is_paid, partner_id, status, date, diagnosis, diagnosis_summary, clinical_notes, metadata, custom_metadata, patients(full_name, date_of_birth), profiles!clinical_records_practitioner_id_fkey(full_name, specialty, practitioner_licenses!practitioner_licenses_practitioner_id_fkey(credential_code, credential_type, issuing_body, status), practitioner_specialties(specialty, license_number))"
+    "id, patient_id, practitioner_id, specialty, service_type, session_number, price, currency, is_paid, partner_id, status, date, diagnosis, diagnosis_summary, clinical_notes, metadata, custom_metadata, patients(full_name, date_of_birth), profiles!clinical_records_practitioner_id_fkey(full_name, specialty, practitioner_licenses!practitioner_licenses_practitioner_id_fkey(credential_code, credential_type, issuing_body, status), practitioner_specialties(specialty, license_number))"
 
   const selectFallback =
     "id, patient_id, practitioner_id, specialty, service_type, session_number, price, is_paid, partner_id, status, date, diagnosis, diagnosis_summary, clinical_notes, metadata, custom_metadata, patients(full_name, date_of_birth), profiles(full_name, specialty)"
 
-  let data: unknown = null
-  let error: { message?: string } | null = null
+  const [primaryRes, txRes] = await Promise.all([
+    supabase
+      .from("clinical_records")
+      .select(selectWithFk)
+      .eq("id", recordId)
+      .maybeSingle(),
+    supabase
+      .from("financial_transactions")
+      .select("currency, payment_method")
+      .eq("reference_id", recordId)
+      .maybeSingle(),
+  ])
 
-  const primaryRes = await supabase
-    .from("clinical_records")
-    .select(selectWithFk)
-    .eq("id", recordId)
-    .maybeSingle()
-
-  data = primaryRes.data
-  error = primaryRes.error
+  let data: unknown = primaryRes.data
+  let error: { message?: string } | null = primaryRes.error
 
   if (error || !data) {
     const fallbackRes = await supabase
@@ -155,6 +161,10 @@ export async function getClinicalRecordByIdServer(
   if (error || !data) return null
 
   const rawRecord = data as unknown as RawClinicalRecordRow
+  const linkedTx = txRes.data as {
+    currency?: string | null
+    payment_method?: PaymentMethodType | null
+  } | null
 
   // Extract patient name and birth date
   const patientObj = Array.isArray(rawRecord.patients)
@@ -293,6 +303,12 @@ export async function getClinicalRecordByIdServer(
   const effectiveCustomMeta =
     Object.keys(parsedCustomMeta).length > 0 ? parsedCustomMeta : parsedMetadata
 
+  const resolvedCurrency = rawRecord.currency || linkedTx?.currency || "USD"
+
+  const resolvedPaymentMethod: PaymentMethodType | null =
+    linkedTx?.payment_method ??
+    (rawRecord.partner_id ? "CORPORATE_AGREEMENT" : null)
+
   return {
     id: rawRecord.id,
     patient_id: rawRecord.patient_id,
@@ -302,7 +318,9 @@ export async function getClinicalRecordByIdServer(
     session_number: Number(rawRecord.session_number) || 1,
     session: Number(rawRecord.session_number) || 1,
     price: safePrice,
+    currency: resolvedCurrency,
     is_paid: Boolean(rawRecord.is_paid),
+    payment_method: resolvedPaymentMethod,
     partner_id: rawRecord.partner_id || null,
     status: rawRecord.status || "COMPLETED",
     date: recordDate,

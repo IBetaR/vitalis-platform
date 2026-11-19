@@ -1,7 +1,7 @@
 /**
  * @file clinical-validation.ts
  * @description Zod validation schemas for clinical records,
- * specialties, and the formal Venezuelan F.P.V. Psychology Report structure.
+ * specialties, payment methods, and the formal Venezuelan F.P.V. Psychology Report structure.
  */
 
 import { z } from "zod"
@@ -28,6 +28,14 @@ export const specialtyEnum = z.enum([
   "NEURODEVELOPMENT",
   "PEDIATRICS",
   "CLINICAL_REPORT",
+])
+
+export const paymentMethodEnum = z.enum([
+  "CASH",
+  "BANK_TRANSFER",
+  "BINANCE",
+  "INSURANCE",
+  "CORPORATE_AGREEMENT",
 ])
 
 // Esquema específico para Informe Psicológico Formal (Venezuela / FPV)
@@ -123,13 +131,15 @@ export const psychologyMetadataSchema = z.object({
 
 // Esquema base para registro clínico
 const baseClinicalRecordSchema = z.object({
-  patient_id: z.uuid("ID de paciente inválido"),
-  practitioner_id: z.uuid("ID de especialista inválido").optional(),
+  patient_id: z.string().uuid("ID de paciente inválido"),
+  practitioner_id: z.string().uuid("ID de especialista inválido").optional(),
   session_number: z.coerce.number().int().positive().default(1),
   service_type: z.string().optional().default("THERAPIES"),
   price: z.coerce.number().min(0).default(0),
   is_paid: z.boolean().default(false),
+  payment_method: paymentMethodEnum.nullable().optional(),
   partner_id: z
+    .string()
     .uuid()
     .nullable()
     .optional()
@@ -195,3 +205,4 @@ export const createClinicalRecordSchema = z.discriminatedUnion("specialty", [
 
 export type ClinicalRecordInput = z.infer<typeof createClinicalRecordSchema>
 export type PsychologyMetadataInput = z.infer<typeof psychologyMetadataSchema>
+export type PaymentMethodInput = z.infer<typeof paymentMethodEnum>

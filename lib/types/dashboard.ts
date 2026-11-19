@@ -1,18 +1,19 @@
 /**
  * @file dashboard.ts
- * @description Global TypeScript definitions and Enums for Vitalis Platform, 
- * integrating enterprise B2B partner billing, dual-column metadata support, 
- * and specialized service types.
+ * @description Global TypeScript definitions and Enums for Vitalis Platform,
+ * integrating enterprise B2B partner billing, dual-column metadata support,
+ * currency codes, payment methods, and specialized service types.
  */
 
-import { ServiceType } from "./clinical"
+import { CurrencyCode, ServiceType } from "./clinical"
+import type { PaymentMethodType } from "./financial"
 import { PatientItem, Specialty } from "./patient"
 
 export interface FinancialSummary {
   total_balance: number
   monthly_income: number
   monthly_expenses: number
-  currency: string
+  currency: CurrencyCode | string
 }
 
 export interface KpiItem {
@@ -118,7 +119,11 @@ export interface ClinicalRecordItem {
   diagnosis_summary?: string
   clinical_notes?: string
   price?: number
+  currency?: CurrencyCode | string
   is_paid?: boolean
+  payment_method?: PaymentMethodType | null
+  payment_reference?: string | null
+  external_gateway_id?: string | null
   partner_id?: string | null
   metadata?:
     | PsychologyReportMetadata

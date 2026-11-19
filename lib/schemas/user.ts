@@ -7,6 +7,7 @@ export const createUserSchema = z.object({
   role: z.enum([
     "SYSTEM_ADMIN",
     "CLINICAL_DIRECTOR",
+    "FINANCE_ADMIN",
     "PSYCHOLOGIST",
     "CLINICAL_ASSISTANT",
     "AUDITOR",

@@ -1,8 +1,10 @@
 /**
  * @file clinical-record-dialog.tsx
  * @description Reusable dialog component wrapping the clinical record
- * form for creating or editing secure health records with partner billing, pricing,
+ * form for creating or editing secure health records with partner billing,
+ * pricing, multi-currency selection, read-only payment status badge,
  * Sonner notifications, and Venezuelan F.P.V. report fields.
+ * Payment settlement is handled in ClinicalPaymentDialog.
  */
 
 "use client"
@@ -18,16 +20,20 @@ import {
   Pencil,
   DollarSign,
   Building2,
+  Loader2,
+  CheckCircle2,
+  Clock,
 } from "lucide-react"
 import { useForm } from "react-hook-form"
-import { Loader2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { upsertClinicalRecordAction } from "@/app/actions/clinical-records"
 import type {
   ClinicalRecordItem,
+  CurrencyCode,
   PsychologyReportMetadata,
 } from "@/lib/types/clinical"
+import type { PaymentMethodType } from "@/lib/types/financial"
 
 interface ClinicalRecordDialogProps {
   patientId: string
@@ -42,7 +48,7 @@ interface FormValues {
   service_type: string
   session_number: number
   price: number
-  is_paid: boolean
+  currency: CurrencyCode
   diagnosis: string
   clinical_notes: string
   educational_level?: string
@@ -60,6 +66,15 @@ interface FormValues {
   follow_up_and_goals?: string
 }
 
+const CURRENCY_OPTIONS: CurrencyCode[] = [
+  "USD",
+  "USDT",
+  "USDC",
+  "ARS",
+  "VES",
+  "COP",
+]
+
 const cleanText = (text?: unknown): string => {
   if (!text || typeof text !== "string") return ""
   const aesPattern = /^[0-9a-fA-F]{24}:[0-9a-fA-F]{32}:[0-9a-fA-F]+$/
@@ -73,6 +88,16 @@ const parseNumericPrice = (val: unknown): number => {
   if (val === undefined || val === null || val === "") return 0
   const parsed = Number(val)
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
+}
+
+const normalizeCurrency = (val: unknown): CurrencyCode => {
+  if (typeof val === "string") {
+    const upper = val.trim().toUpperCase() as CurrencyCode
+    if (CURRENCY_OPTIONS.includes(upper)) {
+      return upper
+    }
+  }
+  return "USD"
 }
 
 const buildInitialFormValues = (rec?: ClinicalRecordItem): FormValues => {
@@ -129,7 +154,7 @@ const buildInitialFormValues = (rec?: ClinicalRecordItem): FormValues => {
     service_type: rec?.service_type || "THERAPIES",
     session_number: Number(rec?.session_number ?? rec?.session ?? 1) || 1,
     price: parseNumericPrice(rec?.price),
-    is_paid: Boolean(rec?.is_paid),
+    currency: normalizeCurrency(rec?.currency),
     diagnosis: cleanText(rawDiagnosis),
     clinical_notes: cleanText(rec?.clinical_notes),
     educational_level: cleanText(
@@ -189,6 +214,8 @@ export function ClinicalRecordDialog({
   const isOpen = isControlled ? externalIsOpen : internalIsOpen
   const isPsychology = specialty === "PSYCHOLOGY"
   const isEditing = !!recordToEdit
+  const isPaidReadOnly = Boolean(recordToEdit?.is_paid)
+  const effectivePartnerId = partnerId ?? recordToEdit?.partner_id ?? null
 
   const { register, handleSubmit, reset } = useForm<FormValues>({
     defaultValues: buildInitialFormValues(recordToEdit),
@@ -215,9 +242,7 @@ export function ClinicalRecordDialog({
   const onSubmit = async (values: FormValues) => {
     setLoading(true)
     const toastId = toast.loading(
-      isEditing
-        ? "Updating clinical record..."
-        : "Saving & encrypting record..."
+      isEditing ? t("toastUpdating") : t("toastSaving")
     )
 
     try {
@@ -280,6 +305,10 @@ export function ClinicalRecordDialog({
 
       const normalizedPrice = parseNumericPrice(values.price)
       const normalizedSession = Math.max(1, Number(values.session_number) || 1)
+      const normalizedCurrency = normalizeCurrency(values.currency)
+      const preservedPaymentMethod: PaymentMethodType =
+        recordToEdit?.payment_method ||
+        (effectivePartnerId ? "CORPORATE_AGREEMENT" : "CASH")
 
       const metadata = isPsychology
         ? {
@@ -368,8 +397,10 @@ export function ClinicalRecordDialog({
         service_type: values.service_type,
         session_number: normalizedSession,
         price: normalizedPrice,
-        is_paid: Boolean(values.is_paid),
-        partner_id: partnerId ?? recordToEdit?.partner_id ?? null,
+        currency: normalizedCurrency,
+        is_paid: isPaidReadOnly,
+        payment_method: preservedPaymentMethod,
+        partner_id: effectivePartnerId,
         diagnosis: values.diagnosis,
         clinical_notes: values.clinical_notes,
         metadata,
@@ -377,20 +408,14 @@ export function ClinicalRecordDialog({
       })
 
       toast.dismiss(toastId)
-      toast.success(
-        isEditing
-          ? "Clinical record updated successfully."
-          : "Clinical record created and secured successfully."
-      )
+      toast.success(isEditing ? t("toastUpdated") : t("toastCreated"))
 
       handleClose()
       router.refresh()
     } catch (err) {
       console.error("Clinical Record Upsert Error:", err)
       toast.dismiss(toastId)
-      toast.error(
-        err instanceof Error ? err.message : "Failed to save clinical record."
-      )
+      toast.error(err instanceof Error ? err.message : t("toastError"))
     } finally {
       setLoading(false)
     }
@@ -405,7 +430,7 @@ export function ClinicalRecordDialog({
             onClick={() => setInternalIsOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-xl border bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
           >
-            <Pencil className="h-3.5 w-3.5 text-primary" /> Edit Record
+            <Pencil className="h-3.5 w-3.5 text-primary" /> {t("editRecord")}
           </button>
         ) : (
           <button
@@ -413,7 +438,7 @@ export function ClinicalRecordDialog({
             onClick={() => setInternalIsOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-teal-800"
           >
-            <Plus className="h-4 w-4" /> New Clinical Record
+            <Plus className="h-4 w-4" /> {t("newRecord")}
           </button>
         ))}
 
@@ -428,8 +453,7 @@ export function ClinicalRecordDialog({
                   <Stethoscope className="h-5 w-5 text-primary" />
                 )}
                 <h3 className="text-sm font-bold text-foreground sm:text-base">
-                  {isEditing ? "Edit Clinical Session Record" : t("titleNew")} (
-                  {specialty})
+                  {isEditing ? t("titleEdit") : t("titleNew")} ({specialty})
                 </h3>
               </div>
               <button
@@ -445,31 +469,54 @@ export function ClinicalRecordDialog({
               onSubmit={handleSubmit(onSubmit)}
               className="space-y-4 overflow-y-auto p-4 text-xs sm:p-6 sm:text-sm"
             >
-              {partnerId && (
+              {effectivePartnerId && (
                 <div className="flex items-center gap-2 rounded-xl bg-blue-500/10 p-3 text-xs font-medium text-blue-600 dark:text-blue-400">
                   <Building2 className="h-4 w-4" />
-                  <span>
-                    Corporate Billing Enabled: Charges will be routed to the
-                    affiliated organization.
-                  </span>
+                  <span>{t("corporateBillingNotice")}</span>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {/* Read-only payment status indicator (managed in ClinicalPaymentDialog) */}
+              {isEditing && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/30 px-3.5 py-2.5 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    Payment Status
+                  </span>
+                  {isPaidReadOnly ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Paid
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 font-semibold text-amber-700 dark:text-amber-300">
+                      <Clock className="h-3.5 w-3.5" />
+                      Unpaid / Pending
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-1.5">
                   <label className="font-medium text-foreground">
-                    Service Type
+                    {t("serviceType")}
                   </label>
                   <select
                     {...register("service_type")}
                     className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   >
-                    <option value="THERAPIES">Therapies</option>
-                    <option value="ADVISORY">Advisory</option>
-                    <option value="MENTORSHIP">Mentorship</option>
-                    <option value="RECRUITMENT_HR">Recruitment & HR</option>
-                    <option value="APPOINTMENT">Appointment</option>
-                    <option value="CLINICAL_REPORT">Clinical Report</option>
+                    <option value="THERAPIES">{t("serviceTherapies")}</option>
+                    <option value="ADVISORY">{t("serviceAdvisory")}</option>
+                    <option value="MENTORSHIP">{t("serviceMentorship")}</option>
+                    <option value="RECRUITMENT_HR">
+                      {t("serviceRecruitmentHr")}
+                    </option>
+                    <option value="APPOINTMENT">
+                      {t("serviceAppointment")}
+                    </option>
+                    <option value="CLINICAL_REPORT">
+                      {t("serviceClinicalReport")}
+                    </option>
                   </select>
                 </div>
 
@@ -487,7 +534,7 @@ export function ClinicalRecordDialog({
 
                 <div className="space-y-1.5">
                   <label className="font-medium text-foreground">
-                    Price (USD / ARS)
+                    {t("priceLabel")}
                   </label>
                   <div className="relative">
                     <DollarSign className="absolute top-3 left-3 h-4 w-4 text-muted-foreground" />
@@ -500,38 +547,37 @@ export function ClinicalRecordDialog({
                     />
                   </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {isPsychology && (
-                  <div className="space-y-1.5">
-                    <label className="font-medium text-foreground">
-                      Escolaridad / Nivel Educativo
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 5to Año de Secundaria"
-                      {...register("educational_level")}
-                      className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                    />
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 pt-6">
-                  <input
-                    type="checkbox"
-                    id="is_paid"
-                    {...register("is_paid")}
-                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-                  />
-                  <label
-                    htmlFor="is_paid"
-                    className="cursor-pointer font-medium text-foreground"
-                  >
-                    Mark session / report as Paid (Settle Ledger)
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    Currency
                   </label>
+                  <select
+                    {...register("currency")}
+                    className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                  >
+                    {CURRENCY_OPTIONS.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
+
+              {isPsychology && (
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    {t("educationLevel")}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={t("educationLevelPlaceholder")}
+                    {...register("educational_level")}
+                    className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                  />
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <label className="font-medium text-foreground">
@@ -549,8 +595,7 @@ export function ClinicalRecordDialog({
               {isPsychology && (
                 <div className="space-y-4 rounded-xl border bg-muted/20 p-3 sm:p-4">
                   <h4 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-teal-700 uppercase">
-                    <FileText className="h-4 w-4" /> Plantilla F.P.V. (Informe
-                    Psicológico)
+                    <FileText className="h-4 w-4" /> {t("fpvTemplateTitle")}
                   </h4>
 
                   <div className="space-y-3">
@@ -560,7 +605,7 @@ export function ClinicalRecordDialog({
                       </label>
                       <textarea
                         rows={2}
-                        placeholder="Descripción breve del motivo de consulta..."
+                        placeholder={t("motivatingReasonPlaceholder")}
                         {...register("motivating_reason")}
                         className="w-full rounded-lg border bg-background p-2.5 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                       />
@@ -569,18 +614,18 @@ export function ClinicalRecordDialog({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
                         <label className="text-[11px] font-medium text-muted-foreground">
-                          Métodos de Exploración (separados por comas)
+                          {t("explorationMethodsLabel")}
                         </label>
                         <input
                           type="text"
-                          placeholder="Entrevista, WISC-V, Observación..."
+                          placeholder={t("explorationMethodsPlaceholder")}
                           {...register("exploration_methods")}
                           className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                         />
                       </div>
                       <div className="space-y-1">
                         <label className="text-[11px] font-medium text-muted-foreground">
-                          Aspecto Físico y Presentación
+                          {t("physicalAppearanceLabel")}
                         </label>
                         <input
                           type="text"
@@ -593,7 +638,7 @@ export function ClinicalRecordDialog({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
                         <label className="text-[11px] font-medium text-muted-foreground">
-                          Conducta Durante la Evaluación
+                          {t("behavioralObservationLabel")}
                         </label>
                         <input
                           type="text"
@@ -603,11 +648,11 @@ export function ClinicalRecordDialog({
                       </div>
                       <div className="space-y-1">
                         <label className="text-[11px] font-medium text-muted-foreground">
-                          Áreas Cognitivas y Afectivas
+                          {t("cognitiveAffectiveLabel")}
                         </label>
                         <input
                           type="text"
-                          placeholder="Orientación, estado de ánimo, memoria, lenguaje..."
+                          placeholder={t("cognitiveAffectivePlaceholder")}
                           {...register("cognitive_affective_areas")}
                           className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                         />
@@ -616,11 +661,11 @@ export function ClinicalRecordDialog({
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-muted-foreground">
-                        Pruebas Aplicadas y Resultados (Tests / Baterías)
+                        {t("testsAppliedResultsLabel")}
                       </label>
                       <textarea
                         rows={2}
-                        placeholder="Resumen de indicadores clínicos observados..."
+                        placeholder={t("testsAppliedResultsPlaceholder")}
                         {...register("tests_applied_results")}
                         className="w-full rounded-lg border bg-background p-2.5 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                       />
@@ -629,7 +674,7 @@ export function ClinicalRecordDialog({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
                         <label className="text-[11px] font-medium text-muted-foreground">
-                          Conclusión General
+                          {t("generalConclusionLabel")}
                         </label>
                         <textarea
                           rows={2}
@@ -639,11 +684,11 @@ export function ClinicalRecordDialog({
                       </div>
                       <div className="space-y-1">
                         <label className="text-[11px] font-medium text-muted-foreground">
-                          Recomendaciones (Una por línea)
+                          {t("recommendationsLabel")}
                         </label>
                         <textarea
                           rows={2}
-                          placeholder="Recomendación 1&#10;Recomendación 2"
+                          placeholder={t("recommendationsPlaceholder")}
                           {...register("recommendations")}
                           className="w-full rounded-lg border bg-background p-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                         />
@@ -653,22 +698,22 @@ export function ClinicalRecordDialog({
                     <div className="grid grid-cols-1 gap-3 border-t pt-2 sm:grid-cols-2">
                       <div className="space-y-1">
                         <label className="text-[11px] font-bold text-teal-800 dark:text-teal-400">
-                          A) Área Cognitiva y Académica
+                          {t("areaCognitiveAcademic")}
                         </label>
                         <textarea
                           rows={2}
-                          placeholder="Estrategias y adaptaciones curriculares..."
+                          placeholder={t("areaCognitiveAcademicPlaceholder")}
                           {...register("cognitive_academic_area")}
                           className="w-full rounded-lg border bg-background p-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                         />
                       </div>
                       <div className="space-y-1">
                         <label className="text-[11px] font-bold text-teal-800 dark:text-teal-400">
-                          B) Área Comunicativa / Social
+                          {t("areaCommunicativeSocial")}
                         </label>
                         <textarea
                           rows={2}
-                          placeholder="Pautas de interacción y socialización..."
+                          placeholder={t("areaCommunicativeSocialPlaceholder")}
                           {...register("communicative_social_area")}
                           className="w-full rounded-lg border bg-background p-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                         />
@@ -678,22 +723,22 @@ export function ClinicalRecordDialog({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
                         <label className="text-[11px] font-bold text-teal-800 dark:text-teal-400">
-                          C) Recomendaciones para el Entorno
+                          {t("areaEnvironmental")}
                         </label>
                         <textarea
                           rows={2}
-                          placeholder="Pautas para docentes, directivos o familiares..."
+                          placeholder={t("areaEnvironmentalPlaceholder")}
                           {...register("environmental_guidelines")}
                           className="w-full rounded-lg border bg-background p-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                         />
                       </div>
                       <div className="space-y-1">
                         <label className="text-[11px] font-bold text-teal-800 dark:text-teal-400">
-                          D) Seguimiento y Evaluación
+                          {t("areaFollowUp")}
                         </label>
                         <textarea
                           rows={2}
-                          placeholder="Frecuencia de control y metas trimestrales..."
+                          placeholder={t("areaFollowUpPlaceholder")}
                           {...register("follow_up_and_goals")}
                           className="w-full rounded-lg border bg-background p-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                         />
@@ -722,7 +767,7 @@ export function ClinicalRecordDialog({
                   onClick={handleClose}
                   className="rounded-xl border px-4 py-2.5 text-xs font-semibold transition-colors hover:bg-muted"
                 >
-                  Cancel
+                  {t("cancel")}
                 </button>
                 <button
                   type="submit"
@@ -730,7 +775,7 @@ export function ClinicalRecordDialog({
                   className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-xs font-semibold text-white shadow transition-colors hover:bg-teal-800 disabled:opacity-50"
                 >
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {isEditing ? "Save Changes" : t("saveAndEncrypt")}
+                  {isEditing ? t("saveChanges") : t("saveAndEncrypt")}
                 </button>
               </div>
             </form>

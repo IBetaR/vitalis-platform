@@ -1,11 +1,14 @@
 /**
  * @file clinical.ts
  * @description Comprehensive clinical records, specialized service metadata,
- *  pricing, and report definitions across all medical and consulting specialties
- * , incorporating the F.P.V. Psychology Report structure.
+ *  pricing, currency, and report definitions across all medical and consulting specialties,
+ *  incorporating the F.P.V. Psychology Report structure.
  */
 
 import { Specialty } from "./patient"
+import type { PaymentMethodType } from "./financial"
+
+export type CurrencyCode = "USD" | "USDT" | "VES" | "ARS" | "COP" | "USDC"
 
 export type ServiceType =
   | "ADVISORY"
@@ -180,9 +183,18 @@ export interface ClinicalRecordItem {
   diagnosis_summary?: string
   clinical_notes?: string
   price?: number
+  currency?: CurrencyCode | string
   is_paid?: boolean
+  payment_method?: PaymentMethodType | null
   partner_id?: string | null
   metadata?:
+    | Record<string, unknown>
+    | PsychologyReportMetadata
+    | GeneralPracticeMetadata
+    | OdontologyMetadata
+    | PediatricsMetadata
+    | CorporateOrConsultancyMetadata
+  custom_metadata?:
     | Record<string, unknown>
     | PsychologyReportMetadata
     | GeneralPracticeMetadata
@@ -201,7 +213,9 @@ export interface ClinicalRecord {
   clinical_notes: string
   custom_metadata: Record<string, unknown>
   price: number
+  currency: CurrencyCode | string
   is_paid: boolean
+  payment_method?: PaymentMethodType | null
   partner_id?: string | null
   created_at: string
   updated_at: string
