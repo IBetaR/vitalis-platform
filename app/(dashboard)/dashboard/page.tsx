@@ -7,6 +7,7 @@ import { getUserById } from "@/lib/api/users"
 import { getDashboardData } from "@/lib/api/dashboard"
 import { AdminDashboardView } from "@/components/dashboard/admin-dashboard-view"
 import { SpecialistDashboardView } from "@/components/dashboard/specialist-dashboard-view"
+import { UnauthorizedAlert } from "@/components/dashboard/unauthorized-alert"
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Dashboard")
@@ -29,6 +30,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col pb-10">
+      <UnauthorizedAlert />
       {isAdminOrDirector ? (
         <AdminDashboardView data={data} user={fullUser} />
       ) : (

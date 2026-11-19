@@ -1,12 +1,13 @@
 /**
  * @file clinical-record-dialog.tsx
- * @description Reusable dialog component wrapping the clinical record form
- * for creating or editing secure health records with partner billing and pricing.
+ * @description Reusable dialog component wrapping the clinical record
+ * form for creating or editing secure health records with partner billing, pricing,
+ * Sonner notifications, and Venezuelan F.P.V. report fields.
  */
 
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import {
   Plus,
@@ -21,6 +22,7 @@ import {
 import { useForm } from "react-hook-form"
 import { Loader2 } from "lucide-react"
 import { useTranslations } from "next-intl"
+import { toast } from "sonner"
 import { upsertClinicalRecordAction } from "@/app/actions/clinical-records"
 import type {
   ClinicalRecordItem,
@@ -52,6 +54,122 @@ interface FormValues {
   tests_applied_results?: string
   general_conclusion?: string
   recommendations?: string
+  cognitive_academic_area?: string
+  communicative_social_area?: string
+  environmental_guidelines?: string
+  follow_up_and_goals?: string
+}
+
+const cleanText = (text?: unknown): string => {
+  if (!text || typeof text !== "string") return ""
+  const aesPattern = /^[0-9a-fA-F]{24}:[0-9a-fA-F]{32}:[0-9a-fA-F]+$/
+  if (aesPattern.test(text.trim())) {
+    return "" // Clear ciphertexts if un-decrypted on server
+  }
+  return text
+}
+
+const parseNumericPrice = (val: unknown): number => {
+  if (val === undefined || val === null || val === "") return 0
+  const parsed = Number(val)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
+}
+
+const buildInitialFormValues = (rec?: ClinicalRecordItem): FormValues => {
+  const rawMeta = (rec?.metadata ||
+    (rec as { custom_metadata?: unknown } | undefined)?.custom_metadata ||
+    {}) as PsychologyReportMetadata & Record<string, unknown>
+
+  const generalData = (rawMeta.general_data || {}) as Record<string, unknown>
+  const psychExploration = (rawMeta.psychological_exploration || {}) as Record<
+    string,
+    unknown
+  >
+  const testsResults = (rawMeta.tests_and_results || {}) as Record<
+    string,
+    unknown
+  >
+  const conclusionsSuggestions = (rawMeta.conclusions_and_suggestions ||
+    {}) as Record<string, unknown>
+  const interventionAreas = (rawMeta.intervention_areas || {}) as Record<
+    string,
+    unknown
+  >
+
+  const rawMethods =
+    rawMeta.exploration_methods ??
+    generalData.exploration_methods ??
+    "Entrevista clínica y observación"
+
+  const formattedMethods = Array.isArray(rawMethods)
+    ? rawMethods
+        .map((m) => cleanText(m))
+        .filter(Boolean)
+        .join(", ")
+    : cleanText(rawMethods)
+
+  const rawRecommendations =
+    rawMeta.recommendations ?? conclusionsSuggestions.recommendations ?? []
+
+  const formattedRecommendations = Array.isArray(rawRecommendations)
+    ? rawRecommendations
+        .map((r) => cleanText(r))
+        .filter(Boolean)
+        .join("\n")
+    : cleanText(rawRecommendations)
+
+  const rawDiagnosis =
+    rec?.diagnosis ||
+    (rec as { diagnosis_summary?: string } | undefined)?.diagnosis_summary ||
+    (typeof rawMeta.diagnosis === "object" && rawMeta.diagnosis !== null
+      ? (rawMeta.diagnosis as { primary?: string }).primary
+      : undefined)
+
+  return {
+    service_type: rec?.service_type || "THERAPIES",
+    session_number: Number(rec?.session_number ?? rec?.session ?? 1) || 1,
+    price: parseNumericPrice(rec?.price),
+    is_paid: Boolean(rec?.is_paid),
+    diagnosis: cleanText(rawDiagnosis),
+    clinical_notes: cleanText(rec?.clinical_notes),
+    educational_level: cleanText(
+      rawMeta.education_level ?? generalData.schooling
+    ),
+    exploration_methods: formattedMethods,
+    motivating_reason: cleanText(
+      rawMeta.motive_of_consultation ?? generalData.consultation_reason
+    ),
+    physical_appearance: cleanText(
+      rawMeta.physical_appearance ?? psychExploration.physical_appearance
+    ),
+    behavioral_observation: cleanText(
+      rawMeta.behavior_during_evaluation ??
+        psychExploration.behavior_during_evaluation
+    ),
+    cognitive_affective_areas: cleanText(
+      typeof rawMeta.cognitive_affective_areas === "string"
+        ? rawMeta.cognitive_affective_areas
+        : psychExploration.cognitive_and_affective_areas
+    ),
+    tests_applied_results: cleanText(
+      rawMeta.tests_summary ?? testsResults.test_summary
+    ),
+    general_conclusion: cleanText(
+      rawMeta.general_conclusion ?? conclusionsSuggestions.general_conclusion
+    ),
+    recommendations: formattedRecommendations,
+    cognitive_academic_area: cleanText(interventionAreas.cognitive_academic),
+    communicative_social_area: cleanText(
+      interventionAreas.communicative_social
+    ),
+    environmental_guidelines: cleanText(
+      interventionAreas.environmental_guidelines ??
+        interventionAreas.environment_recommendations
+    ),
+    follow_up_and_goals: cleanText(
+      interventionAreas.follow_up_and_goals ?? interventionAreas.follow_up
+    ),
+  }
 }
 
 export function ClinicalRecordDialog({
@@ -65,13 +183,26 @@ export function ClinicalRecordDialog({
   const t = useTranslations("ClinicalRecordForm")
   const [internalIsOpen, setInternalIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const router = useRouter()
 
   const isControlled = externalIsOpen !== undefined
   const isOpen = isControlled ? externalIsOpen : internalIsOpen
   const isPsychology = specialty === "PSYCHOLOGY"
   const isEditing = !!recordToEdit
+
+  const { register, handleSubmit, reset } = useForm<FormValues>({
+    defaultValues: buildInitialFormValues(recordToEdit),
+  })
+
+  const syncFormToRecord = useCallback(() => {
+    reset(buildInitialFormValues(recordToEdit))
+  }, [recordToEdit, reset])
+
+  useEffect(() => {
+    if (isOpen) {
+      syncFormToRecord()
+    }
+  }, [isOpen, syncFormToRecord])
 
   const handleClose = () => {
     if (isControlled && externalOnClose) {
@@ -81,84 +212,152 @@ export function ClinicalRecordDialog({
     }
   }
 
-  const cleanEncryptedText = (text?: string) => {
-    if (!text) return ""
-    const aesPattern = /^[0-9a-fA-F]{24}:[0-9a-fA-F]{32}:[0-9a-fA-F]+$/
-    if (aesPattern.test(text.trim())) {
-      return ""
-    }
-    return text
-  }
-
-  const meta = (recordToEdit?.metadata || {}) as PsychologyReportMetadata
-
-  const { register, handleSubmit, reset } = useForm<FormValues>({
-    defaultValues: {
-      service_type: recordToEdit?.service_type || "THERAPIES",
-      session_number: recordToEdit?.session || 1,
-      price: recordToEdit?.price || 0,
-      is_paid: recordToEdit?.is_paid || false,
-      diagnosis: cleanEncryptedText(recordToEdit?.diagnosis),
-      clinical_notes: cleanEncryptedText(recordToEdit?.clinical_notes),
-      educational_level: meta.education_level || "",
-      exploration_methods: Array.isArray(meta.exploration_methods)
-        ? meta.exploration_methods.join(", ")
-        : (meta.exploration_methods as string) ||
-          "Entrevista clínica y observación",
-      motivating_reason: meta.motive_of_consultation || "",
-      physical_appearance: meta.physical_appearance || "",
-      behavioral_observation: meta.behavior_during_evaluation || "",
-      cognitive_affective_areas: "",
-      tests_applied_results: meta.tests_summary || "",
-      general_conclusion: meta.general_conclusion || "",
-      recommendations: meta.recommendations
-        ? meta.recommendations.join("\n")
-        : "",
-    },
-  })
-
-  useEffect(() => {
-    if (recordToEdit) {
-      const m = (recordToEdit.metadata || {}) as PsychologyReportMetadata
-      reset({
-        service_type: recordToEdit.service_type || "THERAPIES",
-        session_number: recordToEdit.session || 1,
-        price: recordToEdit.price || 0,
-        is_paid: recordToEdit.is_paid || false,
-        diagnosis: cleanEncryptedText(recordToEdit.diagnosis),
-        clinical_notes: cleanEncryptedText(recordToEdit.clinical_notes),
-        educational_level: m.education_level || "",
-        exploration_methods: Array.isArray(m.exploration_methods)
-          ? m.exploration_methods.join(", ")
-          : (m.exploration_methods as string) || "",
-        motivating_reason: m.motive_of_consultation || "",
-        physical_appearance: m.physical_appearance || "",
-        behavioral_observation: m.behavior_during_evaluation || "",
-        cognitive_affective_areas: "",
-        tests_applied_results: m.tests_summary || "",
-        general_conclusion: m.general_conclusion || "",
-        recommendations: m.recommendations ? m.recommendations.join("\n") : "",
-      })
-    }
-  }, [recordToEdit, reset])
-
   const onSubmit = async (values: FormValues) => {
     setLoading(true)
-    setErrorMsg(null)
+    const toastId = toast.loading(
+      isEditing
+        ? "Updating clinical record..."
+        : "Saving & encrypting record..."
+    )
 
     try {
+      const existingMeta = (recordToEdit?.metadata ||
+        (recordToEdit as { custom_metadata?: unknown } | undefined)
+          ?.custom_metadata ||
+        {}) as Record<string, unknown>
+
+      const parsedMethods = values.exploration_methods
+        ? values.exploration_methods
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : []
+
+      const parsedRecommendations = values.recommendations
+        ? values.recommendations
+            .split("\n")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : []
+
+      const existingGeneralData =
+        existingMeta.general_data &&
+        typeof existingMeta.general_data === "object"
+          ? (existingMeta.general_data as Record<string, unknown>)
+          : null
+
+      const existingPsychExploration =
+        existingMeta.psychological_exploration &&
+        typeof existingMeta.psychological_exploration === "object"
+          ? (existingMeta.psychological_exploration as Record<string, unknown>)
+          : null
+
+      const existingTestsResults =
+        existingMeta.tests_and_results &&
+        typeof existingMeta.tests_and_results === "object"
+          ? (existingMeta.tests_and_results as Record<string, unknown>)
+          : null
+
+      const existingConclusions =
+        existingMeta.conclusions_and_suggestions &&
+        typeof existingMeta.conclusions_and_suggestions === "object"
+          ? (existingMeta.conclusions_and_suggestions as Record<
+              string,
+              unknown
+            >)
+          : null
+
+      const existingInterventionAreas =
+        existingMeta.intervention_areas &&
+        typeof existingMeta.intervention_areas === "object"
+          ? (existingMeta.intervention_areas as Record<string, unknown>)
+          : {}
+
+      const existingDiagnosisObj =
+        existingMeta.diagnosis && typeof existingMeta.diagnosis === "object"
+          ? (existingMeta.diagnosis as Record<string, unknown>)
+          : null
+
+      const normalizedPrice = parseNumericPrice(values.price)
+      const normalizedSession = Math.max(1, Number(values.session_number) || 1)
+
       const metadata = isPsychology
         ? {
-            education_level: values.educational_level,
-            exploration_methods: values.exploration_methods,
-            motive_of_consultation: values.motivating_reason,
-            physical_appearance: values.physical_appearance,
-            behavior_during_evaluation: values.behavioral_observation,
-            tests_summary: values.tests_applied_results,
-            general_conclusion: values.general_conclusion,
-            recommendations: values.recommendations
-              ? values.recommendations.split("\n").filter(Boolean)
-              : [],
+            ...existingMeta,
+            report_code:
+              (existingMeta.report_code as string | undefined) ||
+              (existingMeta.correlative_code as string | undefined) ||
+              "INF-2026-0001",
+            evaluation_date:
+              (existingMeta.evaluation_date as string | undefined) ||
+              (existingGeneralData?.evaluation_date as string | undefined) ||
+              new Date().toISOString().split("T")[0],
+            education_level: values.educational_level ?? "",
+            exploration_methods: parsedMethods,
+            motive_of_consultation: values.motivating_reason ?? "",
+            physical_appearance: values.physical_appearance ?? "",
+            behavior_during_evaluation: values.behavioral_observation ?? "",
+            cognitive_affective_areas: values.cognitive_affective_areas ?? "",
+            tests_summary: values.tests_applied_results ?? "",
+            general_conclusion: values.general_conclusion ?? "",
+            recommendations: parsedRecommendations,
+            intervention_areas: {
+              ...existingInterventionAreas,
+              cognitive_academic: values.cognitive_academic_area ?? "",
+              communicative_social: values.communicative_social_area ?? "",
+              environmental_guidelines: values.environmental_guidelines ?? "",
+              environment_recommendations:
+                values.environmental_guidelines ?? "",
+              follow_up_and_goals: values.follow_up_and_goals ?? "",
+              follow_up: values.follow_up_and_goals ?? "",
+            },
+            ...(existingDiagnosisObj
+              ? {
+                  diagnosis: {
+                    ...existingDiagnosisObj,
+                    primary: values.diagnosis,
+                  },
+                }
+              : {}),
+            ...(existingGeneralData
+              ? {
+                  general_data: {
+                    ...existingGeneralData,
+                    schooling: values.educational_level ?? "",
+                    consultation_reason: values.motivating_reason ?? "",
+                    exploration_methods: parsedMethods,
+                  },
+                }
+              : {}),
+            ...(existingPsychExploration
+              ? {
+                  psychological_exploration: {
+                    ...existingPsychExploration,
+                    physical_appearance: values.physical_appearance ?? "",
+                    behavior_during_evaluation:
+                      values.behavioral_observation ?? "",
+                    cognitive_and_affective_areas:
+                      values.cognitive_affective_areas ?? "",
+                  },
+                }
+              : {}),
+            ...(existingTestsResults
+              ? {
+                  tests_and_results: {
+                    ...existingTestsResults,
+                    test_summary: values.tests_applied_results ?? "",
+                  },
+                }
+              : {}),
+            ...(existingConclusions
+              ? {
+                  conclusions_and_suggestions: {
+                    ...existingConclusions,
+                    general_conclusion: values.general_conclusion ?? "",
+                    recommendations: parsedRecommendations,
+                  },
+                }
+              : {}),
           }
         : {}
 
@@ -167,20 +366,29 @@ export function ClinicalRecordDialog({
         patient_id: patientId,
         specialty,
         service_type: values.service_type,
-        session_number: Number(values.session_number),
-        price: Number(values.price),
+        session_number: normalizedSession,
+        price: normalizedPrice,
         is_paid: Boolean(values.is_paid),
-        partner_id: partnerId || null,
+        partner_id: partnerId ?? recordToEdit?.partner_id ?? null,
         diagnosis: values.diagnosis,
         clinical_notes: values.clinical_notes,
         metadata,
+        custom_metadata: metadata,
       })
 
-      reset()
+      toast.dismiss(toastId)
+      toast.success(
+        isEditing
+          ? "Clinical record updated successfully."
+          : "Clinical record created and secured successfully."
+      )
+
       handleClose()
       router.refresh()
     } catch (err) {
-      setErrorMsg(
+      console.error("Clinical Record Upsert Error:", err)
+      toast.dismiss(toastId)
+      toast.error(
         err instanceof Error ? err.message : "Failed to save clinical record."
       )
     } finally {
@@ -193,6 +401,7 @@ export function ClinicalRecordDialog({
       {!isControlled &&
         (isEditing ? (
           <button
+            type="button"
             onClick={() => setInternalIsOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-xl border bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
           >
@@ -200,6 +409,7 @@ export function ClinicalRecordDialog({
           </button>
         ) : (
           <button
+            type="button"
             onClick={() => setInternalIsOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-teal-800"
           >
@@ -223,6 +433,7 @@ export function ClinicalRecordDialog({
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={handleClose}
                 className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
               >
@@ -234,12 +445,6 @@ export function ClinicalRecordDialog({
               onSubmit={handleSubmit(onSubmit)}
               className="space-y-4 overflow-y-auto p-4 text-xs sm:p-6 sm:text-sm"
             >
-              {errorMsg && (
-                <div className="rounded-xl bg-destructive/10 p-3 text-xs font-semibold text-destructive">
-                  {errorMsg}
-                </div>
-              )}
-
               {partnerId && (
                 <div className="flex items-center gap-2 rounded-xl bg-blue-500/10 p-3 text-xs font-medium text-blue-600 dark:text-blue-400">
                   <Building2 className="h-4 w-4" />
@@ -275,7 +480,7 @@ export function ClinicalRecordDialog({
                   <input
                     type="number"
                     min={1}
-                    {...register("session_number")}
+                    {...register("session_number", { valueAsNumber: true })}
                     className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
@@ -290,7 +495,7 @@ export function ClinicalRecordDialog({
                       type="number"
                       step="0.01"
                       min={0}
-                      {...register("price")}
+                      {...register("price", { valueAsNumber: true })}
                       className="w-full rounded-xl border bg-background py-2.5 pr-4 pl-9 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                     />
                   </div>
@@ -330,7 +535,7 @@ export function ClinicalRecordDialog({
 
               <div className="space-y-1.5">
                 <label className="font-medium text-foreground">
-                  {t("diagnosisSummary")} *
+                  {t("diagnosisSummary")} (DSM-V / CIE) *
                 </label>
                 <input
                   type="text"
@@ -344,7 +549,8 @@ export function ClinicalRecordDialog({
               {isPsychology && (
                 <div className="space-y-4 rounded-xl border bg-muted/20 p-3 sm:p-4">
                   <h4 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-teal-700 uppercase">
-                    <FileText className="h-4 w-4" /> {t("psychologySection")}
+                    <FileText className="h-4 w-4" /> Plantilla F.P.V. (Informe
+                    Psicológico)
                   </h4>
 
                   <div className="space-y-3">
@@ -363,10 +569,11 @@ export function ClinicalRecordDialog({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
                         <label className="text-[11px] font-medium text-muted-foreground">
-                          Métodos de Exploración
+                          Métodos de Exploración (separados por comas)
                         </label>
                         <input
                           type="text"
+                          placeholder="Entrevista, WISC-V, Observación..."
                           {...register("exploration_methods")}
                           className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                         />
@@ -383,15 +590,28 @@ export function ClinicalRecordDialog({
                       </div>
                     </div>
 
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-muted-foreground">
-                        Conducta Durante la Evaluación
-                      </label>
-                      <input
-                        type="text"
-                        {...register("behavioral_observation")}
-                        className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
-                      />
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-medium text-muted-foreground">
+                          Conducta Durante la Evaluación
+                        </label>
+                        <input
+                          type="text"
+                          {...register("behavioral_observation")}
+                          className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-medium text-muted-foreground">
+                          Áreas Cognitivas y Afectivas
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Orientación, estado de ánimo, memoria, lenguaje..."
+                          {...register("cognitive_affective_areas")}
+                          className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-1">
@@ -400,7 +620,7 @@ export function ClinicalRecordDialog({
                       </label>
                       <textarea
                         rows={2}
-                        placeholder="Resumen de indicadores clínicos..."
+                        placeholder="Resumen de indicadores clínicos observados..."
                         {...register("tests_applied_results")}
                         className="w-full rounded-lg border bg-background p-2.5 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
                       />
@@ -429,6 +649,56 @@ export function ClinicalRecordDialog({
                         />
                       </div>
                     </div>
+
+                    <div className="grid grid-cols-1 gap-3 border-t pt-2 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-teal-800 dark:text-teal-400">
+                          A) Área Cognitiva y Académica
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder="Estrategias y adaptaciones curriculares..."
+                          {...register("cognitive_academic_area")}
+                          className="w-full rounded-lg border bg-background p-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-teal-800 dark:text-teal-400">
+                          B) Área Comunicativa / Social
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder="Pautas de interacción y socialización..."
+                          {...register("communicative_social_area")}
+                          className="w-full rounded-lg border bg-background p-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-teal-800 dark:text-teal-400">
+                          C) Recomendaciones para el Entorno
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder="Pautas para docentes, directivos o familiares..."
+                          {...register("environmental_guidelines")}
+                          className="w-full rounded-lg border bg-background p-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-teal-800 dark:text-teal-400">
+                          D) Seguimiento y Evaluación
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder="Frecuencia de control y metas trimestrales..."
+                          {...register("follow_up_and_goals")}
+                          className="w-full rounded-lg border bg-background p-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
@@ -439,7 +709,7 @@ export function ClinicalRecordDialog({
                 </label>
                 <textarea
                   required
-                  rows={5}
+                  rows={4}
                   placeholder={t("clinicalNotesPlaceholder")}
                   {...register("clinical_notes")}
                   className="w-full rounded-xl border bg-background p-3.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"

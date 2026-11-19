@@ -7,18 +7,22 @@
   },
   "ClinicalRecordForm": {
     "titleNew": "Nuevo Registro de Sesión Clínica",
-    "titleEdit": "Editar Registro Clínico",
     "sessionNumber": "Número de Sesión",
     "diagnosisSummary": "Resumen de Diagnóstico",
-    "diagnosisPlaceholder": "ej. Trastorno de adaptación con ansiedad...",
-    "clinicalNotes": "Notas Clínicas",
-    "clinicalNotesPlaceholder": "Observaciones detalladas de la sesión, evolución del paciente, marco terapéutico...",
-    "psychologySection": "Parámetros de Evaluación Psicológica",
+    "diagnosisPlaceholder": "Diagnóstico clínico principal o resumen...",
+    "psychologySection": "Plantilla de Evaluación Psicológica (U.C.V.-F.P.V.)",
     "motivatingReason": "Motivo de Consulta",
-    "behavioralObservations": "Observaciones de Conducta",
-    "treatmentPlan": "Plan de Tratamiento y Objetivos",
-    "saveAndEncrypt": "Guardar y Cifrar Registro",
-    "successMessage": "Registro clínico guardado y cifrado exitosamente."
+    "clinicalNotes": "Notas Clínicas y Observaciones",
+    "clinicalNotesPlaceholder": "Notas detalladas de la sesión, evolución terapéutica...",
+    "saveAndEncrypt": "Guardar y Cifrar Registro"
+  },
+  "ClinicalActions": {
+    "buttonLabel": "Acciones de IA e Informes",
+    "syncGoogleDrive": "Sincronizar con Google Drive",
+    "exportDocx": "Exportar como Word (DOCX)",
+    "exportPdf": "Exportar como PDF Cifrado",
+    "directPrint": "Impresión Institucional Directa",
+    "successMessage": "Acción {action} completada exitosamente."
   },
   "Validation": {
     "required": "Este campo es obligatorio",
@@ -93,10 +97,10 @@
     "subtitle": "Directorio institucional de pacientes, registros de identificación legal y expedientes clínicos.",
     "searchPlaceholder": "Buscar por nombre, documento o correo...",
     "filterSpecialty": "Todas las Especialidades",
-    "partnerAffiliated": "Aliado Afiliado: {code}",
+    "partnerAffiliated": "Código Afiliado: {code}",
     "newRecord": "Nuevo Registro",
     "editPatient": "Editar Paciente",
-    "partnerLabel": "Aliado: {name} {code}",
+    "partnerLabel": "Afiliado: {name} {code}",
     "corporateDefault": "Corporativo",
     "emailLabel": "Correo",
     "phoneLabel": "Teléfono",
@@ -110,13 +114,13 @@
       "created": "Registrado",
       "actions": "Acciones"
     },
-    "viewProfile": "Ver Perfil",
+    "viewRecord": "Ver Expediente Clínico",
     "emergencyContact": "Contacto de Emergencia",
     "legalData": "Datos Legales / Fiscales",
     "clinicalHistory": "Historial de Registros Clínicos",
     "noRecords": "No se encontraron registros clínicos para este paciente.",
     "backToList": "Volver al Directorio",
-    "corporatePartner": "Aliado Corporativo y Afiliación Institucional",
+    "corporatePartner": "Afiliado Corporativo y Afiliación Institucional",
     "partnerOrganization": "Organización Aliada (Facturación B2B)",
     "privatePatient": "-- Privado (Paciente B2C) --",
     "affiliationCode": "Código de Afiliación / Póliza"
@@ -175,7 +179,7 @@
     "team": "Equipo Consultor",
     "analytics": "Analítica y Auditoría",
     "administration": "Administración",
-    "clients": "Clientes y Aliados",
+    "clients": "Clientes y Afiliados",
     "users": "Usuarios del Sistema",
     "myCredentials": "Mi Perfil y Licencias",
     "settings": "Configuración"
@@ -271,6 +275,11 @@
     "title": "Vitalis Platform — Consultoría y Salud Integral",
     "subtitle": "Gestión de pacientes multifrente, agendas de especialistas y máxima seguridad y privacidad para datos clínicos."
   },
+  "ClinicalRecordDetail": {
+    "backToPatient": "Volver al Perfil del Paciente",
+    "title": "Inspección de Registro Clínico",
+    "subtitle": "Registro de evaluación institucional especializada para"
+  },
   "Team": {
     "title": "Liderazgo y Dirección de Consultoría",
     "subtitle": "Trayectoria profesional y respaldo académico de la Lic. María Eugenia Betancourt Rangel.",
@@ -288,6 +297,31 @@
   "Metadata": {
     "title": "Vitalis Platform — Consultoría, Salud Integral y Privacidad",
     "description": "Plataforma tecnológica para gestión clínica, psicología y salud integral con sincronización en Google Calendar, informes automatizados y robusta seguridad."
+  },
+  "PsychologyReport": {
+    "traceabilityCode": "CÓDIGO DE TRAZABILIDAD: {code}",
+    "evaluationDate": "FECHA DE EVALUACIÓN: {date}",
+    "educationLevel": "Nivel Educativo",
+    "explorationMethods": "Métodos de Exploración",
+    "defaultInterview": "Entrevista Clínica y Observación",
+    "section1Title": "1. Exploración Psicológica",
+    "physicalAppearance": "Apariencia Física y Presentación",
+    "defaultAppearance": "Buena presentación, pulcra y adecuada.",
+    "behaviorDuringEvaluation": "Conducta Durante la Evaluación",
+    "defaultBehavior": "Colaborador/a y atento/a.",
+    "section2Title": "2. Pruebas Aplicadas y Resultados",
+    "defaultTestsSummary": "No se aplicaron pruebas estandarizadas en esta sesión.",
+    "section3Title": "3. Diagnóstico (DSM-5 / CIE)",
+    "defaultDiagnosis": "Bajo evaluación clínica",
+    "section4Title": "4. Conclusiones y Sugerencias",
+    "generalConclusion": "Conclusión General",
+    "defaultConclusion": "El paciente muestra un compromiso terapéutico positivo.",
+    "recommendations": "Recomendaciones",
+    "defaultRecommendation": "Continuar con las sesiones terapéuticas regulares y seguimiento.",
+    "unassignedPractitioner": "Especialista No Asignado (Requiere Actualización)",
+    "licensePending": "Licencia pendiente de verificación",
+    "institutionalCenter": "Centro Clínico Institucional",
+    "notAvailable": "N/D"
   },
   "Users": {
     "title": "Gestión de Usuarios y Especialistas",

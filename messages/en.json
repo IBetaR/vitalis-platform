@@ -7,18 +7,22 @@
   },
   "ClinicalRecordForm": {
     "titleNew": "New Clinical Session Record",
-    "titleEdit": "Edit Clinical Record",
     "sessionNumber": "Session Number",
     "diagnosisSummary": "Diagnosis Summary",
-    "diagnosisPlaceholder": "e.g. Anxiety adjustment disorder...",
-    "clinicalNotes": "Clinical Notes",
-    "clinicalNotesPlaceholder": "Detailed session observations, patient evolution, therapeutic framework...",
-    "psychologySection": "Psychological Evaluation Parameters",
+    "diagnosisPlaceholder": "Primary clinical diagnosis or summary...",
+    "psychologySection": "Psychological Evaluation Template (U.C.V.-F.P.V.)",
     "motivatingReason": "Motivating Reason / Chief Complaint",
-    "behavioralObservations": "Behavioral Observations",
-    "treatmentPlan": "Treatment Plan & Goals",
-    "saveAndEncrypt": "Save & Encrypt Record",
-    "successMessage": "Clinical record successfully saved and encrypted."
+    "clinicalNotes": "Clinical Notes & Observations",
+    "clinicalNotesPlaceholder": "Detailed session notes, therapeutic progress...",
+    "saveAndEncrypt": "Save & Encrypt Record"
+  },
+  "ClinicalActions": {
+    "buttonLabel": "AI & Report Actions",
+    "syncGoogleDrive": "Sync with Google Drive",
+    "exportDocx": "Export as Word (DOCX)",
+    "exportPdf": "Export as Encrypted PDF",
+    "directPrint": "Direct Institutional Print",
+    "successMessage": "Successfully completed {action} action."
   },
   "Validation": {
     "required": "This field is required",
@@ -110,7 +114,7 @@
       "created": "Registered",
       "actions": "Actions"
     },
-    "viewProfile": "View Profile",
+    "viewRecord": "View Clinical Record",
     "emergencyContact": "Emergency Contact",
     "legalData": "Legal / Tax Data",
     "clinicalHistory": "Clinical Records History",
@@ -271,6 +275,11 @@
     "title": "Vitalis Platform — Consulting & Comprehensive Health",
     "subtitle": "Multi-front patient management, specialist schedules, and maximum security and privacy for clinical data."
   },
+  "ClinicalRecordDetail": {
+    "backToPatient": "Back to Patient Profile",
+    "title": "Clinical Record Inspection",
+    "subtitle": "Specialized institutional evaluation record for"
+  },
   "Team": {
     "title": "Consulting Leadership & Direction",
     "subtitle": "Professional background and academic backing of Lic. María Eugenia Betancourt Rangel.",
@@ -288,6 +297,31 @@
   "Metadata": {
     "title": "Vitalis Platform — Consulting, Comprehensive Health & Privacy",
     "description": "Technology platform for clinical management, psychology, and comprehensive health with Google Calendar sync, automated reports, and robust security."
+  },
+  "PsychologyReport": {
+    "traceabilityCode": "TRACEABILITY CODE: {code}",
+    "evaluationDate": "EVALUATION DATE: {date}",
+    "educationLevel": "Education Level",
+    "explorationMethods": "Exploration Methods",
+    "defaultInterview": "Clinical Interview & Observation",
+    "section1Title": "1. Psychological Exploration",
+    "physicalAppearance": "Physical Appearance & Presentation",
+    "defaultAppearance": "Well-groomed, appropriate presentation.",
+    "behaviorDuringEvaluation": "Behavior During Evaluation",
+    "defaultBehavior": "Collaborative and attentive.",
+    "section2Title": "2. Applied Tests and Results",
+    "defaultTestsSummary": "No standardized tests applied in this session.",
+    "section3Title": "3. Diagnosis (DSM-5 / ICD)",
+    "defaultDiagnosis": "Under clinical evaluation",
+    "section4Title": "4. Conclusions and Suggestions",
+    "generalConclusion": "General Conclusion",
+    "defaultConclusion": "Patient shows positive therapeutic engagement.",
+    "recommendations": "Recommendations",
+    "defaultRecommendation": "Continue regular therapeutic sessions and follow-up.",
+    "unassignedPractitioner": "Unassigned Practitioner (Requires Update)",
+    "licensePending": "License pending verification",
+    "institutionalCenter": "Institutional Clinical Center",
+    "notAvailable": "N/A"
   },
   "Users": {
     "title": "User & Specialist Management",

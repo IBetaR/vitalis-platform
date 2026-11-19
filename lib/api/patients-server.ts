@@ -1,11 +1,13 @@
 /**
  * @file patients-server.ts
- * @description Server-side Supabase API service for fetching patients with corporate partner mapping and clinical records.
+ * @description Server-side Supabase API service for fetching patients
+ *  with corporate partner mapping and clinical records.
  */
 
-"import server-only"
+import "server-only"
 
 import { createClient } from "@/lib/supabase/server"
+import { decryptClinicalData } from "@/lib/security/encryption"
 import type {
   ClinicalRecordItem,
   GeneralOrOdontologyMetadata,
@@ -37,13 +39,47 @@ interface RawPatientRow {
 interface RawRecordRow {
   id: string
   patient_id: string
+  practitioner_id?: string | null
   specialty?: string | null
+  service_type?: string | null
   session_number?: number | null
+  price?: number | string | null
+  is_paid?: boolean | null
+  partner_id?: string | null
   status?: string | null
   date?: string | null
   diagnosis?: string | null
+  diagnosis_summary?: string | null
   clinical_notes?: string | null
   metadata?: unknown
+  custom_metadata?: unknown
+}
+
+function parseJsonObject(source: unknown): Record<string, unknown> {
+  if (!source) return {}
+  if (typeof source === "string") {
+    try {
+      const parsed = JSON.parse(source)
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {}
+    } catch {
+      return {}
+    }
+  }
+  if (typeof source === "object" && !Array.isArray(source)) {
+    return { ...(source as Record<string, unknown>) }
+  }
+  return {}
+}
+
+function safeDecryptField(value?: string | null): string | undefined {
+  if (!value) return undefined
+  try {
+    return decryptClinicalData(value)
+  } catch {
+    return value
+  }
 }
 
 export async function getPatientsServer(
@@ -149,33 +185,53 @@ export async function getPatientByIdServer(
   const rawRecords = (recordsData || []) as unknown as RawRecordRow[]
 
   const records: ClinicalRecordItem[] = rawRecords.map((rec) => {
-    let parsedMetadata:
-      | PsychologyReportMetadata
-      | GeneralOrOdontologyMetadata
-      | Record<string, unknown>
-      | undefined = undefined
+    const parsedPrimaryMeta = parseJsonObject(rec.metadata)
+    const parsedCustomMeta = parseJsonObject(rec.custom_metadata)
 
-    if (typeof rec.metadata === "string") {
-      try {
-        parsedMetadata = JSON.parse(rec.metadata) as Record<string, unknown>
-      } catch {
-        parsedMetadata = {}
-      }
-    } else if (rec.metadata && typeof rec.metadata === "object") {
-      parsedMetadata = rec.metadata as Record<string, unknown>
-    }
+    const effectiveMeta: Record<string, unknown> =
+      Object.keys(parsedPrimaryMeta).length > 0
+        ? parsedPrimaryMeta
+        : parsedCustomMeta
+
+    const parsedPrice = Number(rec.price)
+    const safePrice =
+      rec.price !== undefined &&
+      rec.price !== null &&
+      Number.isFinite(parsedPrice)
+        ? parsedPrice
+        : 0
+
+    const diagnosisSource = rec.diagnosis || rec.diagnosis_summary
+    const decryptedDiagnosis = safeDecryptField(diagnosisSource)
+    const decryptedNotes = safeDecryptField(rec.clinical_notes)
+    const sessionNum = Number(rec.session_number) || 1
 
     return {
       id: rec.id,
       patient_id: rec.patient_id,
       patient: patient.full_name,
       specialty: rec.specialty || "PSYCHOLOGY",
-      session: rec.session_number || 1,
+      service_type: rec.service_type || "THERAPIES",
+      session: sessionNum,
+      session_number: sessionNum,
+      price: safePrice,
+      is_paid: Boolean(rec.is_paid),
+      partner_id: rec.partner_id ?? rawPatient.partner_id ?? null,
       status: rec.status || "COMPLETED",
       date: rec.date || new Date().toISOString().split("T")[0],
-      diagnosis: rec.diagnosis || undefined,
-      clinical_notes: rec.clinical_notes || undefined,
-      metadata: parsedMetadata,
+      diagnosis: decryptedDiagnosis,
+      diagnosis_summary: decryptedDiagnosis,
+      clinical_notes: decryptedNotes,
+      metadata: effectiveMeta as
+        | PsychologyReportMetadata
+        | GeneralOrOdontologyMetadata
+        | Record<string, unknown>,
+      custom_metadata: (Object.keys(parsedCustomMeta).length > 0
+        ? parsedCustomMeta
+        : effectiveMeta) as
+        | PsychologyReportMetadata
+        | GeneralOrOdontologyMetadata
+        | Record<string, unknown>,
     }
   })
 

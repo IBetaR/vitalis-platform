@@ -1,6 +1,8 @@
 /**
  * @file dashboard.ts
- * @description Global TypeScript definitions and Enums for Vitalis Platform, integrating enterprise B2B partner billing and specialized service types.
+ * @description Global TypeScript definitions and Enums for Vitalis Platform, 
+ * integrating enterprise B2B partner billing, dual-column metadata support, 
+ * and specialized service types.
  */
 
 import { ServiceType } from "./clinical"
@@ -23,38 +25,74 @@ export interface KpiItem {
  * Psychological Report Metadata (Strict adherence to institutional template U.C.V.-F.P.V.)
  */
 export interface PsychologyReportMetadata {
-  report_code: string
-  patient_birth_date: string
-  patient_age: string
-  education_level: string
-  evaluation_date: string
-  exploration_methods: string[]
-  motive_of_consultation: string
-  physical_appearance: string
-  behavior_during_evaluation: string
-  cognitive_affective_areas: {
-    orientation: string
-    mood: string
-    memory: string
-    language: string
-    sensory_perception: string
-    psychomotricity: string
-  }
-  tests_summary: string
-  primary_diagnosis: string
+  report_code?: string
+  correlative_code?: string
+  patient_birth_date?: string
+  patient_age?: string
+  education_level?: string
+  evaluation_date?: string
+  exploration_methods?: string[] | string
+  motive_of_consultation?: string
+  physical_appearance?: string
+  behavior_during_evaluation?: string
+  cognitive_affective_areas?:
+    | {
+        orientation?: string
+        mood?: string
+        memory?: string
+        language?: string
+        sensory_perception?: string
+        psychomotricity?: string
+      }
+    | string
+  tests_summary?: string
+  primary_diagnosis?: string
   secondary_diagnoses?: string[]
-  general_conclusion: string
-  recommendations: string[]
-  intervention_areas: {
-    cognitive_academic: string
-    communicative_social: string
-    environmental_guidelines: string
-    follow_up_and_goals: string
+  general_conclusion?: string
+  recommendations?: string[]
+  general_data?: {
+    age?: string
+    schooling?: string
+    birth_date?: string
+    report_date?: string
+    evaluation_date?: string
+    consultation_reason?: string
+    exploration_methods?: string[] | string
   }
-  professional_signature: {
-    name: string
-    credential: string
-    location: string
+  psychological_exploration?: {
+    physical_appearance?: string
+    behavior_during_evaluation?: string
+    cognitive_and_affective_areas?: string
+  }
+  tests_and_results?: {
+    test_summary?: string
+  }
+  diagnosis?: {
+    primary?: string
+    secondary?: string[]
+  }
+  conclusions_and_suggestions?: {
+    recommendations?: string[]
+    general_conclusion?: string
+  }
+  intervention_areas?: {
+    cognitive_academic?: string
+    communicative_social?: string
+    environmental_guidelines?: string
+    environment_recommendations?: string
+    follow_up_and_goals?: string
+    follow_up?: string
+  }
+  practitioner_credentials?: {
+    name?: string
+    title?: string
+    fpv_number?: string
+    location?: string
+  }
+  professional_signature?: {
+    name?: string
+    credential?: string
+    location?: string
   }
 }
 
@@ -73,14 +111,20 @@ export interface ClinicalRecordItem {
   specialty: Specialty | string
   service_type?: ServiceType | string
   session: number
+  session_number?: number
   status: string
   date: string
   diagnosis?: string
+  diagnosis_summary?: string
   clinical_notes?: string
   price?: number
   is_paid?: boolean
   partner_id?: string | null
   metadata?:
+    | PsychologyReportMetadata
+    | GeneralOrOdontologyMetadata
+    | Record<string, unknown>
+  custom_metadata?:
     | PsychologyReportMetadata
     | GeneralOrOdontologyMetadata
     | Record<string, unknown>

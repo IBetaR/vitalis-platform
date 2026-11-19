@@ -1,12 +1,13 @@
 /**
  * @file page.tsx
- * @description Enterprise B2B Partners and Corporate Clients management page.
+ * @description Enterprise B2B Partners and Corporate Clients management page with role-based access control and unauthorized notification handling.
  */
 
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { getPartnerOrganizationsServer } from "@/lib/api/partners-server"
 import { PartnersDataTable } from "@/components/partners/partners-data-table"
+import { UnauthorizedAlert } from "@/components/dashboard/unauthorized-alert"
 import { Building2 } from "lucide-react"
 
 export default async function PartnersManagementPage() {
@@ -19,22 +20,23 @@ export default async function PartnersManagementPage() {
     redirect("/auth/login")
   }
 
-  // Verify Admin / Director Role
+  // Verify Role permissions (System Admin, Clinical Director, Auditor, Psychologist, Clinical Assistant)
   const { data: profile } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .single()
 
-  const isAdminOrDirector =
+  const isAuthorized =
     profile?.role === "SYSTEM_ADMIN" ||
     profile?.role === "CLINICAL_DIRECTOR" ||
     profile?.role === "AUDITOR" ||
     profile?.role === "PSYCHOLOGIST" ||
     profile?.role === "CLINICAL_ASSISTANT"
 
-  if (!isAdminOrDirector) {
-    redirect("/dashboard")
+  if (!isAuthorized) {
+    // Redirect non-authorized users to the dashboard with an error flag for alert notifications
+    redirect("/dashboard?error=unauthorized")
   }
 
   const partners = await getPartnerOrganizationsServer()

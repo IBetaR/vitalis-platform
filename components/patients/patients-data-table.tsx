@@ -1,6 +1,7 @@
 /**
  * @file patients-data-table.tsx
- * @description Patient directory table with corporate partner indicators, search filtering, and integrated new patient modal dialog.
+ * @description Patient directory table with corporate partner indicators,
+ *  search filtering, and integrated new patient modal dialog.
  */
 
 "use client"
@@ -142,7 +143,7 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
                         className="inline-flex items-center gap-1.5 rounded-lg bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        {t("viewProfile")}
+                        {t("viewRecord")}
                       </Link>
                     </td>
                   </tr>

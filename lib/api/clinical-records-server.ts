@@ -1,7 +1,9 @@
 /**
  * @file clinical-records-server.ts
  * @description Server-side Supabase API service for fetching individual clinical records,
- * decrypting sensitive health data securely, and handling dynamic practitioner attribution.
+ * decrypting sensitive health data securely, synchronizing financial/service metadata,
+ * hydrating patient general_data and practitioner_credentials from practitioner_licenses,
+ * and handling dynamic attribution.
  */
 
 import "server-only"
@@ -13,32 +15,108 @@ import type {
   GeneralOrOdontologyMetadata,
 } from "@/lib/types/dashboard"
 
+interface PractitionerLicenseRow {
+  credential_code?: string | null
+  credential_type?: string | null
+  issuing_body?: string | null
+  status?: string | null
+}
+
+interface PractitionerSpecialtyRow {
+  specialty?: string | null
+  license_number?: string | null
+}
+
+interface PractitionerProfileRow {
+  full_name?: string | null
+  specialty?: string | null
+  practitioner_licenses?: PractitionerLicenseRow[] | null
+  practitioner_specialties?: PractitionerSpecialtyRow[] | null
+}
+
 interface RawClinicalRecordRow {
   id: string
   patient_id: string
   practitioner_id?: string | null
   specialty?: string | null
+  service_type?: string | null
   session_number?: number | null
+  price?: number | string | null
+  is_paid?: boolean | null
+  partner_id?: string | null
   status?: string | null
   date?: string | null
   diagnosis?: string | null
   diagnosis_summary?: string | null
   clinical_notes?: string | null
   metadata?: unknown
+  custom_metadata?: unknown
   patients?:
-    { full_name?: string | null } | Array<{ full_name?: string | null }> | null
-  profiles?:
-    | {
-        full_name?: string | null
-        specialty?: string | null
-        credential_code?: string | null
-      }
-    | Array<{
-        full_name?: string | null
-        specialty?: string | null
-        credential_code?: string | null
-      }>
+    | { full_name?: string | null; date_of_birth?: string | null }
+    | Array<{ full_name?: string | null; date_of_birth?: string | null }>
     | null
+  profiles?: PractitionerProfileRow | PractitionerProfileRow[] | null
+}
+
+function parseUtcDate(dateStr?: string | null): Date | null {
+  if (!dateStr) return null
+  const trimmed = dateStr.trim()
+  const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed)
+  if (isoDateMatch) {
+    const year = Number(isoDateMatch[1])
+    const month = Number(isoDateMatch[2]) - 1
+    const day = Number(isoDateMatch[3])
+    const dt = new Date(Date.UTC(year, month, day))
+    return Number.isNaN(dt.getTime()) ? null : dt
+  }
+  const dt = new Date(trimmed)
+  return Number.isNaN(dt.getTime()) ? null : dt
+}
+
+function calculateAgeFromBirthDate(
+  birthDateStr?: string | null,
+  referenceDateStr?: string
+): string {
+  const birthDate = parseUtcDate(birthDateStr)
+  if (!birthDate) return ""
+
+  const refDate = parseUtcDate(referenceDateStr) ?? new Date()
+  let age = refDate.getUTCFullYear() - birthDate.getUTCFullYear()
+  const monthDiff = refDate.getUTCMonth() - birthDate.getUTCMonth()
+  if (
+    monthDiff < 0 ||
+    (monthDiff === 0 && refDate.getUTCDate() < birthDate.getUTCDate())
+  ) {
+    age--
+  }
+  return age >= 0 ? `${age} años` : ""
+}
+
+function safeDecryptField(value?: string | null): string | undefined {
+  if (!value) return undefined
+  try {
+    return decryptClinicalData(value)
+  } catch {
+    return value
+  }
+}
+
+function parseJsonObject(source: unknown): Record<string, unknown> {
+  if (!source) return {}
+  if (typeof source === "string") {
+    try {
+      const parsed = JSON.parse(source)
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {}
+    } catch {
+      return {}
+    }
+  }
+  if (typeof source === "object" && !Array.isArray(source)) {
+    return { ...(source as Record<string, unknown>) }
+  }
+  return {}
 }
 
 export async function getClinicalRecordByIdServer(
@@ -46,73 +124,154 @@ export async function getClinicalRecordByIdServer(
 ): Promise<ClinicalRecordItem | null> {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
+  const selectWithFk =
+    "id, patient_id, practitioner_id, specialty, service_type, session_number, price, is_paid, partner_id, status, date, diagnosis, diagnosis_summary, clinical_notes, metadata, custom_metadata, patients(full_name, date_of_birth), profiles!clinical_records_practitioner_id_fkey(full_name, specialty, practitioner_licenses!practitioner_licenses_practitioner_id_fkey(credential_code, credential_type, issuing_body, status), practitioner_specialties(specialty, license_number))"
+
+  const selectFallback =
+    "id, patient_id, practitioner_id, specialty, service_type, session_number, price, is_paid, partner_id, status, date, diagnosis, diagnosis_summary, clinical_notes, metadata, custom_metadata, patients(full_name, date_of_birth), profiles(full_name, specialty)"
+
+  let data: unknown = null
+  let error: { message?: string } | null = null
+
+  const primaryRes = await supabase
     .from("clinical_records")
-    .select(
-      "id, patient_id, practitioner_id, specialty, session_number, status, date, diagnosis, diagnosis_summary, clinical_notes, metadata, patients(full_name), profiles(full_name, specialty, credential_code)"
-    )
+    .select(selectWithFk)
     .eq("id", recordId)
-    .single()
+    .maybeSingle()
+
+  data = primaryRes.data
+  error = primaryRes.error
+
+  if (error || !data) {
+    const fallbackRes = await supabase
+      .from("clinical_records")
+      .select(selectFallback)
+      .eq("id", recordId)
+      .maybeSingle()
+    data = fallbackRes.data
+    error = fallbackRes.error
+  }
 
   if (error || !data) return null
 
   const rawRecord = data as unknown as RawClinicalRecordRow
 
-  // Extract patient name
-  const patientRelation = rawRecord.patients
-  let patientName = "Patient Record"
-  if (Array.isArray(patientRelation)) {
-    if (patientRelation.length > 0 && patientRelation[0]?.full_name) {
-      patientName = patientRelation[0].full_name
-    }
-  } else if (
-    patientRelation &&
-    typeof patientRelation === "object" &&
-    "full_name" in patientRelation
-  ) {
-    if (patientRelation.full_name) patientName = patientRelation.full_name
-  }
+  // Extract patient name and birth date
+  const patientObj = Array.isArray(rawRecord.patients)
+    ? rawRecord.patients[0]
+    : rawRecord.patients
+  const patientName = patientObj?.full_name || "Patient Record"
+  const patientBirthDate = patientObj?.date_of_birth || ""
 
-  // Extract practitioner information
+  // Extract practitioner information and license from joined relational tables
   let practitionerName = "Unassigned Practitioner (Requires Update)"
   let practitionerCredential = "License not provided / Pending verification"
+  let rawCredentialCode = ""
+  let issuingBody = ""
 
   const profileObj = Array.isArray(rawRecord.profiles)
     ? rawRecord.profiles[0]
     : rawRecord.profiles
+
   if (profileObj) {
     if (profileObj.full_name) {
       practitionerName = profileObj.full_name
     }
-    if (profileObj.credential_code) {
-      practitionerCredential = `Professional License / Credential: ${profileObj.credential_code}`
+
+    const licenses = profileObj.practitioner_licenses || []
+    const activeLicense =
+      licenses.find((l) => l.status === "VERIFIED") ?? licenses[0]
+
+    const matchingSpec = (profileObj.practitioner_specialties || []).find(
+      (s) => s.specialty === (rawRecord.specialty || "PSYCHOLOGY")
+    )
+
+    rawCredentialCode =
+      activeLicense?.credential_code || matchingSpec?.license_number || ""
+    issuingBody = activeLicense?.issuing_body || ""
+
+    if (rawCredentialCode) {
+      practitionerCredential = issuingBody
+        ? `${issuingBody} - ${rawCredentialCode}`
+        : `F.P.V. / Credential: ${rawCredentialCode}`
     }
   }
 
-  // Json parse the metadata field if it's a string, otherwise use it directly if it's an object
-  let parsedMetadata:
-    | PsychologyReportMetadata
-    | GeneralOrOdontologyMetadata
-    | Record<string, unknown>
-    | undefined = undefined
+  // Parse canonical metadata and fallback custom_metadata
+  const parsedPrimaryMeta = parseJsonObject(rawRecord.metadata)
+  const parsedCustomMeta = parseJsonObject(rawRecord.custom_metadata)
 
-  if (typeof rawRecord.metadata === "string") {
-    try {
-      parsedMetadata = JSON.parse(rawRecord.metadata) as Record<string, unknown>
-    } catch {
-      parsedMetadata = {}
-    }
-  } else if (rawRecord.metadata && typeof rawRecord.metadata === "object") {
-    parsedMetadata = rawRecord.metadata as Record<string, unknown>
-  }
+  const parsedMetadata: Record<string, unknown> =
+    Object.keys(parsedPrimaryMeta).length > 0
+      ? parsedPrimaryMeta
+      : parsedCustomMeta
 
-  // Inject dynamic practitioner information into metadata if it's a psychology report
-  if (parsedMetadata && typeof parsedMetadata === "object") {
+  const recordDate = rawRecord.date || new Date().toISOString().split("T")[0]
+  const computedAge = calculateAgeFromBirthDate(patientBirthDate, recordDate)
+
+  // Hydrate general_data and practitioner_credentials for psychology / F.P.V. records
+  if ((rawRecord.specialty || "PSYCHOLOGY") === "PSYCHOLOGY") {
     const psychMeta = parsedMetadata as PsychologyReportMetadata
+
+    const existingGeneralData =
+      psychMeta.general_data && typeof psychMeta.general_data === "object"
+        ? psychMeta.general_data
+        : {}
+
+    psychMeta.general_data = {
+      ...existingGeneralData,
+      birth_date: existingGeneralData.birth_date || patientBirthDate,
+      age: existingGeneralData.age || computedAge,
+      evaluation_date:
+        existingGeneralData.evaluation_date ||
+        psychMeta.evaluation_date ||
+        recordDate,
+      report_date: existingGeneralData.report_date || recordDate,
+      schooling:
+        existingGeneralData.schooling || psychMeta.education_level || "",
+      consultation_reason:
+        existingGeneralData.consultation_reason ||
+        psychMeta.motive_of_consultation ||
+        "",
+      exploration_methods:
+        Array.isArray(existingGeneralData.exploration_methods) &&
+        existingGeneralData.exploration_methods.length > 0
+          ? existingGeneralData.exploration_methods
+          : Array.isArray(psychMeta.exploration_methods)
+            ? psychMeta.exploration_methods
+            : [],
+    }
+
+    const existingCreds =
+      psychMeta.practitioner_credentials &&
+      typeof psychMeta.practitioner_credentials === "object"
+        ? psychMeta.practitioner_credentials
+        : {}
+
+    const hydratedCreds = {
+      ...existingCreds,
+      name: profileObj?.full_name || existingCreds.name || practitionerName,
+      title:
+        existingCreds.title ||
+        (issuingBody
+          ? `Psicólogo/a (${issuingBody})`
+          : profileObj?.specialty
+            ? `Especialista en ${profileObj.specialty}`
+            : "Psicólogo/a"),
+      fpv_number: rawCredentialCode || existingCreds.fpv_number || "",
+      location:
+        existingCreds.location ||
+        psychMeta.professional_signature?.location ||
+        "Consultorio Psicológico",
+    }
+
+    psychMeta.practitioner_credentials = hydratedCreds
+
     psychMeta.professional_signature = {
       name: practitionerName,
       credential: practitionerCredential,
       location:
+        hydratedCreds.location ||
         psychMeta.professional_signature?.location ||
         "Institutional Clinical Center",
     }
@@ -120,24 +279,43 @@ export async function getClinicalRecordByIdServer(
 
   // Decrypt sensitive fields (supporting both diagnosis and diagnosis_summary columns)
   const diagnosisSource = rawRecord.diagnosis || rawRecord.diagnosis_summary
-  const decryptedDiagnosis = diagnosisSource
-    ? decryptClinicalData(diagnosisSource)
-    : undefined
+  const decryptedDiagnosis = safeDecryptField(diagnosisSource)
+  const decryptedNotes = safeDecryptField(rawRecord.clinical_notes)
 
-  const decryptedNotes = rawRecord.clinical_notes
-    ? decryptClinicalData(rawRecord.clinical_notes)
-    : undefined
+  const parsedPrice = Number(rawRecord.price)
+  const safePrice =
+    rawRecord.price !== undefined &&
+    rawRecord.price !== null &&
+    Number.isFinite(parsedPrice)
+      ? parsedPrice
+      : 0
+
+  const effectiveCustomMeta =
+    Object.keys(parsedCustomMeta).length > 0 ? parsedCustomMeta : parsedMetadata
 
   return {
     id: rawRecord.id,
     patient_id: rawRecord.patient_id,
     patient: patientName,
     specialty: rawRecord.specialty || "PSYCHOLOGY",
-    session: rawRecord.session_number || 1,
+    service_type: rawRecord.service_type || "THERAPIES",
+    session_number: Number(rawRecord.session_number) || 1,
+    session: Number(rawRecord.session_number) || 1,
+    price: safePrice,
+    is_paid: Boolean(rawRecord.is_paid),
+    partner_id: rawRecord.partner_id || null,
     status: rawRecord.status || "COMPLETED",
-    date: rawRecord.date || new Date().toISOString().split("T")[0],
+    date: recordDate,
     diagnosis: decryptedDiagnosis,
+    diagnosis_summary: decryptedDiagnosis,
     clinical_notes: decryptedNotes,
-    metadata: parsedMetadata,
+    metadata: parsedMetadata as
+      | PsychologyReportMetadata
+      | GeneralOrOdontologyMetadata
+      | Record<string, unknown>,
+    custom_metadata: effectiveCustomMeta as
+      | PsychologyReportMetadata
+      | GeneralOrOdontologyMetadata
+      | Record<string, unknown>,
   }
 }

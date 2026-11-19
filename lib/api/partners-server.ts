@@ -1,6 +1,7 @@
 /**
  * @file partners-server.ts
- * @description Server-side data fetching for partner organizations and pending invoice totals.
+ * @description Server-side data fetching for partner organizations and 
+ * pending invoice totals.
  */
 
 "use server"
@@ -27,30 +28,47 @@ export async function getPartnerOrganizationsServer(): Promise<
   // 2. Enrich with active patient counts and pending invoice amounts
   const enrichedPartners: PartnerOrganizationItem[] = await Promise.all(
     partners.map(async (partner) => {
-      // Count active patients affiliated with this partner
-      const { count: patientCount } = await supabase
+      // Count affiliated patients (exclude archived/inactive if applicable)
+      const { count: patientCount, error: countError } = await supabase
         .from("patients")
-        .select("*", { count: "exact", head: true })
+        .select("id", { count: "exact", head: true })
         .eq("partner_id", partner.id)
-        .eq("status", "ACTIVE")
+        .neq("status", "INACTIVE")
 
-      // Sum unbilled pending financial transactions
-      const { data: pendingTx } = await supabase
+      if (countError) {
+        console.error(
+          `Error counting patients for partner ${partner.id}:`,
+          countError.message
+        )
+      }
+
+      // Sum unbilled pending financial transactions for this partner
+      const { data: pendingTx, error: txError } = await supabase
         .from("financial_transactions")
-        .select("amount")
+        .select("amount, invoice_id, payment_status")
         .eq("billed_to_partner_id", partner.id)
-        .is("invoice_id", null)
         .eq("payment_status", "PENDING")
 
-      const pendingTotal = (pendingTx || []).reduce(
-        (sum, tx) => sum + Number(tx.amount || 0),
-        0
+      if (txError) {
+        console.error(
+          `Error fetching pending transactions for partner ${partner.id}:`,
+          txError.message
+        )
+      }
+
+      const unbilledTx = (pendingTx || []).filter(
+        (tx) => !(tx as { invoice_id?: string | null }).invoice_id
       )
+
+      const pendingTotal = unbilledTx.reduce((sum, tx) => {
+        const parsed = Number(tx.amount)
+        return sum + (Number.isFinite(parsed) ? parsed : 0)
+      }, 0)
 
       return {
         ...partner,
-        active_patients_count: patientCount || 0,
-        pending_invoice_amount: pendingTotal,
+        active_patients_count: patientCount ?? 0,
+        pending_invoice_amount: Number(pendingTotal.toFixed(2)),
       }
     })
   )
