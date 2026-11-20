@@ -258,86 +258,121 @@
     "settings": "Settings"
   },
   "Landing": {
-    "badge": "Clinical Governance, Ethics & Privacy by Design",
-    "headline": "Multi-specialty clinical management and secure traceability for teams, institutions, and patients",
-    "subheadline": "Coordinate interdisciplinary care, standardize clinical reports, and safeguard every health record with role-based access control (RBAC), Row-Level Security, and continuous auditability.",
+    "badge": "Clinical Governance, Ethics, Privacy by Design & Financial Traceability",
+    "headline": "Multi-specialty clinical management, traceable reporting, and governed billing for teams, institutions, and patients",
+    "subheadline": "Coordinate interdisciplinary care, standardize clinical reports, track multi-currency settlements and B2B partner billing, and safeguard every health record with RBAC, Row-Level Security, and continuous auditability.",
     "ctaPrimary": "Enter Platform",
     "ctaSecondary": "Explore Capabilities",
+    "financial": {
+      "badge": "Decoupled Financial & Ledger Governance",
+      "sectionTitle": "Multi-Currency Billing, References & Ledger Settlement",
+      "sectionSubtitle": "Keep clinical documentation separated from financial operations with dedicated settlement flows, external payment references, B2B partner billing, and role-governed ledger access.",
+      "multiCurrency": {
+        "title": "Multi-Currency Pricing",
+        "description": "Configure session fees across USD, USDT, USDC, ARS, VES, and COP with clear currency tracking per clinical record and ledger entry.",
+        "tag": "6 Currencies Supported"
+      },
+      "referenceTracking": {
+        "title": "External Tx References",
+        "description": "Record optional transaction IDs or references for Binance Pay, bank transfers, insurance, or corporate agreements—skipped for cash and ready for manual or API checks.",
+        "tag": "API & Audit Ready"
+      },
+      "partnerBilling": {
+        "title": "Corporate & Partner Billing",
+        "description": "Route eligible sessions to partner organizations with affiliation tracking, corporate agreement routing, and consolidated invoicing.",
+        "tag": "B2B & Institutional"
+      },
+      "ledgerSettlement": {
+        "title": "Controlled Ledger Settlement",
+        "description": "Settle payments via a dedicated dialog with confirmation safeguards, FINANCE_ADMIN and RBAC permissions, and synchronized transaction/ledger state.",
+        "tag": "Idempotent Ledger"
+      },
+      "flow": {
+        "title": "How Financial Settlement Flows",
+        "subtitle": "Clinical notes stay focused on care while payment settlement updates financial ledgers independently.",
+        "step1Title": "1. Clinical Record & Fee Setup",
+        "step1Desc": "Document clinical notes and set the session price and currency without blocking on payment state.",
+        "step2Title": "2. Payment Method & Reference",
+        "step2Desc": "Select Cash, Bank Transfer, Binance Pay, Insurance, or Corporate Agreement and attach an external transaction reference when applicable.",
+        "step3Title": "3. Confirmed Ledger Entry",
+        "step3Desc": "Confirm settlement to record transaction status, timestamps, partner billing context, and practitioner ledger balances."
+      }
+    },
     "features": {
-      "sectionTitle": "Clinical, Ethical & Governance Capabilities",
-      "sectionSubtitle": "Built for multidisciplinary care teams, clinical directors, institutions, and patients requiring privacy and traceability.",
+      "sectionTitle": "Clinical, Financial & Governance Capabilities",
+      "sectionSubtitle": "Built for multidisciplinary care teams, clinical directors, finance & partner admins, institutions, and patients requiring privacy and traceability.",
       "patientManagement": {
-        "title": "Secure Clinical Records",
-        "description": "Centralized patient histories, session tracking, and strict access scoped by role and active care team assignment."
+        "title": "Secure Clinical Records & Portals",
+        "description": "Centralized patient histories, session tracking, patient portal access, and strict access scoped by role and active care team assignment."
       },
       "calendarSync": {
         "title": "Scheduling & Hybrid Care",
-        "description": "Manage in-person and remote sessions with calendar synchronization, encrypted video links, and timely reminders."
+        "description": "Manage in-person and remote sessions with calendar synchronization, real-time schedule visibility, and structured follow-ups."
       },
       "clinicalReports": {
-        "title": "Traceable Clinical Reports",
-        "description": "Structured clinical reports and assessments with unique reference codes and institutional version accountability."
+        "title": "Traceable Clinical & F.P.V. Reports",
+        "description": "Structured clinical reports and assessments with unique traceability codes, practitioner license hydration, and institutional accountability."
       },
       "securityPrivacy": {
-        "title": "Security, RLS & Auditing",
-        "description": "Database-level row isolation, modern encryption, credential verification, and auditable logs for sensitive actions."
+        "title": "Security, Encryption, RLS & Auditing",
+        "description": "AES-256-GCM encryption, database-level Row-Level Security (RLS), verified credentials, granular RBAC, and immutable audit logs."
       },
       "neuroDevelopment": {
         "title": "Neurodevelopment & Inclusion",
-        "description": "Interdisciplinary support for neurodivergence, educational assessments, and confidential family guidance."
+        "description": "Interdisciplinary support for neurodivergence, educational and cognitive evaluations, and confidential family guidance."
       },
       "corporateHr": {
-        "title": "Organizational Consulting",
-        "description": "Hiring assessments, role profiling, and workforce evaluations under strict ethical and data privacy standards."
+        "title": "Corporate Partners & HR Consulting",
+        "description": "B2B partner affiliations, consolidated invoicing, hiring assessments, and organizational evaluations under strict privacy standards."
       },
       "adultPsychotherapy": {
         "title": "Psychotherapy & Mental Health",
-        "description": "Ethical, continuous clinical care focused on emotional regulation and psychological well-being."
+        "description": "Ethical, continuous clinical care focused on emotional regulation, psychological well-being, and longitudinal progress."
       },
       "multiSpecialty": {
-        "title": "Multi-Specialty & Portal Scale",
-        "description": "Modular architecture built to scale across medical specialties, clinical leadership, and self-service patient portals."
+        "title": "Multi-Specialty & Multi-Currency Billing",
+        "description": "Modular clinical workflows across specialties alongside multi-currency pricing, payment methods, transaction references, and ledger settlement."
       }
     },
     "highlights": {
       "sectionTitle": "Clinical & Consulting Practice Areas",
-      "sectionSubtitle": "Clinical rigor, ethics, and data privacy tailored to diverse health and institutional contexts.",
+      "sectionSubtitle": "Clinical rigor, ethical governance, traceable documentation, and flexible billing tailored to diverse health and institutional contexts.",
       "clinical": {
         "title": "Child, Educational & Neurodevelopment",
         "description": "Specialized care and guidance for children, adolescents, families, and schools.",
-        "p1": "Neurodevelopmental diagnostic evaluation (ASD, ADHD, Dyslexia)",
-        "p2": "School coordination and inclusion strategies"
+        "p1": "Neurodevelopmental diagnostic evaluation and structured reporting",
+        "p2": "School coordination, intervention areas, and family inclusion guidelines"
       },
       "organizational": {
-        "title": "Organizational & Talent Consulting",
-        "description": "Structured talent evaluation and development workflows for corporations, ministries, and institutions.",
-        "p1": "Assessment Centers and competency-based interviews",
-        "p2": "Role profiling and confidential institutional reporting"
+        "title": "Organizational, Talent & Partner Billing",
+        "description": "Structured talent evaluation and partner-affiliated workflows for enterprises, institutions, and organizations.",
+        "p1": "Competency assessments, role profiling, and confidential institutional reports",
+        "p2": "Partner affiliation tracking, corporate agreements, and consolidated billing"
       },
       "psychotherapy": {
         "title": "Psychotherapy & Mental Health",
         "description": "Ethical, ongoing clinical care supporting emotional well-being and behavioral health.",
-        "p1": "Support for anxiety, mood regulation, and relational dynamics",
-        "p2": "In-person and secure online session modes"
+        "p1": "Support for anxiety, mood regulation, stress management, and relational dynamics",
+        "p2": "In-person and remote session modes with session history and follow-up goals"
       },
       "social": {
-        "title": "Social & Forensic Assessment",
-        "description": "Evaluations and support programs in institutional, community, or high-sensitivity settings.",
-        "p1": "Technical reports, psychodiagnosis, and structured case follow-up",
-        "p2": "Prevention initiatives and institutional guidance"
+        "title": "Social, Forensic & Multi-Currency Governance",
+        "description": "Evaluations and operational oversight across institutional, community, or multi-currency environments.",
+        "p1": "Traceable technical reports, verified credentials, and audit log accountability",
+        "p2": "Multi-currency fee tracking, payment references, and ledger settlement control"
       }
     },
     "services": {
       "title": "How Vitalis Platform Scales",
-      "subtitle": "A clear workflow for clinical directors, specialists, and patients with governance at every step.",
-      "step1Title": "Intake & Team Assignment",
-      "step1Desc": "Register patients and assign one or multiple specialists according to discipline, clinical needs, and permissions.",
-      "step2Title": "Scheduling & Follow-Up",
-      "step2Desc": "Coordinate appointments and hybrid sessions with clear visibility for care teams and authorized patients.",
-      "step3Title": "Records & Reports",
-      "step3Desc": "Maintain structured clinical documentation and generate traceable reports under professional oversight.",
-      "step4Title": "Privacy & Governance",
-      "step4Desc": "Protect sensitive data continuously with RLS policies, verified credentials, and access audit trails.",
+      "subtitle": "A clear workflow for clinical directors, specialists, finance/partner teams, and patients with governance at every step.",
+      "step1Title": "Intake, Credentials & Team Assignment",
+      "step1Desc": "Register patients and partners, verify specialist credentials, and assign care teams according to discipline and permissions.",
+      "step2Title": "Scheduling & Hybrid Care",
+      "step2Desc": "Coordinate appointments and clinical sessions with clear visibility for care teams, administrators, and authorized patients.",
+      "step3Title": "Records, Reports & Settlement",
+      "step3Desc": "Maintain encrypted clinical documentation, generate traceable reports, and settle multi-currency payments with reference tracking.",
+      "step4Title": "Privacy, Ledger & Audit Governance",
+      "step4Desc": "Protect sensitive data continuously with RLS, RBAC, immutable audit trails, and reconciled financial ledger records.",
       "ctaAccess": "Access Clinical Portal"
     }
   },

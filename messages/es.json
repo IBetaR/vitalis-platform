@@ -258,86 +258,121 @@
     "settings": "Configuración"
   },
   "Landing": {
-    "badge": "Gobernanza Clínica, Ética y Privacidad por Diseño",
-    "headline": "Gestión clínica multi-especialidad y trazabilidad segura para equipos, instituciones y pacientes",
-    "subheadline": "Coordina la atención interdisciplinaria, estandariza informes clínicos y protege cada historia clínica con control de acceso por roles (RBAC), Row-Level Security y auditoría continua.",
+    "badge": "Gobernanza Clínica, Ética, Privacidad por Diseño y Trazabilidad Financiera",
+    "headline": "Gestión clínica multiespecialidad, informes trazables y facturación gobernada para equipos, instituciones y pacientes",
+    "subheadline": "Coordina la atención interdisciplinaria, estandariza informes clínicos, gestiona liquidaciones multimoneda y facturación a socios corporativos, y protege cada historia clínica con RBAC, Row-Level Security y auditoría continua.",
     "ctaPrimary": "Ingresar a la Plataforma",
-    "ctaSecondary": "Conocer Capacidades",
+    "ctaSecondary": "Explorar Capacidades",
+    "financial": {
+      "badge": "Gobernanza Financiera y de Libro Mayor Desacoplada",
+      "sectionTitle": "Facturación Multimoneda, Referencias y Liquidación en Libro Mayor",
+      "sectionSubtitle": "Mantén la documentación clínica separada de la operación financiera con flujos de liquidación dedicados, referencias de pago externas, convenios corporativos y control por roles.",
+      "multiCurrency": {
+        "title": "Aranceles Multimoneda",
+        "description": "Registra honorarios en USD, USDT, USDC, ARS, VES y COP con trazabilidad de moneda en cada registro clínico y movimiento financiero.",
+        "tag": "6 Monedas Soportadas"
+      },
+      "referenceTracking": {
+        "title": "Referencias de Transacción Externas",
+        "description": "Guarda IDs o referencias opcionales para Binance Pay, transferencias bancarias, seguros o convenios—omitidas en efectivo y listas para consulta manual o API.",
+        "tag": "Listo para API y Auditoría"
+      },
+      "partnerBilling": {
+        "title": "Facturación Corporativa y Socios",
+        "description": "Dirige sesiones vinculadas a organizaciones socias con código de afiliación, acuerdos corporativos y liquidación consolidada.",
+        "tag": "B2B e Institucional"
+      },
+      "ledgerSettlement": {
+        "title": "Liquidación Controlada en Libro Mayor",
+        "description": "Confirma pagos desde un diálogo dedicado con alerta de confirmación, permisos RBAC / FINANCE_ADMIN y sincronización idempotente del libro mayor.",
+        "tag": "Libro Mayor Idempotente"
+      },
+      "flow": {
+        "title": "Cómo Fluye la Liquidación Financiera",
+        "subtitle": "Las notas clínicas se centran en la atención mientras la liquidación actualiza el libro mayor de forma independiente.",
+        "step1Title": "1. Registro Clínico y Arancel",
+        "step1Desc": "Registra la evolución clínica y define el importe y la moneda sin depender del estado de cobro.",
+        "step2Title": "2. Medio de Pago y Referencia",
+        "step2Desc": "Elige Efectivo, Transferencia Bancaria, Binance Pay, Seguro o Convenio Corporativo y adjunta la referencia externa cuando corresponda.",
+        "step3Title": "3. Asiento Confirmado en Libro Mayor",
+        "step3Desc": "Confirma la liquidación para registrar el estado del pago, fecha, facturación a socios y saldos del libro mayor."
+      }
+    },
     "features": {
-      "sectionTitle": "Capacidades Clínicas, Éticas y de Gobernanza",
-      "sectionSubtitle": "Diseñadas para equipos multidisciplinarios, direcciones médicas, instituciones y pacientes que exigen privacidad y trazabilidad.",
+      "sectionTitle": "Capacidades Clínicas, Financieras y de Gobernanza",
+      "sectionSubtitle": "Diseñada para equipos asistenciales multidisciplinarios, directores clínicos, administración financiera y de socios, instituciones y pacientes que requieren privacidad y trazabilidad.",
       "patientManagement": {
-        "title": "Expedientes Clínicos Seguros",
-        "description": "Historias clínicas centralizadas, evolución por sesión y acceso estricto según rol y asignación activa del equipo tratante."
+        "title": "Historias Clínicas Seguras y Portales",
+        "description": "Historiales centralizados de pacientes, seguimiento de sesiones, acceso a portal de pacientes y permisos acotados por rol y equipo asignado."
       },
       "calendarSync": {
         "title": "Agenda y Atención Híbrida",
-        "description": "Gestión de sesiones presenciales y remotas con sincronización de calendario, enlaces de videollamada cifrados y recordatorios oportunos."
+        "description": "Gestiona sesiones presenciales y remotas con sincronización de agenda, visibilidad en tiempo real y seguimiento estructurado."
       },
       "clinicalReports": {
-        "title": "Informes Clínicos Trazables",
-        "description": "Informes clínicos y evaluaciones estructuradas con códigos correlativos únicos y trazabilidad institucional de versiones."
+        "title": "Informes Clínicos y F.P.V. Trazables",
+        "description": "Informes y evaluaciones clínicas estructuradas con códigos únicos de trazabilidad, hidratación de credenciales profesionales y respaldo institucional."
       },
       "securityPrivacy": {
-        "title": "Seguridad, RLS y Auditoría",
-        "description": "Aislamiento de filas en base de datos, cifrado moderno, verificación de credenciales y registros auditables para acciones sensibles."
+        "title": "Seguridad, Cifrado, RLS y Auditoría",
+        "description": "Cifrado AES-256-GCM, aislamiento a nivel de fila con Row-Level Security (RLS), credenciales verificadas, RBAC granular y registros de auditoría inmutables."
       },
       "neuroDevelopment": {
         "title": "Neurodesarrollo e Inclusión",
-        "description": "Acompañamiento interdisciplinario en neurodivergencia, evaluaciones educativas y orientación familiar confidencial."
+        "description": "Abordaje interdisciplinario para la neurodivergencia, evaluaciones educativas y cognitivas, y orientación confidencial a familias."
       },
       "corporateHr": {
-        "title": "Consultoría Organizacional",
-        "description": "Evaluaciones de selección, perfilado de puestos y valoración de talento bajo estrictos estándares éticos y de privacidad."
+        "title": "Socios Corporativos y Consultoría RR. HH.",
+        "description": "Afiliaciones de socios B2B, facturación consolidada, evaluaciones de selección y diagnósticos organizacionales bajo estrictos estándares de privacidad."
       },
       "adultPsychotherapy": {
         "title": "Psicoterapia y Salud Mental",
-        "description": "Atención clínica ética y continua orientada a la regulación emocional y el bienestar psicológico."
+        "description": "Atención clínica ética y continua enfocada en la regulación emocional, el bienestar psicológico y la evolución longitudinal."
       },
       "multiSpecialty": {
-        "title": "Escala Multi-Especialidad y Portal",
-        "description": "Arquitectura modular diseñada para escalar entre especialidades médicas, direcciones clínicas y portales de autogestión para pacientes."
+        "title": "Multiespecialidad y Facturación Multimoneda",
+        "description": "Flujos clínicos modulares por especialidad junto con precios multimoneda, métodos de pago, referencias de transacción y liquidación en libro mayor."
       }
     },
     "highlights": {
       "sectionTitle": "Áreas de Práctica Clínica y Consultoría",
-      "sectionSubtitle": "Rigor clínico, ética y privacidad de datos adaptados a diversos contextos de salud e institucionales.",
+      "sectionSubtitle": "Rigor clínico, gobernanza ética, documentación trazable y facturación flexible adaptada a distintos contextos sanitarios e institucionales.",
       "clinical": {
-        "title": "Infantil, Educativo y Neurodesarrollo",
-        "description": "Atención especializada y orientación para niños, adolescentes, familias y centros educativos.",
-        "p1": "Evaluación diagnóstica del neurodesarrollo (TEA, TDAH, Dislexia)",
-        "p2": "Articulación escolar y estrategias de inclusión"
+        "title": "Infantil, Educativa y Neurodesarrollo",
+        "description": "Atención y orientación especializada para niños, adolescentes, familias e instituciones educativas.",
+        "p1": "Evaluación diagnóstica del neurodesarrollo e informes estructurados",
+        "p2": "Articulación escolar, áreas de intervención y pautas de inclusión familiar"
       },
       "organizational": {
-        "title": "Consultoría Organizacional y Talento",
-        "description": "Flujos estructurados de evaluación y desarrollo de talento para empresas, ministerios e instituciones.",
-        "p1": "Assessment Centers y entrevistas por competencias",
-        "p2": "Perfilado de roles y reportes institucionales confidenciales"
+        "title": "Consultoría Organizacional, Talento y Socios",
+        "description": "Flujos de evaluación de talento y convenios con socios para empresas, organismos e instituciones.",
+        "p1": "Evaluaciones por competencias, perfiles de puesto e informes institucionales confidenciales",
+        "p2": "Seguimiento de afiliaciones de socios, acuerdos corporativos y facturación consolidada"
       },
       "psychotherapy": {
         "title": "Psicoterapia y Salud Mental",
-        "description": "Atención clínica ética y continua que acompaña el bienestar emocional y la salud conductual.",
-        "p1": "Abordaje de ansiedad, regulación anímica y dinámicas relacionales",
-        "p2": "Modalidades de sesión presencial y en línea segura"
+        "description": "Acompañamiento clínico ético y sostenido para el bienestar emocional y la salud conductual.",
+        "p1": "Abordaje de ansiedad, regulación del ánimo, manejo del estrés y vínculos",
+        "p2": "Modalidad presencial y remota con historial de sesiones y objetivos de seguimiento"
       },
       "social": {
-        "title": "Evaluación Social y Pericial",
-        "description": "Valoraciones y programas de apoyo en contextos institucionales, comunitarios o de alta sensibilidad.",
-        "p1": "Informes técnicos, psicodiagnóstico y seguimiento estructurado de casos",
-        "p2": "Iniciativas preventivas y orientación institucional"
+        "title": "Evaluación Social, Forense y Gobernanza Multimoneda",
+        "description": "Evaluaciones y control operativo en entornos institucionales, comunitarios o multimoneda.",
+        "p1": "Informes técnicos trazables, credenciales verificadas y trazabilidad en logs de auditoría",
+        "p2": "Control de honorarios multimoneda, referencias de pago y liquidación en libro mayor"
       }
     },
     "services": {
       "title": "Cómo Escala Vitalis Platform",
-      "subtitle": "Un flujo claro para directores clínicos, especialistas y pacientes con gobernanza en cada etapa.",
-      "step1Title": "Alta y Asignación de Equipo",
-      "step1Desc": "Registre pacientes y asigne uno o múltiples especialistas según disciplina, necesidades clínicas y permisos.",
-      "step2Title": "Agenda y Seguimiento",
-      "step2Desc": "Coordine citas y sesiones híbridas con visibilidad clara para equipos tratantes y pacientes autorizados.",
-      "step3Title": "Registros e Informes",
-      "step3Desc": "Mantenga documentación clínica estructurada y genere informes trazables bajo supervisión profesional.",
-      "step4Title": "Privacidad y Gobernanza",
-      "step4Desc": "Proteja datos sensibles de forma continua con políticas RLS, credenciales verificadas y pistas de auditoría.",
+      "subtitle": "Un flujo claro para directores clínicos, especialistas, equipos financieros/de socios y pacientes con gobernanza en cada etapa.",
+      "step1Title": "Admisión, Credenciales y Asignación",
+      "step1Desc": "Registra pacientes y socios, verifica credenciales de especialistas y asigna equipos asistenciales según especialidad y permisos.",
+      "step2Title": "Agenda y Atención Híbrida",
+      "step2Desc": "Coordina turnos y sesiones clínicas con visibilidad clara para equipos tratantes, administración y pacientes autorizados.",
+      "step3Title": "Registros, Informes y Liquidación",
+      "step3Desc": "Mantén historias clínicas cifradas, emite informes trazables y liquida pagos multimoneda con registro de referencias.",
+      "step4Title": "Privacidad, Libro Mayor y Auditoría",
+      "step4Desc": "Protege los datos sensibles de forma continua mediante RLS, RBAC, registros de auditoría inmutables y conciliación contable.",
       "ctaAccess": "Acceder al Portal Clínico"
     }
   },

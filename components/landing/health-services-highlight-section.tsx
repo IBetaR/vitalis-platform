@@ -13,7 +13,11 @@ import {
   CheckCircle2,
   type LucideIcon,
 } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
+
+interface HealthServicesHighlightSectionProps {
+  className?: string
+}
 
 interface HighlightDef {
   id: string
@@ -23,7 +27,9 @@ interface HighlightDef {
   points: string[]
 }
 
-export async function HealthServicesHighlightSection() {
+export async function HealthServicesHighlightSection({
+  className,
+}: HealthServicesHighlightSectionProps) {
   const t = await getTranslations("Landing.highlights")
 
   const highlights: HighlightDef[] = [
@@ -61,7 +67,7 @@ export async function HealthServicesHighlightSection() {
     <div
       id="highlights"
       aria-labelledby="highlights-heading"
-      className="scroll-mt-16 space-y-6 lg:space-y-8"
+      className={cn("scroll-mt-16 space-y-6 lg:space-y-8", className)}
     >
       <div className="mx-auto max-w-3xl space-y-2 text-center">
         <h2
@@ -75,44 +81,44 @@ export async function HealthServicesHighlightSection() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-5">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:gap-5">
         {highlights.map((h) => {
           const Icon = h.icon
           return (
-            <Card
+            <div
               key={h.id}
-              className="flex flex-col justify-between border bg-card/60 backdrop-blur-xs transition-all hover:border-emerald-500/30 hover:shadow-md"
+              className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-xs transition-colors hover:border-emerald-500/40"
             >
-              <CardHeader className="flex flex-row items-center gap-3 pb-2">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <Icon className="h-5 w-5" aria-hidden />
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                    <Icon className="h-5 w-5" aria-hidden />
+                  </div>
+                  <h3 className="text-base font-bold text-foreground sm:text-lg">
+                    {h.title}
+                  </h3>
                 </div>
-                <CardTitle className="text-base font-semibold sm:text-lg lg:text-xl">
-                  {h.title}
-                </CardTitle>
-              </CardHeader>
 
-              <CardContent className="flex flex-1 flex-col justify-between space-y-3 pt-1">
-                <p className="text-sm leading-snug text-muted-foreground sm:text-base">
+                <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
                   {h.description}
                 </p>
+              </div>
 
-                <ul className="space-y-1.5 border-t border-border/60 pt-2.5">
-                  {h.points.map((point, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-2 text-xs text-foreground/85 sm:text-sm"
-                    >
-                      <CheckCircle2
-                        className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-                        aria-hidden
-                      />
-                      <span>{point}</span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
+              <ul className="mt-4 space-y-2 border-t border-border/60 pt-3.5">
+                {h.points.map((point, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2 text-xs leading-relaxed text-foreground/85 sm:text-sm"
+                  >
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400"
+                      aria-hidden
+                    />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )
         })}
       </div>
