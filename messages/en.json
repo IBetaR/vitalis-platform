@@ -164,6 +164,67 @@
       "critical_attention": "Critical Attention Needed",
       "execution_stream": "Recent Clinical Records Stream",
       "asset_distribution": "Strategic Distribution & Reports"
+    },
+    "financialAnalytics": {
+      "defaultTitle": "My Financial Ledger, Earnings & Payment Audit",
+      "defaultSubtitle": "Track settled balances, period earnings, external payment references, and audit trails.",
+      "exportCsv": "Export Audit CSV",
+      "currentLedgerBalances": "Current Ledger Balances",
+      "emptyLedgers": "No ledger balance rows yet. Confirmed and paid transactions will populate your ledger automatically.",
+      "ledgerBadge": "Ledger",
+      "updatedAt": "Updated: {date}",
+      "periods": {
+        "day": "Today",
+        "week": "Last 7 Days",
+        "month": "This Month",
+        "custom": "Custom Period"
+      },
+      "startDateAria": "Start date",
+      "endDateAria": "End date",
+      "dateRangeSeparator": "to",
+      "statusFilterAria": "Payment status filter",
+      "allStatuses": "All Payment Statuses",
+      "paidOnly": "Paid Only",
+      "pendingOnly": "Pending Only",
+      "methodFilterAria": "Payment method filter",
+      "allMethods": "All Methods",
+      "searchPlaceholder": "Ref ID, Tx ID, Service...",
+      "emptyTransactions": "No transactions match the selected period and filters.",
+      "periodSummaryTitle": "{currency} Period Summary",
+      "paidRatio": "{paid}/{total} paid",
+      "earningsLabel": "Earnings",
+      "pendingLabel": "Pending",
+      "auditTrailTitle": "Transactions & Payment Audit Trail ({count})",
+      "clickToInspect": "Click any row to inspect full audit details",
+      "expandColumnAria": "Expand",
+      "columns": {
+        "date": "Date",
+        "serviceRef": "Service / Ref",
+        "methodRef": "Method & External Ref",
+        "status": "Status",
+        "amount": "Amount"
+      },
+      "refShort": "Ref: {ref}... · Tx: {tx}...",
+      "corporateSuffix": " (Corporate)",
+      "extRef": "Ext: {ref}",
+      "details": {
+        "transactionId": "Transaction ID",
+        "referenceId": "Reference ID (Record / Service)",
+        "practitioner": "Practitioner",
+        "defaultPractitioner": "Assigned Specialist",
+        "idPrefix": "ID: {id}",
+        "paymentReference": "Payment Reference",
+        "externalGatewayId": "External Gateway ID",
+        "corporateBilling": "Corporate Billing & Partner",
+        "corporateLabel": "Corporate",
+        "directLabel": "Direct Payment",
+        "defaultPartner": "Corporate Partner",
+        "partnerIdPrefix": "Partner ID: {id}",
+        "invoiceId": "Invoice ID",
+        "paidAt": "Paid At",
+        "notPaidYet": "Not paid yet",
+        "createdAt": "Created At"
+      }
     }
   },
   "Patients": {
@@ -502,6 +563,7 @@
       "PSYCHOLOGIST": "Psychologist",
       "CLINICAL_ASSISTANT": "Clinical Assistant",
       "AUDITOR": "Auditor",
+      "PHYSICIAN": "Physician",
       "CLIENT_VIEWER": "Client Viewer",
       "PATIENT": "Patient Portal"
     }

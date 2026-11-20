@@ -6,26 +6,39 @@
  * providing institutional overview, specialty records inspection, financials, and audit visibility.
  */
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Sparkles } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatsGrid } from "@/components/dashboard/stats-grid"
 import { FinancialSummaryPanel } from "@/components/dashboard/financial-summary-panel"
+import { ProfileFinancialAnalytics } from "@/components/dashboard/profile-financial-analytics"
 import { RecentClinicalRecords } from "@/components/dashboard/recent-clinical-records"
 import { PatientsListPanel } from "@/components/dashboard/patients-list-panel"
 import { QuickActions } from "@/components/dashboard/quick-actions"
 import { ClinicalRecordViewer } from "@/components/dashboard/clinical-record-viewer"
+import { getProfileFinancialDataAction } from "@/app/actions/financial-profile"
 import { cn } from "@/lib/utils"
 import type { User } from "@/lib/types/user"
 import type { DashboardData, ClinicalRecordItem } from "@/lib/types/dashboard"
+import type {
+  LedgerBalanceItem,
+  ProfileTransactionItem,
+} from "@/lib/types/financial-analytics"
 
 interface AdminDashboardViewProps {
   data: DashboardData
   user: User
+  initialLedgers?: LedgerBalanceItem[]
+  initialTransactions?: ProfileTransactionItem[]
 }
 
-export function AdminDashboardView({ data, user }: AdminDashboardViewProps) {
+export function AdminDashboardView({
+  data,
+  user,
+  initialLedgers,
+  initialTransactions,
+}: AdminDashboardViewProps) {
   const t = useTranslations("Dashboard")
 
   const psychologyRecords = useMemo(
@@ -49,6 +62,48 @@ export function AdminDashboardView({ data, user }: AdminDashboardViewProps) {
       psychologyRecords[0]
     )
   }, [psychologyRecords, selectedRecordId])
+
+  // Profile vs Institutional financial scope
+  const [financialScope, setFinancialScope] = useState<"personal" | "global">(
+    "personal"
+  )
+  const [ledgers, setLedgers] = useState<LedgerBalanceItem[]>(
+    initialLedgers ?? []
+  )
+  const [transactions, setTransactions] = useState<ProfileTransactionItem[]>(
+    initialTransactions ?? []
+  )
+  const [loadingFinancials, setLoadingFinancials] = useState<boolean>(
+    !initialLedgers || !initialTransactions
+  )
+
+  useEffect(() => {
+    let active = true
+
+    async function loadFinancials() {
+      setLoadingFinancials(true)
+      try {
+        const res = await getProfileFinancialDataAction({
+          targetProfileId: financialScope === "personal" ? user.id : undefined,
+          scopeAll: financialScope === "global",
+        })
+        if (!active) return
+        setLedgers(res.ledgers)
+        setTransactions(res.transactions)
+      } catch {
+        if (!active) return
+        setLedgers([])
+        setTransactions([])
+      } finally {
+        if (active) setLoadingFinancials(false)
+      }
+    }
+
+    loadFinancials()
+    return () => {
+      active = false
+    }
+  }, [financialScope, user.id])
 
   const defaultTab = user.role === "AUDITOR" ? "audits" : "overview"
   const displayName = user.full_name || user.name || "Specialist"
@@ -165,6 +220,60 @@ export function AdminDashboardView({ data, user }: AdminDashboardViewProps) {
 
         <TabsContent value="financials" className="space-y-6">
           <FinancialSummaryPanel summary={data.financial_summary} />
+
+          {/* Scope Toggle: Own Profile Ledger vs. Institutional All-Profiles View */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs">
+            <div className="text-xs text-muted-foreground">
+              Viewing:{" "}
+              <strong className="font-semibold text-foreground">
+                {financialScope === "personal"
+                  ? `${displayName} (My Ledger & Earnings)`
+                  : "All Institution Ledgers & Transactions"}
+              </strong>
+            </div>
+            <div className="inline-flex rounded-lg border bg-muted/50 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setFinancialScope("personal")}
+                className={cn(
+                  "rounded-md px-3 py-1 font-medium transition-colors",
+                  financialScope === "personal"
+                    ? "bg-emerald-600 text-white shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                My Ledger
+              </button>
+              <button
+                type="button"
+                onClick={() => setFinancialScope("global")}
+                className={cn(
+                  "rounded-md px-3 py-1 font-medium transition-colors",
+                  financialScope === "global"
+                    ? "bg-emerald-600 text-white shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Institution All
+              </button>
+            </div>
+          </div>
+
+          {loadingFinancials ? (
+            <div className="rounded-xl border bg-card p-6 text-center text-xs text-muted-foreground">
+              Loading financial ledger and period analytics...
+            </div>
+          ) : (
+            <ProfileFinancialAnalytics
+              ledgers={ledgers}
+              transactions={transactions}
+              title={
+                financialScope === "personal"
+                  ? `My Financial Ledger & Earnings (${displayName})`
+                  : "Institutional Financial Ledger & Payment Audit"
+              }
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="audits" className="space-y-6">

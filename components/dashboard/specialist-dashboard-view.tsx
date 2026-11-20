@@ -3,10 +3,11 @@
 /**
  * @file specialist-dashboard-view.tsx
  * @description Specialist clinical workspace view for Vitalis Platform,
- * providing assigned patient overview, clinical record inspection, and quick actions.
+ * providing assigned patient overview, clinical record inspection, personal financial
+ * ledger/earnings analytics, and quick actions.
  */
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Sparkles } from "lucide-react"
 import { StatsGrid } from "@/components/dashboard/stats-grid"
@@ -14,18 +15,28 @@ import { RecentClinicalRecords } from "@/components/dashboard/recent-clinical-re
 import { PatientsListPanel } from "@/components/dashboard/patients-list-panel"
 import { QuickActions } from "@/components/dashboard/quick-actions"
 import { ClinicalRecordViewer } from "@/components/dashboard/clinical-record-viewer"
+import { ProfileFinancialAnalytics } from "@/components/dashboard/profile-financial-analytics"
+import { getProfileFinancialDataAction } from "@/app/actions/financial-profile"
 import { cn } from "@/lib/utils"
 import type { User } from "@/lib/types/user"
 import type { DashboardData, ClinicalRecordItem } from "@/lib/types/dashboard"
+import type {
+  LedgerBalanceItem,
+  ProfileTransactionItem,
+} from "@/lib/types/financial-analytics"
 
 interface SpecialistDashboardViewProps {
   data: DashboardData
   user: User
+  initialLedgers?: LedgerBalanceItem[]
+  initialTransactions?: ProfileTransactionItem[]
 }
 
 export function SpecialistDashboardView({
   data,
   user,
+  initialLedgers,
+  initialTransactions,
 }: SpecialistDashboardViewProps) {
   const t = useTranslations("Dashboard")
 
@@ -41,6 +52,44 @@ export function SpecialistDashboardView({
       specialistRecords[0]
     )
   }, [specialistRecords, selectedRecordId])
+
+  const [ledgers, setLedgers] = useState<LedgerBalanceItem[]>(
+    initialLedgers ?? []
+  )
+  const [transactions, setTransactions] = useState<ProfileTransactionItem[]>(
+    initialTransactions ?? []
+  )
+  const [loadingFinancials, setLoadingFinancials] = useState<boolean>(
+    !initialLedgers || !initialTransactions
+  )
+
+  useEffect(() => {
+    let active = true
+
+    async function loadSpecialistFinancials() {
+      setLoadingFinancials(true)
+      try {
+        const res = await getProfileFinancialDataAction({
+          targetProfileId: user.id,
+          scopeAll: false,
+        })
+        if (!active) return
+        setLedgers(res.ledgers)
+        setTransactions(res.transactions)
+      } catch {
+        if (!active) return
+        setLedgers([])
+        setTransactions([])
+      } finally {
+        if (active) setLoadingFinancials(false)
+      }
+    }
+
+    loadSpecialistFinancials()
+    return () => {
+      active = false
+    }
+  }, [user.id])
 
   const displayName = user.full_name || user.name || "Specialist"
 
@@ -73,6 +122,20 @@ export function SpecialistDashboardView({
       </div>
 
       <StatsGrid kpis={data.kpis} />
+
+      {/* Own Financial Ledger, Period Earnings & Payment Audit */}
+      {loadingFinancials ? (
+        <div className="rounded-xl border bg-card p-6 text-center text-xs text-muted-foreground">
+          Loading your financial ledger, earnings, and payment audit...
+        </div>
+      ) : (
+        <ProfileFinancialAnalytics
+          ledgers={ledgers}
+          transactions={transactions}
+          title="My Financial Ledger, Earnings & Payment Audit"
+          subtitle="Review your settled currency balances, daily/weekly/monthly earnings, pending payments, and transaction references."
+        />
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <PatientsListPanel

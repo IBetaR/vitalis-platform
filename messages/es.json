@@ -116,13 +116,13 @@
   },
   "Dashboard": {
     "title": "Panel Clínico Integral",
-    "subtitle": "Gestión centralizada de pacientes, historias clínicas multiespecialidad y gobernanza operativa.",
-    "specialistTitle": "Panel Clínico de Especialista",
-    "specialistSubtitle": "Bienvenido de nuevo, {name}. Aquí tienes tu práctica asignada y registros clínicos activos.",
-    "adminTitle": "Panel de Administración Ejecutiva",
-    "adminSubtitle": "Vista global de la práctica multiespecialidad, cumplimiento clínico y auditorías operativas.",
-    "welcomeAdmin": "Bienvenido de nuevo, {name}. Todo está sincronizado para tu espacio de trabajo institucional.",
-    "welcomeSpecialist": "Bienvenido de nuevo, {name}. Tus pacientes asignados y registros clínicos están al día.",
+    "subtitle": "Gestión centralizada de pacientes, registros multiespecialidad y gobernanza operativa.",
+    "specialistTitle": "Panel Clínico del Especialista",
+    "specialistSubtitle": "Bienvenido/a de nuevo, {name}. Aquí tienes tu práctica asignada y registros clínicos activos.",
+    "adminTitle": "Panel Ejecutivo de Administración",
+    "adminSubtitle": "Visión global de la práctica multiespecialidad, cumplimiento clínico y auditorías operativas.",
+    "welcomeAdmin": "Bienvenido/a de nuevo, {name}. Todo está sincronizado para tu espacio institucional.",
+    "welcomeSpecialist": "Bienvenido/a de nuevo, {name}. Tus pacientes asignados y registros clínicos están al día.",
     "myAssignedPatients": "Mis Pacientes Asignados",
     "allPatientsTitle": "Todos los Pacientes de la Institución",
     "recentRecordsTitle": "Registros Clínicos Recientes",
@@ -135,7 +135,7 @@
       "selectPrompt": "Selecciona un registro clínico arriba para inspeccionar los detalles."
     },
     "tabs": {
-      "overview": "Vista General",
+      "overview": "Visión Global",
       "psychology": "Psicología y Neurodesarrollo",
       "generalPractice": "Medicina General",
       "financials": "Libro Mayor Financiero",
@@ -143,7 +143,7 @@
     },
     "psychologySection": {
       "patientsTitle": "Pacientes de Psicología y Neurodesarrollo",
-      "patientsSubtitle": "Pacientes asignados a psicología y neurodesarrollo bajo acceso acotado.",
+      "patientsSubtitle": "Pacientes asignados a atención de psicología y neurodesarrollo bajo acceso controlado.",
       "reportsTitle": "Informes Psicológicos y Evaluaciones Clínicas",
       "emptyRecords": "No se encontraron registros clínicos de psicología o neurodesarrollo en esta vista.",
       "selectPrompt": "Selecciona un registro clínico arriba para inspeccionar la evaluación estructurada y el informe."
@@ -154,7 +154,7 @@
     },
     "kpis": {
       "activePatients": "Pacientes Activos",
-      "clinicalSessions": "Sesiones del Mes",
+      "clinicalSessions": "Sesiones Este Mes",
       "monthlyRevenue": "Ingresos Mensuales",
       "pendingReports": "Informes Pendientes"
     },
@@ -164,6 +164,67 @@
       "critical_attention": "Atención Crítica Requerida",
       "execution_stream": "Flujo de Registros Clínicos Recientes",
       "asset_distribution": "Distribución Estratégica e Informes"
+    },
+    "financialAnalytics": {
+      "defaultTitle": "Mi Libro Mayor, Ganancias y Auditoría de Pagos",
+      "defaultSubtitle": "Consulta saldos liquidados, ganancias por período, referencias externas y trazabilidad de auditoría.",
+      "exportCsv": "Exportar CSV de Auditoría",
+      "currentLedgerBalances": "Saldos Actuales en Libro Mayor",
+      "emptyLedgers": "Aún no hay saldos en el libro mayor. Las transacciones confirmadas y pagadas se sincronizarán automáticamente.",
+      "ledgerBadge": "Libro Mayor",
+      "updatedAt": "Actualizado: {date}",
+      "periods": {
+        "day": "Hoy",
+        "week": "Últimos 7 días",
+        "month": "Este mes",
+        "custom": "Período personalizado"
+      },
+      "startDateAria": "Fecha de inicio",
+      "endDateAria": "Fecha de fin",
+      "dateRangeSeparator": "a",
+      "statusFilterAria": "Filtro de estado de pago",
+      "allStatuses": "Todos los estados de pago",
+      "paidOnly": "Solo pagados",
+      "pendingOnly": "Solo pendientes",
+      "methodFilterAria": "Filtro de método de pago",
+      "allMethods": "Todos los métodos",
+      "searchPlaceholder": "ID Ref, ID Tx, Servicio...",
+      "emptyTransactions": "No hay transacciones que coincidan con el período y los filtros seleccionados.",
+      "periodSummaryTitle": "Resumen del período · {currency}",
+      "paidRatio": "{paid}/{total} pagados",
+      "earningsLabel": "Ganancias",
+      "pendingLabel": "Pendiente",
+      "auditTrailTitle": "Transacciones y Auditoría de Pagos ({count})",
+      "clickToInspect": "Haz clic en una fila para ver los detalles completos de auditoría",
+      "expandColumnAria": "Expandir",
+      "columns": {
+        "date": "Fecha",
+        "serviceRef": "Servicio / Ref",
+        "methodRef": "Método y Ref. Externa",
+        "status": "Estado",
+        "amount": "Monto"
+      },
+      "refShort": "Ref: {ref}... · Tx: {tx}...",
+      "corporateSuffix": " (Corporativo)",
+      "extRef": "Ext: {ref}",
+      "details": {
+        "transactionId": "ID de Transacción",
+        "referenceId": "ID de Referencia (Registro / Servicio)",
+        "practitioner": "Profesional",
+        "defaultPractitioner": "Especialista asignado",
+        "idPrefix": "ID: {id}",
+        "paymentReference": "Referencia de Pago",
+        "externalGatewayId": "ID de Pasarela Externa",
+        "corporateBilling": "Facturación Corporativa y Convenio",
+        "corporateLabel": "Corporativo",
+        "directLabel": "Pago Directo",
+        "defaultPartner": "Organización asociada",
+        "partnerIdPrefix": "ID Convenio: {id}",
+        "invoiceId": "ID de Factura",
+        "paidAt": "Fecha de Pago",
+        "notPaidYet": "Aún no pagado",
+        "createdAt": "Fecha de Creación"
+      }
     }
   },
   "Patients": {
@@ -502,6 +563,7 @@
       "PSYCHOLOGIST": "Psicólogo/a",
       "CLINICAL_ASSISTANT": "Asistente Clínico",
       "AUDITOR": "Auditor/a",
+      "PHYSICIAN": "Médico/a",
       "CLIENT_VIEWER": "Visor de Cliente",
       "PATIENT": "Portal de Paciente"
     }

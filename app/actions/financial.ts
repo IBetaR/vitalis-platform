@@ -1,16 +1,29 @@
 /**
  * @file financial.ts
  * @description Server actions handling clinical payment settlement, pricing,
- * multi-currency support, external transaction references, corporate invoicing,
- * and Binance Pay gateway integration.
+ * multi-currency support, persisted transaction audit metadata, external
+ * transaction references, corporate invoicing, and Binance Pay gateway integration.
  */
 
 "use server"
 
-import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
+import {
+  createClient as createSupabaseAdminClient,
+  type SupabaseClient,
+} from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
 import type { CurrencyCode, ServiceType } from "@/lib/types/clinical"
 import type { PaymentMethodType } from "@/lib/types/financial"
+
+export interface TransactionAuditMetadata {
+  practitioner_name?: string | null
+  partner_name?: string | null
+  reference_label?: string | null
+  patient_name?: string | null
+  session_number?: number | null
+  recorded_by_user_id?: string | null
+  updated_at_iso?: string
+}
 
 export interface CompleteServiceInput {
   serviceType: ServiceType
@@ -22,6 +35,7 @@ export interface CompleteServiceInput {
   paymentMethod?: PaymentMethodType
   paymentReference?: string | null
   partnerId?: string | null
+  metadata?: Partial<TransactionAuditMetadata>
 }
 
 export interface RecordClinicalPaymentInput {
@@ -35,9 +49,16 @@ export interface RecordClinicalPaymentInput {
   paymentMethod: PaymentMethodType
   paymentReference?: string | null
   partnerId?: string | null
+  metadata?: Partial<TransactionAuditMetadata>
 }
 
-function createServiceRoleClient() {
+const PRIVILEGED_ROLES = new Set([
+  "SYSTEM_ADMIN",
+  "CLINICAL_DIRECTOR",
+  "FINANCE_ADMIN",
+])
+
+function createServiceRoleClient(): SupabaseClient<any> | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !serviceKey) return null
@@ -47,7 +68,10 @@ function createServiceRoleClient() {
   })
 }
 
-async function authorizeLedgerWrite(targetPractitionerId?: string | null) {
+async function authorizeLedgerWrite(options?: {
+  targetPractitionerId?: string | null
+  requirePrivilegedRole?: boolean
+}) {
   const supabase = await createClient()
   const {
     data: { user },
@@ -65,34 +89,141 @@ async function authorizeLedgerWrite(targetPractitionerId?: string | null) {
     .maybeSingle()
 
   const role = profile?.role as string | undefined
-  const isPrivileged =
-    role === "SYSTEM_ADMIN" ||
-    role === "CLINICAL_DIRECTOR" ||
-    role === "FINANCE_ADMIN"
+  const isPrivileged = Boolean(role && PRIVILEGED_ROLES.has(role))
+
+  if (options?.requirePrivilegedRole && !isPrivileged) {
+    throw new Error("Forbidden: finance or admin privileges required.")
+  }
 
   if (
     !isPrivileged &&
-    targetPractitionerId &&
-    targetPractitionerId !== user.id
+    options?.targetPractitionerId &&
+    options.targetPractitionerId !== user.id
   ) {
     throw new Error("Forbidden: insufficient privileges for this practitioner.")
   }
 
+  const writeClient: SupabaseClient<any> =
+    createServiceRoleClient() ?? (supabase as unknown as SupabaseClient<any>)
+
   return {
     userId: user.id,
-    writeClient: createServiceRoleClient() ?? supabase,
+    role,
+    isPrivileged,
+    writeClient,
+  }
+}
+
+function normalizePrice(value: unknown): number {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
+}
+
+async function buildPersistedTxMetadata(
+  dbClient: SupabaseClient<any>,
+  input: CompleteServiceInput,
+  existingMeta: TransactionAuditMetadata | undefined,
+  actorUserId: string
+): Promise<TransactionAuditMetadata> {
+  let practitionerName =
+    input.metadata?.practitioner_name ?? existingMeta?.practitioner_name ?? null
+  let partnerName =
+    input.metadata?.partner_name ?? existingMeta?.partner_name ?? null
+  let patientName =
+    input.metadata?.patient_name ?? existingMeta?.patient_name ?? null
+  let sessionNumber =
+    input.metadata?.session_number ?? existingMeta?.session_number ?? null
+  let referenceLabel =
+    input.metadata?.reference_label ?? existingMeta?.reference_label ?? null
+
+  if (!practitionerName && input.practitionerId) {
+    const { data: practitioner } = await dbClient
+      .from("profiles")
+      .select("full_name")
+      .eq("id", input.practitionerId)
+      .maybeSingle()
+
+    practitionerName = practitioner?.full_name ?? null
+  }
+
+  if (input.partnerId && !partnerName) {
+    const { data: partner } = await dbClient
+      .from("partner_organizations")
+      .select("name")
+      .eq("id", input.partnerId)
+      .maybeSingle()
+
+    partnerName = partner?.name ?? null
+  } else if (!input.partnerId) {
+    partnerName = null
+  }
+
+  if (!referenceLabel && input.referenceId) {
+    if (
+      input.serviceType === "CLINICAL_REPORT" ||
+      input.serviceType === "THERAPIES"
+    ) {
+      const { data: record } = await dbClient
+        .from("clinical_records")
+        .select("session_number, patients(full_name)")
+        .eq("id", input.referenceId)
+        .maybeSingle()
+
+      const patientObj = Array.isArray(record?.patients)
+        ? record?.patients[0]
+        : record?.patients
+
+      patientName = patientObj?.full_name ?? patientName ?? null
+      sessionNumber = record?.session_number ?? sessionNumber ?? null
+
+      if (patientName && sessionNumber) {
+        referenceLabel = `${patientName} · Session #${sessionNumber}`
+      } else if (patientName) {
+        referenceLabel = `${patientName} · Clinical Record`
+      } else if (sessionNumber) {
+        referenceLabel = `Clinical Record · Session #${sessionNumber}`
+      }
+    } else if (input.serviceType === "APPOINTMENT") {
+      const { data: appointment } = await dbClient
+        .from("appointments")
+        .select("scheduled_at, patients(full_name)")
+        .eq("id", input.referenceId)
+        .maybeSingle()
+
+      const patientObj = Array.isArray(appointment?.patients)
+        ? appointment?.patients[0]
+        : appointment?.patients
+
+      patientName = patientObj?.full_name ?? patientName ?? null
+      referenceLabel = patientName
+        ? `${patientName} · Appointment`
+        : "Appointment"
+    }
+  }
+
+  return {
+    ...(existingMeta ?? {}),
+    practitioner_name: practitionerName,
+    partner_name: partnerName,
+    patient_name: patientName,
+    session_number: sessionNumber,
+    reference_label: referenceLabel || input.serviceType,
+    recorded_by_user_id: existingMeta?.recorded_by_user_id ?? actorUserId,
+    updated_at_iso: new Date().toISOString(),
   }
 }
 
 export async function processServiceCompletionAction(
   input: CompleteServiceInput
 ) {
-  const { writeClient } = await authorizeLedgerWrite(input.practitionerId)
+  const { userId, writeClient } = await authorizeLedgerWrite({
+    targetPractitionerId: input.practitionerId,
+  })
 
   const { data: existingTx } = await writeClient
     .from("financial_transactions")
     .select(
-      "paid_at, invoice_id, currency, payment_reference, external_gateway_id"
+      "paid_at, invoice_id, currency, payment_reference, external_gateway_id, metadata"
     )
     .eq("reference_id", input.referenceId)
     .maybeSingle()
@@ -112,15 +243,18 @@ export async function processServiceCompletionAction(
       ? null
       : trimmedRef || existingTx?.payment_reference || null
 
-  const normalizedPrice =
-    Number.isFinite(Number(input.price)) && Number(input.price) >= 0
-      ? Number(input.price)
-      : 0
-
+  const normalizedPrice = normalizePrice(input.price)
   const paymentStatus = input.isPaid ? "PAID" : "PENDING"
   const paidAt = input.isPaid
     ? existingTx?.paid_at || new Date().toISOString()
     : null
+
+  const persistedMetadata = await buildPersistedTxMetadata(
+    writeClient,
+    input,
+    existingTx?.metadata as TransactionAuditMetadata | undefined,
+    userId
+  )
 
   const { error: txError } = await writeClient
     .from("financial_transactions")
@@ -143,6 +277,7 @@ export async function processServiceCompletionAction(
         is_corporate_billing: isCorporate,
         billed_to_partner_id: input.partnerId || null,
         paid_at: paidAt,
+        metadata: persistedMetadata,
       },
       { onConflict: "reference_id" }
     )
@@ -157,6 +292,7 @@ export async function processServiceCompletionAction(
     success: true,
     currency: resolvedCurrency,
     paymentReference: normalizedReference,
+    metadata: persistedMetadata,
   }
 }
 
@@ -184,18 +320,18 @@ export async function recordClinicalPaymentAction(
     throw new Error("Missing practitioner ID for clinical record.")
   }
 
-  const { writeClient } = await authorizeLedgerWrite(practitionerId)
+  const { writeClient } = await authorizeLedgerWrite({
+    targetPractitionerId: practitionerId,
+  })
 
   const partnerId = input.partnerId ?? record.partner_id ?? null
   const serviceType: ServiceType =
-    input.serviceType || (record.service_type as ServiceType) || "THERAPIES"
+    input.serviceType ||
+    (record.service_type as ServiceType) ||
+    "CLINICAL_REPORT"
 
-  const normalizedPrice =
-    Number.isFinite(Number(input.price)) && Number(input.price) >= 0
-      ? Number(input.price)
-      : 0
+  const normalizedPrice = normalizePrice(input.price)
 
-  // Sync financial_transactions ledger
   const ledgerResult = await processServiceCompletionAction({
     serviceType,
     referenceId: input.recordId,
@@ -206,9 +342,9 @@ export async function recordClinicalPaymentAction(
     paymentMethod: input.paymentMethod,
     paymentReference: input.paymentReference,
     partnerId,
+    metadata: input.metadata,
   })
 
-  // Keep clinical_records billing fields in sync
   const { error: updateRecordError } = await writeClient
     .from("clinical_records")
     .update({
@@ -220,7 +356,6 @@ export async function recordClinicalPaymentAction(
     .eq("id", input.recordId)
 
   if (updateRecordError) {
-    // Fallback if `currency` column is not yet added in this environment
     await writeClient
       .from("clinical_records")
       .update({
@@ -235,6 +370,7 @@ export async function recordClinicalPaymentAction(
     success: true,
     currency: ledgerResult.currency,
     paymentReference: ledgerResult.paymentReference,
+    metadata: ledgerResult.metadata,
   }
 }
 
@@ -248,7 +384,7 @@ export async function verifyPaymentReferenceAction(transactionId: string) {
   const { data: tx, error } = await writeClient
     .from("financial_transactions")
     .select(
-      "id, amount, currency, payment_method, payment_reference, external_gateway_id, payment_status"
+      "id, amount, currency, payment_method, payment_reference, external_gateway_id, payment_status, metadata"
     )
     .eq("id", transactionId)
     .maybeSingle()
@@ -266,6 +402,7 @@ export async function verifyPaymentReferenceAction(transactionId: string) {
     amount: Number(tx.amount || 0),
     paymentReference: referenceCode,
     paymentStatus: tx.payment_status,
+    metadata: (tx.metadata ?? {}) as TransactionAuditMetadata,
     supportedExternalCheck:
       tx.payment_method === "BINANCE" || tx.payment_method === "BANK_TRANSFER",
   }
@@ -275,7 +412,7 @@ export async function generatePartnerInvoiceAction(
   partnerId: string,
   dueDate: string
 ) {
-  await authorizeLedgerWrite()
+  await authorizeLedgerWrite({ requirePrivilegedRole: true })
   const supabase = await createClient()
 
   const { data: invoiceNumber, error: rpcError } = await supabase.rpc(
@@ -306,13 +443,19 @@ export async function createBinancePayOrderAction({
   currency?: CurrencyCode
 }) {
   await authorizeLedgerWrite()
+
+  const normalizedAmount = normalizePrice(amount)
+  if (!Number.isFinite(normalizedAmount) || normalizedAmount <= 0) {
+    throw new Error("Binance Pay order amount must be greater than zero.")
+  }
+
   const mockBinancePayUrl = `https://app.binance.com/checkout/pay?prepayId=binance_order_${transactionId}_${Date.now()}`
 
   return {
     success: true,
     checkoutUrl: mockBinancePayUrl,
     currency,
-    amount,
+    amount: normalizedAmount,
   }
 }
 
@@ -325,7 +468,25 @@ export async function handleBinanceWebhookVerificationAction({
   binancePrepayId: string
   currency?: CurrencyCode
 }) {
-  const { writeClient } = await authorizeLedgerWrite()
+  const { writeClient } = await authorizeLedgerWrite({
+    requirePrivilegedRole: true,
+  })
+
+  const cleanPrepayId = binancePrepayId.trim()
+  if (!cleanPrepayId) {
+    throw new Error("Missing Binance prepay ID.")
+  }
+
+  const { data: existingTx } = await writeClient
+    .from("financial_transactions")
+    .select("metadata")
+    .eq("id", transactionId)
+    .maybeSingle()
+
+  const mergedMetadata: TransactionAuditMetadata = {
+    ...((existingTx?.metadata as TransactionAuditMetadata | undefined) ?? {}),
+    updated_at_iso: new Date().toISOString(),
+  }
 
   const updatePayload: {
     payment_status: "PAID"
@@ -334,12 +495,14 @@ export async function handleBinanceWebhookVerificationAction({
     external_gateway_id: string
     paid_at: string
     currency?: CurrencyCode
+    metadata: TransactionAuditMetadata
   } = {
     payment_status: "PAID",
     payment_method: "BINANCE",
-    payment_reference: binancePrepayId,
-    external_gateway_id: binancePrepayId,
+    payment_reference: cleanPrepayId,
+    external_gateway_id: cleanPrepayId,
     paid_at: new Date().toISOString(),
+    metadata: mergedMetadata,
   }
 
   if (currency) {
