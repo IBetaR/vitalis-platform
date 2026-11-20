@@ -95,7 +95,7 @@
     "developerNote": "For any issues or feedback, please contact the development team.",
     "contactEmail": "dev@vitalisplatform.com",
     "contactPhone": "+54 9 11 1234-5678",
-    "core": "Core Development Team",
+    "core": "IbetaR",
     "frontend": "Frontend Development Team",
     "backend": "Backend Development Team",
     "qa": "Quality Assurance Team",
@@ -121,10 +121,19 @@
     "specialistSubtitle": "Welcome back, {name}. Here is your assigned patient practice and active clinical records.",
     "adminTitle": "Executive Administration Dashboard",
     "adminSubtitle": "Global overview of the multi-specialty practice, clinical compliance, and operational audits.",
+    "welcomeAdmin": "Welcome back, {name}. Everything is synchronized for your institutional workspace.",
+    "welcomeSpecialist": "Welcome back, {name}. Your assigned patients and clinical records are up to date.",
+    "myAssignedPatients": "My Assigned Patients",
     "allPatientsTitle": "All Institution Patients",
     "recentRecordsTitle": "Recent Clinical Records",
     "noRecords": "No recent clinical records found.",
     "noPatients": "No patients registered in this view.",
+    "recordInspector": {
+      "title": "Clinical Record Inspector",
+      "subtitle": "Select a record to review structured reports, session notes, and payment status.",
+      "empty": "No clinical records found for your active practice.",
+      "selectPrompt": "Select a clinical record above to inspect details."
+    },
     "tabs": {
       "overview": "Global Overview",
       "psychology": "Psychology & Neurodevelopment",

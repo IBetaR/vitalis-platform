@@ -8,6 +8,7 @@
 
 import { useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
+import { Sparkles } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatsGrid } from "@/components/dashboard/stats-grid"
 import { FinancialSummaryPanel } from "@/components/dashboard/financial-summary-panel"
@@ -50,17 +51,31 @@ export function AdminDashboardView({ data, user }: AdminDashboardViewProps) {
   }, [psychologyRecords, selectedRecordId])
 
   const defaultTab = user.role === "AUDITOR" ? "audits" : "overview"
-  const displayName = user.full_name || user.name
+  const displayName = user.full_name || user.name || "Specialist"
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Compact Welcome Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-2.5 text-xs sm:text-sm">
+        <div className="flex items-center gap-2 text-foreground">
+          <Sparkles
+            className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+            aria-hidden
+          />
+          <span>{t("welcomeAdmin", { name: displayName })}</span>
+        </div>
+        <span className="rounded-md bg-background/80 px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground ring-1 ring-border">
+          {user.role}
+        </span>
+      </div>
+
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {t("adminTitle")}
           </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("adminSubtitle")} ({displayName})
+            {t("adminSubtitle")}
           </p>
         </div>
         <QuickActions />
