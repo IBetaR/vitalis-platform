@@ -2,7 +2,8 @@
  * @file financial.ts
  * @description Server actions handling clinical payment settlement, pricing,
  * multi-currency support, persisted transaction audit metadata, external
- * transaction references, corporate invoicing, and Binance Pay gateway integration.
+ * transaction references, reusable invoice generation with country-aware IVA/tax
+ * and custom concepts, corporate invoicing, and Binance Pay gateway integration.
  */
 
 "use server"
@@ -12,18 +13,21 @@ import {
   type SupabaseClient,
 } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
+import {
+  calculateInvoiceAmounts,
+  normalizeCountryCode,
+  resolveInvoiceCountryCode,
+  type PartyAddressInfo,
+} from "@/lib/financial/tax-compliance"
 import type { CurrencyCode, ServiceType } from "@/lib/types/clinical"
 import type { PaymentMethodType } from "@/lib/types/financial"
+import type {
+  GeneratedInvoiceRecord,
+  InvoiceLineItemRecord,
+  PersistedTransactionMetadata,
+} from "@/lib/types/financial-analytics"
 
-export interface TransactionAuditMetadata {
-  practitioner_name?: string | null
-  partner_name?: string | null
-  reference_label?: string | null
-  patient_name?: string | null
-  session_number?: number | null
-  recorded_by_user_id?: string | null
-  updated_at_iso?: string
-}
+export type TransactionAuditMetadata = PersistedTransactionMetadata
 
 export interface CompleteServiceInput {
   serviceType: ServiceType
@@ -50,6 +54,23 @@ export interface RecordClinicalPaymentInput {
   paymentReference?: string | null
   partnerId?: string | null
   metadata?: Partial<TransactionAuditMetadata>
+}
+
+export interface GenerateTransactionInvoiceInput {
+  transactionId: string
+  /** Invoice concept (e.g., "Atención prehospitalaria", "Asesoría por ..."). */
+  concept?: string | null
+  /** Optional detailed line items; defaults to a single item using the resolved concept. */
+  lineItems?: {
+    description: string
+    quantity?: number
+    unitSubtotal?: number
+  }[]
+  /** Optional override for IVA/VAT percentage (e.g., 21). Defaults to country rule. */
+  taxRateOverride?: number | null
+  /** Whether transaction amount already includes tax. Defaults to false. */
+  pricesIncludeTax?: boolean
+  dueDate?: string | null
 }
 
 const PRIVILEGED_ROLES = new Set([
@@ -119,6 +140,62 @@ function normalizePrice(value: unknown): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
 }
 
+function resolveCountryWithTextFallback(
+  rawCountry?: string | null,
+  addressLine?: string | null,
+  city?: string | null,
+  stateOrProvince?: string | null,
+  taxId?: string | null
+): string | null {
+  if (rawCountry && String(rawCountry).trim()) {
+    return normalizeCountryCode(String(rawCountry))
+  }
+
+  const haystack =
+    `${addressLine ?? ""} ${city ?? ""} ${stateOrProvince ?? ""} ${taxId ?? ""}`.toUpperCase()
+  if (haystack.includes("VENEZUELA") || haystack.includes("RIF-")) return "VE"
+  if (haystack.includes("ARGENTINA") || haystack.includes("CUIT")) return "AR"
+  if (haystack.includes("COLOMBIA") || haystack.includes("NIT")) return "CO"
+  if (haystack.includes("MEXICO") || haystack.includes("MÉXICO")) return "MX"
+  if (haystack.includes("CHILE") || haystack.includes("RUT")) return "CL"
+  if (haystack.includes("URUGUAY")) return "UY"
+  if (haystack.includes("PERU") || haystack.includes("PERÚ")) return "PE"
+  if (haystack.includes("BRAZIL") || haystack.includes("BRASIL")) return "BR"
+  if (haystack.includes("SPAIN") || haystack.includes("ESPAÑA")) return "ES"
+  if (haystack.includes("UNITED STATES") || haystack.includes("USA"))
+    return "US"
+
+  return null
+}
+
+async function findExistingInvoiceForTransaction(
+  writeClient: SupabaseClient<any>,
+  transactionId: string,
+  linkedInvoiceId?: string | null
+): Promise<GeneratedInvoiceRecord | null> {
+  if (linkedInvoiceId) {
+    const { data: byId } = await writeClient
+      .from("invoices")
+      .select("*")
+      .eq("id", linkedInvoiceId)
+      .maybeSingle()
+
+    if (byId) {
+      return byId as GeneratedInvoiceRecord
+    }
+  }
+
+  const { data: bySourceTx } = await writeClient
+    .from("invoices")
+    .select("*")
+    .eq("source_transaction_id", transactionId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  return (bySourceTx as GeneratedInvoiceRecord | null) ?? null
+}
+
 async function buildPersistedTxMetadata(
   dbClient: SupabaseClient<any>,
   input: CompleteServiceInput,
@@ -135,6 +212,8 @@ async function buildPersistedTxMetadata(
     input.metadata?.session_number ?? existingMeta?.session_number ?? null
   let referenceLabel =
     input.metadata?.reference_label ?? existingMeta?.reference_label ?? null
+  const concept =
+    input.metadata?.concept ?? existingMeta?.concept ?? referenceLabel ?? null
 
   if (!practitionerName && input.practitionerId) {
     const { data: practitioner } = await dbClient
@@ -208,6 +287,7 @@ async function buildPersistedTxMetadata(
     patient_name: patientName,
     session_number: sessionNumber,
     reference_label: referenceLabel || input.serviceType,
+    concept: concept || referenceLabel || input.serviceType,
     recorded_by_user_id: existingMeta?.recorded_by_user_id ?? actorUserId,
     updated_at_iso: new Date().toISOString(),
   }
@@ -375,9 +455,481 @@ export async function recordClinicalPaymentAction(
 }
 
 /**
- * Placeholder hook for future external payment gateway / bank / crypto API checks
- * or manual reference lookup by (payment_method, payment_reference).
+ * Retrieves an existing invoice linked to a financial transaction without creating
+ * a duplicate.
  */
+export async function getTransactionInvoiceAction(
+  transactionId: string
+): Promise<GeneratedInvoiceRecord | null> {
+  const cleanTxId = transactionId?.trim()
+  if (!cleanTxId) return null
+
+  const { writeClient } = await authorizeLedgerWrite()
+
+  const { data: tx } = await writeClient
+    .from("financial_transactions")
+    .select("id, invoice_id, practitioner_id")
+    .eq("id", cleanTxId)
+    .maybeSingle()
+
+  if (!tx) return null
+
+  await authorizeLedgerWrite({ targetPractitionerId: tx.practitioner_id })
+
+  return findExistingInvoiceForTransaction(
+    writeClient,
+    tx.id,
+    tx.invoice_id as string | null
+  )
+}
+
+/**
+ * Generates (or reuses if already generated) a single unique tax/compliance invoice
+ * for a valid financial transaction using practitioner, patient, and partner
+ * address data to resolve country-specific IVA/tax rules and concept details.
+ */
+export async function generateTransactionInvoiceAction(
+  input: GenerateTransactionInvoiceInput
+): Promise<{
+  success: boolean
+  reused: boolean
+  invoice: GeneratedInvoiceRecord
+}> {
+  const cleanTxId = input.transactionId?.trim()
+  if (!cleanTxId) {
+    throw new Error("Missing transactionId for invoice generation.")
+  }
+
+  const { userId, writeClient } = await authorizeLedgerWrite()
+
+  const { data: tx, error: txError } = await writeClient
+    .from("financial_transactions")
+    .select(
+      `
+      id,
+      practitioner_id,
+      service_type,
+      reference_id,
+      amount,
+      currency,
+      status,
+      payment_status,
+      payment_method,
+      payment_reference,
+      external_gateway_id,
+      invoice_id,
+      is_corporate_billing,
+      billed_to_partner_id,
+      paid_at,
+      created_at,
+      metadata
+    `
+    )
+    .eq("id", cleanTxId)
+    .maybeSingle()
+
+  if (txError || !tx) {
+    throw new Error("Financial transaction not found.")
+  }
+
+  await authorizeLedgerWrite({ targetPractitionerId: tx.practitioner_id })
+
+  const isValidPayment =
+    tx.status === "CONFIRMED" &&
+    (tx.payment_status === "PAID" ||
+      tx.payment_method === "CORPORATE_AGREEMENT")
+
+  if (!isValidPayment) {
+    throw new Error(
+      "Invoice can only be generated for confirmed and paid (or corporate-agreed) transactions."
+    )
+  }
+
+  // Enforce uniqueness: reuse existing invoice if one already exists for this transaction
+  const existingInvoice = await findExistingInvoiceForTransaction(
+    writeClient,
+    tx.id,
+    tx.invoice_id as string | null
+  )
+
+  if (existingInvoice) {
+    if (tx.invoice_id !== existingInvoice.id) {
+      await writeClient
+        .from("financial_transactions")
+        .update({ invoice_id: existingInvoice.id })
+        .eq("id", tx.id)
+    }
+
+    return {
+      success: true,
+      reused: true,
+      invoice: existingInvoice,
+    }
+  }
+
+  const { data: practitionerRow } = await writeClient
+    .from("profiles")
+    .select("*")
+    .eq("id", tx.practitioner_id)
+    .maybeSingle()
+
+  let partnerRow: Record<string, unknown> | null = null
+  if (tx.billed_to_partner_id) {
+    const { data: pRow } = await writeClient
+      .from("partner_organizations")
+      .select("*")
+      .eq("id", tx.billed_to_partner_id)
+      .maybeSingle()
+    partnerRow = (pRow as Record<string, unknown> | null) ?? null
+  }
+
+  let recordRow: Record<string, unknown> | null = null
+  let appointmentRow: Record<string, unknown> | null = null
+  let patientId: string | null = null
+
+  if (tx.reference_id) {
+    if (tx.service_type === "APPOINTMENT") {
+      const { data: appt } = await writeClient
+        .from("appointments")
+        .select("*")
+        .eq("id", tx.reference_id)
+        .maybeSingle()
+      appointmentRow = (appt as Record<string, unknown> | null) ?? null
+      patientId = (appt?.patient_id as string | undefined) ?? null
+    } else {
+      const { data: rec } = await writeClient
+        .from("clinical_records")
+        .select("*")
+        .eq("id", tx.reference_id)
+        .maybeSingle()
+      recordRow = (rec as Record<string, unknown> | null) ?? null
+      patientId = (rec?.patient_id as string | undefined) ?? null
+    }
+  }
+
+  let patientRow: Record<string, unknown> | null = null
+  if (patientId) {
+    const { data: ptRow } = await writeClient
+      .from("patients")
+      .select("*")
+      .eq("id", patientId)
+      .maybeSingle()
+    patientRow = (ptRow as Record<string, unknown> | null) ?? null
+  }
+
+  const txMeta = (tx.metadata ?? {}) as PersistedTransactionMetadata
+
+  const practitionerAddressLine =
+    (practitionerRow?.address as string | undefined) ??
+    (practitionerRow?.address_line as string | undefined) ??
+    null
+  const practitionerCity = (practitionerRow?.city as string | undefined) ?? null
+  const practitionerState =
+    (practitionerRow?.state as string | undefined) ??
+    (practitionerRow?.province as string | undefined) ??
+    null
+  const practitionerTaxId =
+    (practitionerRow?.tax_id as string | undefined) ??
+    (practitionerRow?.cuit as string | undefined) ??
+    null
+
+  const practitionerAddress: PartyAddressInfo = {
+    name:
+      (practitionerRow?.full_name as string | undefined) ??
+      txMeta.practitioner_name ??
+      "Specialist",
+    taxId: practitionerTaxId,
+    taxCondition:
+      (practitionerRow?.tax_condition as string | undefined) ?? null,
+    countryCode: resolveCountryWithTextFallback(
+      (practitionerRow?.country_code as string | undefined) ??
+        (practitionerRow?.country as string | undefined) ??
+        null,
+      practitionerAddressLine,
+      practitionerCity,
+      practitionerState,
+      practitionerTaxId
+    ),
+    stateOrProvince: practitionerState,
+    city: practitionerCity,
+    postalCode: (practitionerRow?.postal_code as string | undefined) ?? null,
+    addressLine: practitionerAddressLine,
+  }
+
+  const partnerAddress: PartyAddressInfo | null = partnerRow
+    ? (() => {
+        const pAddr =
+          (partnerRow.address as string | undefined) ??
+          (partnerRow.address_line as string | undefined) ??
+          null
+        const pCity = (partnerRow.city as string | undefined) ?? null
+        const pState =
+          (partnerRow.state as string | undefined) ??
+          (partnerRow.province as string | undefined) ??
+          null
+        const pTaxId =
+          (partnerRow.tax_id as string | undefined) ??
+          (partnerRow.cuit as string | undefined) ??
+          null
+
+        return {
+          name:
+            (partnerRow.name as string | undefined) ?? "Partner Organization",
+          taxId: pTaxId,
+          taxCondition:
+            (partnerRow.tax_condition as string | undefined) ?? null,
+          countryCode: resolveCountryWithTextFallback(
+            (partnerRow.country_code as string | undefined) ??
+              (partnerRow.country as string | undefined) ??
+              null,
+            pAddr,
+            pCity,
+            pState,
+            pTaxId
+          ),
+          stateOrProvince: pState,
+          city: pCity,
+          postalCode: (partnerRow.postal_code as string | undefined) ?? null,
+          addressLine: pAddr,
+        }
+      })()
+    : null
+
+  const patientAddress: PartyAddressInfo | null = patientRow
+    ? (() => {
+        const ptAddr =
+          (patientRow.address as string | undefined) ??
+          (patientRow.address_line as string | undefined) ??
+          null
+        const ptCity = (patientRow.city as string | undefined) ?? null
+        const ptState =
+          (patientRow.state as string | undefined) ??
+          (patientRow.province as string | undefined) ??
+          null
+        const ptTaxId =
+          (patientRow.tax_id as string | undefined) ??
+          (patientRow.dni as string | undefined) ??
+          null
+
+        return {
+          name:
+            (patientRow.full_name as string | undefined) ??
+            txMeta.patient_name ??
+            "Patient",
+          taxId: ptTaxId,
+          taxCondition:
+            (patientRow.tax_condition as string | undefined) ?? null,
+          countryCode: resolveCountryWithTextFallback(
+            (patientRow.country_code as string | undefined) ??
+              (patientRow.country as string | undefined) ??
+              null,
+            ptAddr,
+            ptCity,
+            ptState,
+            ptTaxId
+          ),
+          stateOrProvince: ptState,
+          city: ptCity,
+          postalCode: (patientRow.postal_code as string | undefined) ?? null,
+          addressLine: ptAddr,
+        }
+      })()
+    : null
+
+  const countryCode = resolveInvoiceCountryCode({
+    partnerAddress,
+    patientAddress,
+    practitionerAddress,
+    fallbackCountry: "AR",
+  })
+
+  const taxCalc = calculateInvoiceAmounts({
+    amount: Number(tx.amount) || 0,
+    countryCode,
+    customTaxRate: input.taxRateOverride,
+    pricesIncludeTax: Boolean(input.pricesIncludeTax),
+  })
+
+  const serviceFallbackMap: Record<string, string> = {
+    CLINICAL_REPORT: "Clinical report and evaluation service",
+    THERAPIES: "Specialized therapy session",
+    APPOINTMENT: "Medical / clinical consultation",
+  }
+
+  const resolvedConcept =
+    input.concept?.trim() ||
+    txMeta.concept?.trim() ||
+    txMeta.reference_label?.trim() ||
+    (typeof recordRow?.chief_complaint === "string" &&
+      recordRow.chief_complaint.trim()) ||
+    (typeof appointmentRow?.reason === "string" &&
+      appointmentRow.reason.trim()) ||
+    serviceFallbackMap[String(tx.service_type)] ||
+    String(tx.service_type)
+
+  const rawItems =
+    input.lineItems && input.lineItems.length > 0
+      ? input.lineItems
+      : [
+          {
+            description: resolvedConcept,
+            quantity: 1,
+            unitSubtotal: taxCalc.subtotalAmount,
+          },
+        ]
+
+  const computedLineItems: InvoiceLineItemRecord[] = rawItems.map((item) => {
+    const qty =
+      Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0
+        ? Number(item.quantity)
+        : 1
+    const rawSub =
+      typeof item.unitSubtotal === "number" &&
+      Number.isFinite(item.unitSubtotal)
+        ? item.unitSubtotal
+        : taxCalc.subtotalAmount / rawItems.length
+
+    const lineSubtotal = Number((rawSub * qty).toFixed(2))
+    const lineTax = Number((lineSubtotal * (taxCalc.taxRate / 100)).toFixed(2))
+    const lineTotal = Number((lineSubtotal + lineTax).toFixed(2))
+
+    return {
+      description: item.description.trim() || resolvedConcept,
+      quantity: qty,
+      unit_subtotal: Number(rawSub.toFixed(2)),
+      tax_rate: taxCalc.taxRate,
+      tax_amount: lineTax,
+      line_total: lineTotal,
+    }
+  })
+
+  const recipientInfo: PartyAddressInfo = partnerAddress ??
+    patientAddress ?? {
+      name: txMeta.reference_label ?? "Client",
+      countryCode,
+    }
+
+  const now = new Date()
+  const invoiceNumber = `INV-${taxCalc.countryCode}-${now.getFullYear()}${String(
+    now.getMonth() + 1
+  ).padStart(
+    2,
+    "0"
+  )}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`
+
+  const complianceSnapshot = {
+    issued_by_user_id: userId,
+    source_transaction_id: tx.id,
+    reference_id: tx.reference_id,
+    service_type: tx.service_type,
+    concept: resolvedConcept,
+    line_items: computedLineItems,
+    payment_method: tx.payment_method,
+    payment_reference: tx.payment_reference ?? tx.external_gateway_id ?? null,
+    paid_at: tx.paid_at,
+    issuer: practitionerAddress,
+    recipient: recipientInfo,
+    addresses: {
+      practitioner: practitionerAddress,
+      patient: patientAddress,
+      partner: partnerAddress,
+    },
+    tax: {
+      country_code: taxCalc.countryCode,
+      tax_name: taxCalc.taxName,
+      tax_rate: taxCalc.taxRate,
+      subtotal_amount: taxCalc.subtotalAmount,
+      tax_amount: taxCalc.taxAmount,
+      total_amount: taxCalc.totalAmount,
+      currency: tx.currency,
+      regulatory_authority: taxCalc.regulatoryAuthority,
+    },
+    legal_notice: taxCalc.legalNotice,
+    generated_at: now.toISOString(),
+  }
+
+  const { data: createdInvoice, error: insertError } = await writeClient
+    .from("invoices")
+    .insert({
+      invoice_number: invoiceNumber,
+      scope: tx.is_corporate_billing ? "PARTNER_BATCH" : "SINGLE_TRANSACTION",
+      status: tx.payment_status === "PAID" ? "PAID" : "ISSUED",
+      source_transaction_id: tx.id,
+      practitioner_id: tx.practitioner_id,
+      patient_id: patientId,
+      partner_id: tx.billed_to_partner_id ?? null,
+      concept: resolvedConcept,
+      line_items: computedLineItems,
+      country_code: taxCalc.countryCode,
+      tax_regime:
+        (practitionerRow?.tax_regime as string | undefined) ?? "GENERAL",
+      tax_name: taxCalc.taxName,
+      tax_rate: taxCalc.taxRate,
+      subtotal_amount: taxCalc.subtotalAmount,
+      tax_amount: taxCalc.taxAmount,
+      total_amount: taxCalc.totalAmount,
+      currency: tx.currency,
+      issuer_tax_id: practitionerAddress.taxId ?? null,
+      recipient_tax_id: recipientInfo.taxId ?? null,
+      regulatory_authority: taxCalc.regulatoryAuthority,
+      compliance_snapshot: complianceSnapshot,
+      issued_at: now.toISOString(),
+      due_date: input.dueDate ?? null,
+    })
+    .select("*")
+    .single()
+
+  if (insertError) {
+    if (insertError.code === "23505") {
+      const racedInvoice = await findExistingInvoiceForTransaction(
+        writeClient,
+        tx.id,
+        null
+      )
+      if (racedInvoice) {
+        await writeClient
+          .from("financial_transactions")
+          .update({ invoice_id: racedInvoice.id })
+          .eq("id", tx.id)
+
+        return {
+          success: true,
+          reused: true,
+          invoice: racedInvoice,
+        }
+      }
+    }
+
+    throw new Error(`Failed to generate invoice: ${insertError.message}`)
+  }
+
+  if (!createdInvoice) {
+    throw new Error("Failed to generate invoice: empty insert response.")
+  }
+
+  const mergedTxMetadata: TransactionAuditMetadata = {
+    ...txMeta,
+    concept: resolvedConcept,
+    invoice_id: createdInvoice.id,
+    invoice_number: createdInvoice.invoice_number,
+    updated_at_iso: now.toISOString(),
+  }
+
+  await writeClient
+    .from("financial_transactions")
+    .update({
+      invoice_id: createdInvoice.id,
+      metadata: mergedTxMetadata,
+    })
+    .eq("id", tx.id)
+
+  return {
+    success: true,
+    reused: false,
+    invoice: createdInvoice as GeneratedInvoiceRecord,
+  }
+}
+
 export async function verifyPaymentReferenceAction(transactionId: string) {
   const { writeClient } = await authorizeLedgerWrite()
 

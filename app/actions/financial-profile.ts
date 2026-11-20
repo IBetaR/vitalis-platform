@@ -1,8 +1,16 @@
+/**
+ * @file financial-profile.ts
+ * @description Server action for loading a profile's financial ledger balances
+ * and transactions (including persisted audit metadata snapshots and linked
+ * invoice IDs) for personal or institutional scope.
+ */
+
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
 import type {
   LedgerBalanceItem,
+  PersistedTransactionMetadata,
   ProfileTransactionItem,
 } from "@/lib/types/financial-analytics"
 
@@ -67,6 +75,7 @@ export async function getProfileFinancialDataAction(options?: {
       invoice_id,
       is_corporate_billing,
       billed_to_partner_id,
+      metadata,
       paid_at,
       created_at
     `
@@ -94,15 +103,50 @@ export async function getProfileFinancialDataAction(options?: {
     throw new Error(`Failed to load financial transactions: ${txError.message}`)
   }
 
+  const txRows = transactions ?? []
+  const txIds = txRows.map((row) => row.id).filter(Boolean)
+
+  // Backfill linked invoice_id if an invoice already exists for source_transaction_id
+  const invoiceBySourceTxId = new Map<string, string>()
+  if (txIds.length > 0) {
+    const { data: linkedInvoices } = await supabase
+      .from("invoices")
+      .select("id, source_transaction_id")
+      .in("source_transaction_id", txIds)
+
+    for (const inv of linkedInvoices ?? []) {
+      if (inv.source_transaction_id && inv.id) {
+        invoiceBySourceTxId.set(
+          String(inv.source_transaction_id),
+          String(inv.id)
+        )
+      }
+    }
+  }
+
   return {
     ledgers: (ledgers ?? []).map((row) => ({
       ...row,
       balance_amount: Number(row.balance_amount) || 0,
     })) as LedgerBalanceItem[],
-    transactions: (transactions ?? []).map((row) => ({
-      ...row,
-      amount: Number(row.amount) || 0,
-    })) as ProfileTransactionItem[],
+    transactions: txRows.map((row) => {
+      const meta = (row.metadata ?? {}) as PersistedTransactionMetadata
+      const resolvedInvoiceId =
+        row.invoice_id ||
+        invoiceBySourceTxId.get(String(row.id)) ||
+        meta.invoice_id ||
+        null
+
+      return {
+        ...row,
+        invoice_id: resolvedInvoiceId,
+        amount: Number(row.amount) || 0,
+        practitioner_name: meta.practitioner_name ?? null,
+        partner_name: meta.partner_name ?? null,
+        reference_label: meta.reference_label ?? null,
+        metadata: meta,
+      }
+    }) as ProfileTransactionItem[],
     profileId: effectiveOwnerId,
     isGlobalView: canViewAll && !options?.targetProfileId,
   }

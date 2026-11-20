@@ -165,6 +165,63 @@
       "execution_stream": "Recent Clinical Records Stream",
       "asset_distribution": "Strategic Distribution & Reports"
     },
+    "invoicesLedger": {
+      "title": "Invoices & Transactions Ledger",
+      "subtitleAdmin": "Administrative view across all practitioners, transactions, and issued fiscal invoices.",
+      "subtitleSpecialist": "Personal view of your clinical transactions and issued fiscal invoices.",
+      "exportCsv": "Export CSV",
+      "scopeBadges": {
+        "adminAll": "All Records (Admin Scope)",
+        "specialistOwn": "My Records Only"
+      },
+      "kpis": {
+        "totalRecords": "Transactions / Records",
+        "invoicedCount": "{count} invoiced",
+        "paidCount": "{count} paid",
+        "volumeLabel": "Period / Ledger Total",
+        "subAndTax": "Sub {subtotal} · Tax {tax}"
+      },
+      "filters": {
+        "invoiceStatus": "Invoice status",
+        "allInvoices": "All invoice states",
+        "invoicedOnly": "Invoiced only",
+        "uninvoicedOnly": "Uninvoiced only",
+        "paymentStatus": "Payment status",
+        "allPayments": "All payment states",
+        "paidOnly": "Paid only",
+        "pendingOnly": "Pending only",
+        "practitioner": "Practitioner",
+        "allPractitioners": "All practitioners",
+        "searchPlaceholder": "Search invoice #, TX ID, concept, practitioner..."
+      },
+      "columns": {
+        "invoice": "Invoice",
+        "conceptAndTx": "Concept & Transaction",
+        "practitioner": "Practitioner",
+        "payment": "Payment",
+        "tax": "Jurisdiction / Tax",
+        "total": "Total",
+        "actions": "Details"
+      },
+      "noInvoiceBadge": "No invoice",
+      "inspectAction": "Details",
+      "emptyState": "No invoices or transactions match the selected filters.",
+      "modal": {
+        "untitledRecord": "Transaction Record",
+        "print": "Print / PDF",
+        "close": "Close",
+        "concept": "Concept",
+        "practitioner": "Practitioner",
+        "amounts": "Amounts",
+        "subtotal": "Subtotal",
+        "tax": "Tax / IVA",
+        "total": "Total",
+        "paymentAndFiscal": "Payment & Fiscal",
+        "ref": "Reference",
+        "jurisdiction": "Jurisdiction",
+        "lineItems": "Line Items"
+      }
+    },
     "financialAnalytics": {
       "defaultTitle": "My Financial Ledger, Earnings & Payment Audit",
       "defaultSubtitle": "Track settled balances, period earnings, external payment references, and audit trails.",
@@ -224,6 +281,65 @@
         "paidAt": "Paid At",
         "notPaidYet": "Not paid yet",
         "createdAt": "Created At"
+      },
+      "invoice": {
+        "panelTitle": "Compliance & Tax Invoice",
+        "generateAction": "Generate Invoice",
+        "openOrReuse": "Retrieve / Reuse Invoice",
+        "generating": "Generating...",
+        "printAction": "Print / Save PDF",
+        "notEligible": "Confirm and settle payment (or use corporate agreement) before generating an invoice.",
+        "conceptLabel": "Invoice Concept / Service Detail",
+        "conceptPlaceholder": "e.g., Atención prehospitalaria, Asesoría por...",
+        "ivaRegionLabel": "IVA / Tax Region",
+        "taxRateOverrideLabel": "IVA / Tax Rate (%)",
+        "autoCountryRate": "Auto by country",
+        "subtotal": "Subtotal",
+        "total": "Total",
+        "reusedBadge": "Reused Record",
+        "uniqueIssuedBadge": "Unique invoice issued",
+        "alreadyIssued": "Invoice Already Issued (Unique per Transaction)",
+        "viewDetailsAction": "View invoice details",
+        "viewInvoiceDetails": "View Invoice Details",
+        "hideDetailsAction": "Hide invoice details",
+        "hideInvoiceDetails": "Hide Invoice Details",
+        "loadingDetails": "Loading details...",
+        "confirmDialog": {
+          "title": "Confirm Fiscal Invoice Generation",
+          "subtitle": "Tax, legal, compliance, and ledger link action",
+          "meaning": "This action issues a reusable, auditable fiscal invoice snapshot (concept, jurisdiction IVA/tax calculation, and party address metadata) and links it to the financial transaction. If an invoice already exists for this transaction, it will be reused without creating a duplicate.",
+          "cancel": "Cancel",
+          "confirmAction": "Confirm & Issue Invoice"
+        },
+        "details": {
+          "invoiceId": "Invoice ID",
+          "scope": "Scope",
+          "taxRegime": "Tax regime",
+          "issuer": "Issuer",
+          "recipient": "Recipient",
+          "issuedAt": "Issued at",
+          "lineItems": "Line items"
+        },
+        "detailsModal": {
+          "invoiceNumber": "Invoice Number",
+          "status": "Status",
+          "scope": "Billing Scope",
+          "concept": "Concept",
+          "jurisdiction": "Jurisdiction & Tax",
+          "authority": "Regulatory Authority",
+          "subtotal": "Subtotal",
+          "tax": "Tax / IVA",
+          "total": "Total Amount",
+          "issuerTaxId": "Issuer Tax ID",
+          "recipientTaxId": "Recipient Tax ID",
+          "issuedAt": "Issued At",
+          "lineItems": "Line Items"
+        },
+        "errors": {
+          "generateFailed": "Failed to generate fiscal invoice.",
+          "detailsNotFound": "Invoice details were not found.",
+          "loadDetailsFailed": "Failed to load invoice details."
+        }
       }
     }
   },
@@ -315,16 +431,16 @@
   },
   "Navigation": {
     "dashboard": "Dashboard",
-    "consulting": "Clinical & Consulting",
+    "consulting": "Consulting",
     "patients": "Patients",
     "appointments": "Appointments",
     "clinicalReports": "Clinical Reports",
-    "team": "Consulting Team",
-    "analytics": "Analytics & Audit",
-    "administration": "Administration",
+    "invoices": "Invoices & Transactions",
     "clients": "Clients & Partners",
-    "users": "System Users",
-    "myCredentials": "My Profile & Licenses",
+    "myCredentials": "My Credentials",
+    "analytics": "Analytics",
+    "administration": "Administration",
+    "users": "Users",
     "settings": "Settings"
   },
   "Landing": {

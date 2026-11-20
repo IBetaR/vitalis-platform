@@ -8,7 +8,7 @@ import { MobileNav } from "@/components/layout/mobile-nav"
 import { UserMenu } from "@/components/layout/user-menu"
 import type { User } from "@/lib/types/user"
 import { APP_VERSION, APP_BUILD_STAGE } from "@/lib/config/version"
-import { ClientRegionBadge } from "../auth/client-region-badge"
+import { ClientRegionBadge } from "../dashboard/client-region-badge"
 
 interface AppHeaderClientProps {
   user: User

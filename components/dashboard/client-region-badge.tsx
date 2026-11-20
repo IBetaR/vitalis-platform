@@ -1,17 +1,32 @@
 "use client"
 
+/**
+ * @file client-region-badge.tsx
+ * @description Detects client timezone/locale region and renders a country flag
+ * badge alongside node/transport info.
+ */
+
 import { useState } from "react"
 
-type RegionCountryCode =
-  "AR" | "VE" | "CO" | "US" | "MX" | "CL" | "PE" | "UY" | "ES" | "BR" | "LATAM"
+export type RegionCountryCode =
+  | "AR"
+  | "VE"
+  | "CO"
+  | "US"
+  | "MX"
+  | "CL"
+  | "PE"
+  | "UY"
+  | "ES"
+  | "BR"
+  | "LATAM"
 
-interface RegionInfo {
+export interface RegionInfo {
   text: string
   country: RegionCountryCode
 }
 
 const TIMEZONE_TO_COUNTRY: Record<string, RegionCountryCode> = {
-  // Argentina
   "America/Argentina/Buenos_Aires": "AR",
   "America/Argentina/Cordoba": "AR",
   "America/Argentina/Salta": "AR",
@@ -25,11 +40,8 @@ const TIMEZONE_TO_COUNTRY: Record<string, RegionCountryCode> = {
   "America/Argentina/Rio_Gallegos": "AR",
   "America/Argentina/Ushuaia": "AR",
   "America/Buenos_Aires": "AR",
-  // Venezuela
   "America/Caracas": "VE",
-  // Colombia
   "America/Bogota": "CO",
-  // United States
   "America/New_York": "US",
   "America/Chicago": "US",
   "America/Denver": "US",
@@ -37,12 +49,10 @@ const TIMEZONE_TO_COUNTRY: Record<string, RegionCountryCode> = {
   "America/Phoenix": "US",
   "America/Anchorage": "US",
   "Pacific/Honolulu": "US",
-  // Mexico
   "America/Mexico_City": "MX",
   "America/Cancun": "MX",
   "America/Monterrey": "MX",
   "America/Tijuana": "MX",
-  // Chile, Peru, Uruguay, Brazil, Spain
   "America/Santiago": "CL",
   "America/Lima": "PE",
   "America/Montevideo": "UY",
@@ -69,6 +79,30 @@ function inferCountryFromLocale(): RegionCountryCode {
     return regionPart
   }
   return "LATAM"
+}
+
+export function detectClientRegion(defaultRegion: string): RegionInfo {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (tz) {
+      const parts = tz.split("/")
+      const city = parts[parts.length - 1].replace(/_/g, " ")
+      const country =
+        TIMEZONE_TO_COUNTRY[tz] ??
+        (tz.startsWith("America/Argentina/") ? "AR" : inferCountryFromLocale())
+
+      return {
+        text: `${city} Node / TLS 1.3`,
+        country,
+      }
+    }
+  } catch {
+    // Fallback to defaultRegion on error
+  }
+  return {
+    text: defaultRegion,
+    country: inferCountryFromLocale(),
+  }
 }
 
 function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
@@ -238,31 +272,9 @@ export function ClientRegionBadge({
 }: {
   defaultRegion: string
 }) {
-  const [regionInfo] = useState<RegionInfo>(() => {
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-      if (tz) {
-        const parts = tz.split("/")
-        const city = parts[parts.length - 1].replace(/_/g, " ")
-        const country =
-          TIMEZONE_TO_COUNTRY[tz] ??
-          (tz.startsWith("America/Argentina/")
-            ? "AR"
-            : inferCountryFromLocale())
-
-        return {
-          text: `${city} Node / TLS 1.3`,
-          country,
-        }
-      }
-    } catch {
-      // Fallback to defaultRegion on error
-    }
-    return {
-      text: defaultRegion,
-      country: inferCountryFromLocale(),
-    }
-  })
+  const [regionInfo] = useState<RegionInfo>(() =>
+    detectClientRegion(defaultRegion)
+  )
 
   return (
     <span className="inline-flex items-center gap-1.5">

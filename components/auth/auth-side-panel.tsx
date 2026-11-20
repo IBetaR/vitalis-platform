@@ -8,9 +8,9 @@ import { Users, ShieldCheck, FileCheck, type LucideIcon } from "lucide-react"
 import { getTranslations } from "next-intl/server"
 
 import { BrandLogo } from "@/components/layout/brand-logo"
-import { ClientRegionBadge } from "@/components/auth/client-region-badge"
 import { cn } from "@/lib/utils"
 import { APP_VERSION } from "@/lib/config/version"
+import { ClientRegionBadge } from "../dashboard/client-region-badge"
 
 interface Highlight {
   key: "patientManagement" | "calendarSync" | "clinicalReports"

@@ -19,11 +19,13 @@ import {
   Search,
   Wallet,
 } from "lucide-react"
+import { FiscalInvoicePanel } from "@/components/dashboard/fiscal-invoice-panel"
 import { computeProfileFinancialAnalytics } from "@/lib/financial/analytics"
 import type { CurrencyCode } from "@/lib/types/clinical"
 import type { PaymentMethodType } from "@/lib/types/financial"
 import type {
   AnalyticsPeriodPreset,
+  GeneratedInvoiceRecord,
   LedgerBalanceItem,
   ProfileTransactionItem,
 } from "@/lib/types/financial-analytics"
@@ -87,6 +89,9 @@ export function ProfileFinancialAnalytics({
   )
   const [search, setSearch] = useState<string>("")
   const [expandedTxId, setExpandedTxId] = useState<string | null>(null)
+  const [invoicesByTxId, setInvoicesByTxId] = useState<
+    Record<string, GeneratedInvoiceRecord>
+  >({})
 
   const analytics = useMemo(
     () =>
@@ -111,6 +116,13 @@ export function ProfileFinancialAnalytics({
 
   const toggleTxDetails = (txId: string) => {
     setExpandedTxId((prev) => (prev === txId ? null : txId))
+  }
+
+  const handleInvoiceGenerated = (
+    transactionId: string,
+    invoice: GeneratedInvoiceRecord
+  ) => {
+    setInvoicesByTxId((prev) => ({ ...prev, [transactionId]: invoice }))
   }
 
   const handleExportCsv = () => {
@@ -145,6 +157,8 @@ export function ProfileFinancialAnalytics({
       const partnerName =
         tx.partner_name ??
         (typeof meta.partner_name === "string" ? meta.partner_name : "")
+      const metaInvoiceNumber =
+        typeof meta.invoice_number === "string" ? meta.invoice_number : ""
 
       return [
         tx.id,
@@ -162,7 +176,10 @@ export function ProfileFinancialAnalytics({
         String(tx.is_corporate_billing),
         tx.billed_to_partner_id ?? "",
         partnerName,
-        tx.invoice_id ?? "",
+        invoicesByTxId[tx.id]?.invoice_number ??
+          metaInvoiceNumber ??
+          tx.invoice_id ??
+          "",
         tx.paid_at ?? "",
         tx.created_at,
       ]
@@ -200,7 +217,7 @@ export function ProfileFinancialAnalytics({
         </button>
       </div>
 
-      {/* 1. Settled Ledger Balances (from financial_ledgers) */}
+      {/* 1. Settled Ledger Balances */}
       <div className="space-y-2">
         <div className="flex items-center gap-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
           <Wallet className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
@@ -328,7 +345,7 @@ export function ProfileFinancialAnalytics({
         </div>
       </div>
 
-      {/* 3. Period Analytics (Earnings vs. Pending by Currency) */}
+      {/* 3. Period Analytics */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {analytics.byCurrency.length === 0 ? (
           <div className="col-span-full rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
@@ -376,7 +393,7 @@ export function ProfileFinancialAnalytics({
         )}
       </div>
 
-      {/* 4. Transactions & Payment Audit Table with Expandable Transaction Details */}
+      {/* 4. Transactions & Payment Audit Table */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
@@ -439,6 +456,10 @@ export function ProfileFinancialAnalytics({
                   (typeof meta.reference_label === "string"
                     ? meta.reference_label
                     : null)
+                const metaInvoiceNumber =
+                  typeof meta.invoice_number === "string"
+                    ? meta.invoice_number
+                    : null
 
                 return (
                   <Fragment key={tx.id}>
@@ -494,7 +515,7 @@ export function ProfileFinancialAnalytics({
 
                     {isExpanded && (
                       <tr className="bg-muted/15">
-                        <td colSpan={6} className="px-4 py-3.5">
+                        <td colSpan={6} className="space-y-4 px-4 py-3.5">
                           <div className="grid gap-3 rounded-lg border bg-background p-3.5 text-[11px] sm:grid-cols-2 lg:grid-cols-3">
                             <div>
                               <span className="text-muted-foreground">
@@ -567,7 +588,10 @@ export function ProfileFinancialAnalytics({
                                 {t("details.invoiceId")}
                               </span>
                               <p className="mt-0.5 font-mono font-medium break-all text-foreground">
-                                {tx.invoice_id || "—"}
+                                {invoicesByTxId[tx.id]?.invoice_number ||
+                                  metaInvoiceNumber ||
+                                  tx.invoice_id ||
+                                  "—"}
                               </p>
                             </div>
                             <div>
@@ -589,6 +613,11 @@ export function ProfileFinancialAnalytics({
                               </p>
                             </div>
                           </div>
+
+                          <FiscalInvoicePanel
+                            transaction={tx}
+                            onInvoiceGenerated={handleInvoiceGenerated}
+                          />
                         </td>
                       </tr>
                     )}

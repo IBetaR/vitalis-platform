@@ -1,6 +1,6 @@
 /**
  * @file navigation.ts
- * @description Centralized navigation items and section definitions with role-based access control 
+ * @description Centralized navigation items and section definitions with role-based access control
  * for B2B partners and clinical specialists.
  */
 
@@ -8,6 +8,7 @@ import {
   Activity,
   CalendarCheck,
   FileText,
+  ReceiptText,
   LayoutDashboard,
   Settings,
   Users,
@@ -23,6 +24,7 @@ export type NavTitleKey =
   | "patients"
   | "appointments"
   | "clinicalReports"
+  | "invoices"
   | "team"
   | "analytics"
   | "administration"
@@ -39,6 +41,7 @@ export interface NavItem {
   roles?: Array<
     | "SYSTEM_ADMIN"
     | "CLINICAL_DIRECTOR"
+    | "FINANCE_ADMIN"
     | "PSYCHOLOGIST"
     | "CLINICAL_ASSISTANT"
     | "AUDITOR"
@@ -91,7 +94,19 @@ export const NAV_SECTIONS: NavSection[] = [
         color: "text-teal-700 dark:text-teal-300",
         roles: ["SYSTEM_ADMIN", "CLINICAL_DIRECTOR", "PSYCHOLOGIST"],
       },
-      // Added Clients & Partners access so specialists can inspect corporate affiliations
+      {
+        titleKey: "invoices",
+        href: "/dashboard/invoices",
+        icon: ReceiptText,
+        color: "text-emerald-700 dark:text-emerald-400",
+        roles: [
+          "SYSTEM_ADMIN",
+          "CLINICAL_DIRECTOR",
+          "FINANCE_ADMIN",
+          "AUDITOR",
+          "PSYCHOLOGIST",
+        ],
+      },
       {
         titleKey: "clients",
         href: "/dashboard/clients",

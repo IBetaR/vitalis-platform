@@ -1,8 +1,8 @@
 /**
  * @file financial-analytics.ts
  * @description Type definitions for financial ledger balances, profile transactions,
- * persisted audit metadata snapshots, period presets, currency and payment method
- * breakdowns, and period analytics results.
+ * persisted audit metadata snapshots, invoices, period presets, currency and payment
+ * method breakdowns, and period analytics results.
  */
 
 import type { CurrencyCode, ServiceType } from "@/lib/types/clinical"
@@ -18,8 +18,54 @@ export interface PersistedTransactionMetadata {
   reference_label?: string | null
   patient_name?: string | null
   session_number?: number | null
+  concept?: string | null
+  invoice_id?: string | null
+  invoice_number?: string | null
   recorded_by_user_id?: string | null
   updated_at_iso?: string
+}
+
+/** Itemized line stored inside an invoice. */
+export interface InvoiceLineItemRecord {
+  description: string
+  quantity: number
+  unit_subtotal: number
+  tax_rate: number
+  tax_amount: number
+  line_total: number
+}
+
+/** Reusable invoice record generated from a transaction or partner billing flow. */
+export interface GeneratedInvoiceRecord {
+  id: string
+  invoice_number: string
+  scope: "SINGLE_TRANSACTION" | "PARTNER_BATCH" | string
+  status: "DRAFT" | "ISSUED" | "PAID" | "VOID" | "CREDITED" | string
+  source_transaction_id: string | null
+  practitioner_id: string
+  patient_id: string | null
+  partner_id: string | null
+  concept: string
+  line_items: InvoiceLineItemRecord[]
+  country_code: string
+  tax_regime: string
+  tax_name: string
+  tax_rate: number
+  subtotal_amount: number
+  tax_amount: number
+  total_amount: number
+  currency: CurrencyCode
+  issuer_tax_id: string | null
+  recipient_tax_id: string | null
+  fiscal_point_of_sale: string | null
+  regulatory_authority: string | null
+  authorization_code: string | null
+  authorization_expires_at: string | null
+  compliance_snapshot: Record<string, unknown>
+  issued_at: string
+  due_date: string | null
+  created_at: string
+  updated_at: string
 }
 
 /** Represents a single currency balance row from `financial_ledgers`. */
@@ -35,11 +81,11 @@ export interface LedgerBalanceItem {
 export interface ProfileTransactionItem {
   id: string
   practitioner_id: string
-  /** Persisted display name for the practitioner (e.g., "Maria E. Betancourt Psicologa"). */
+  /** Persisted display name for the practitioner. */
   practitioner_name?: string | null
   service_type: ServiceType
   reference_id: string
-  /** Persisted human-readable label for the referenced record/service (e.g., patient + session). */
+  /** Persisted human-readable label for the referenced record/service. */
   reference_label?: string | null
   amount: number
   currency: CurrencyCode
