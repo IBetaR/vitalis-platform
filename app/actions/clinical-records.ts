@@ -22,6 +22,64 @@ const SUPPORTED_CURRENCIES: CurrencyCode[] = [
   "COP",
 ]
 
+const ADMIN_OR_DIRECTOR_ROLES = new Set([
+  "SYSTEM_ADMIN",
+  "CLINICAL_DIRECTOR",
+  "ADMIN",
+  "DIRECTOR",
+  "HEAD",
+])
+
+const CLINICAL_WRITE_ROLES = new Set([
+  "SYSTEM_ADMIN",
+  "CLINICAL_DIRECTOR",
+  "PSYCHOLOGIST",
+  "PHYSICIAN",
+  "DENTIST",
+  "ORTHODONTIST",
+  "ODONTOLOGIST",
+  "PRACTITIONER",
+  "ADMIN",
+  "HEAD",
+  "DIRECTOR",
+])
+
+interface ClinicalCrudScope {
+  canCreate: boolean
+  canUpdate: boolean
+}
+
+function resolveClinicalRecordCrudScope(
+  actor: { role?: string | null; is_active?: boolean | null },
+  ownerPractitionerId?: string | null,
+  actorUserId?: string
+): ClinicalCrudScope {
+  if (!actor || actor.is_active === false) {
+    return { canCreate: false, canUpdate: false }
+  }
+
+  const normalizedRole = (actor.role ?? "").trim().toUpperCase()
+  const hasWriteRole = CLINICAL_WRITE_ROLES.has(normalizedRole)
+
+  if (!hasWriteRole) {
+    return { canCreate: false, canUpdate: false }
+  }
+
+  if (ADMIN_OR_DIRECTOR_ROLES.has(normalizedRole)) {
+    return { canCreate: true, canUpdate: true }
+  }
+
+  const isOwner =
+    Boolean(ownerPractitionerId) &&
+    Boolean(actorUserId) &&
+    ownerPractitionerId === actorUserId
+
+  return {
+    canCreate: true,
+    canUpdate: isOwner,
+  }
+}
+
 function normalizeCurrencyCode(raw: unknown): CurrencyCode {
   if (typeof raw === "string") {
     const upper = raw.trim().toUpperCase() as CurrencyCode
@@ -53,9 +111,31 @@ function computeAgeLabel(
 }
 
 function normalizeSpecialtyForLookup(specialty: string): string {
-  if (specialty === "CLINICAL_REPORT") return "PSYCHOLOGY"
-  if (specialty === "ODONTOLOGY") return "DENTISTRY"
-  return specialty
+  const upper = specialty.trim().toUpperCase()
+  if (upper === "CLINICAL_REPORT") return "PSYCHOLOGY"
+  if (upper === "ODONTOLOGY") return "DENTISTRY"
+  return upper
+}
+
+function resolvePractitionerTitle(
+  lookupSpecialty: string,
+  profileSpecialty: string | null | undefined,
+  issuingBody: string | null | undefined
+): string {
+  const suffix = issuingBody ? ` (${issuingBody})` : ""
+  if (lookupSpecialty === "PSYCHOLOGY") {
+    return `Psicólogo/a${suffix}`
+  }
+  if (lookupSpecialty === "ORTHODONTICS") {
+    return `Ortodoncista${suffix}`
+  }
+  if (lookupSpecialty === "DENTISTRY") {
+    return `Odontólogo/a${suffix}`
+  }
+  if (profileSpecialty) {
+    return `Especialista en ${profileSpecialty}${suffix}`
+  }
+  return `Especialista${suffix}`
 }
 
 export async function upsertClinicalRecordAction(input: unknown) {
@@ -102,19 +182,38 @@ export async function upsertClinicalRecordAction(input: unknown) {
     throw new Error("Forbidden: User profile not found or inactive.")
   }
 
-  const allowedRoles = [
-    "SYSTEM_ADMIN",
-    "CLINICAL_DIRECTOR",
-    "PSYCHOLOGIST",
-    "PRACTITIONER",
-    "ADMIN",
-    "HEAD",
-    "DIRECTOR",
-  ]
+  const targetRecordId = (rawInput.record_id as string | undefined) || undefined
 
-  if (!allowedRoles.includes(profile.role)) {
+  let existingRecord: { is_paid?: boolean; practitioner_id?: string } | null =
+    null
+  if (targetRecordId) {
+    const { data: foundRecord } = await supabase
+      .from("clinical_records")
+      .select("is_paid, practitioner_id")
+      .eq("id", targetRecordId)
+      .maybeSingle()
+    existingRecord = foundRecord
+  }
+
+  // 4. Enforce CRUD scope for create vs. update
+  const crudScope = resolveClinicalRecordCrudScope(
+    profile,
+    existingRecord?.practitioner_id ?? null,
+    user.id
+  )
+
+  if (targetRecordId) {
+    if (!existingRecord) {
+      throw new Error("Clinical record not found.")
+    }
+    if (!crudScope.canUpdate) {
+      throw new Error(
+        "Forbidden: You do not have permission to update this clinical record."
+      )
+    }
+  } else if (!crudScope.canCreate) {
     throw new Error(
-      "Forbidden: You do not have permissions to manage clinical records."
+      "Forbidden: You do not have permissions to create clinical records."
     )
   }
 
@@ -141,11 +240,11 @@ export async function upsertClinicalRecordAction(input: unknown) {
   const resolvedLicenseCode =
     activeLicense?.credential_code || specRow?.license_number || ""
 
-  const resolvedTitle = activeLicense?.issuing_body
-    ? `Psicólogo/a (${activeLicense.issuing_body})`
-    : profile.specialty
-      ? `Especialista en ${profile.specialty}`
-      : "Psicólogo/a"
+  const resolvedTitle = resolvePractitionerTitle(
+    lookupSpecialty,
+    profile.specialty,
+    activeLicense?.issuing_body
+  )
 
   // Fetch patient data to hydrate F.P.V. general_data and default partner billing
   const { data: patientRow } = await supabase
@@ -154,7 +253,7 @@ export async function upsertClinicalRecordAction(input: unknown) {
     .eq("id", data.patient_id)
     .maybeSingle()
 
-  // 4. Encrypt sensitive health data (AES-256-GCM)
+  // 5. Encrypt sensitive health data (AES-256-GCM)
   const encryptedDiagnosis = encryptClinicalData(data.diagnosis_summary)
   const encryptedNotes = encryptClinicalData(data.clinical_notes)
 
@@ -172,7 +271,6 @@ export async function upsertClinicalRecordAction(input: unknown) {
     (rawInput.metadata as Record<string, unknown> | undefined) ??
     {}
 
-  const targetRecordId = (rawInput.record_id as string | undefined) || undefined
   const recordDate = new Date().toISOString().split("T")[0]
 
   // Hydrate general_data and practitioner_credentials for psychology records
@@ -247,19 +345,22 @@ export async function upsertClinicalRecordAction(input: unknown) {
 
   if (targetRecordId) {
     // --- UPDATE EXISTING RECORD ---
-    const { data: existingRecord } = await supabase
-      .from("clinical_records")
-      .select("is_paid")
-      .eq("id", targetRecordId)
-      .maybeSingle()
-
     const preservedIsPaid =
       existingRecord?.is_paid !== undefined
         ? Boolean(existingRecord.is_paid)
         : Boolean(data.is_paid)
 
+    // Preserve original practitioner_id unless an admin/director explicitly reassigns it
+    const resolvedPractitionerId = ADMIN_OR_DIRECTOR_ROLES.has(
+      (profile.role ?? "").trim().toUpperCase()
+    )
+      ? (rawInput.practitioner_id as string | undefined) ||
+        existingRecord?.practitioner_id ||
+        user.id
+      : existingRecord?.practitioner_id || user.id
+
     const updatePayload = {
-      practitioner_id: user.id,
+      practitioner_id: resolvedPractitionerId,
       specialty: data.specialty,
       service_type: serviceType,
       session_number: sessionNumber,
