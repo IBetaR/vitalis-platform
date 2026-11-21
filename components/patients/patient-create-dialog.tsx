@@ -1,8 +1,8 @@
 /**
  * @file patient-create-dialog.tsx
  * @description Dialog component for creating or updating patient records with existing-patient
- * document lookup & auto-fill, practitioner assignment, corporate partner assignment,
- * operational status toggle, confirmation alert, and full i18n translation integration.
+ * document lookup & auto-fill, multi-specialty practitioner assignment, corporate partner
+ * assignment, operational status toggle, confirmation alert, and full i18n integration.
  */
 
 "use client"
@@ -71,6 +71,32 @@ interface PatientCreateDialogProps {
   patientToEdit?: PatientItem | null
 }
 
+function mapProfileSpecialtyToFormSpecialty(
+  rawSpecialty?: string | null
+): Specialty {
+  const normalized = (rawSpecialty ?? "").trim().toUpperCase()
+  if (
+    normalized === "ODONTOLOGY" ||
+    normalized === "DENTISTRY" ||
+    normalized === "ODONTOLOGIST" ||
+    normalized === "DENTIST" ||
+    normalized === "ORTHODONTICS" ||
+    normalized === "ORTHODONTIST"
+  ) {
+    return Specialty.ODONTOLOGY
+  }
+  if (normalized === "PSYCHOLOGY" || normalized === "PSYCHOLOGIST") {
+    return Specialty.PSYCHOLOGY
+  }
+  if (normalized === "GENERAL_PRACTICE" || normalized === "PHYSICIAN") {
+    return Specialty.GENERAL_PRACTICE
+  }
+  if (normalized === "PEDIATRICS") return Specialty.PEDIATRICS
+  if (normalized === "PSYCHIATRY") return Specialty.PSYCHIATRY
+  if (normalized === "CONSULTANCY") return Specialty.CONSULTANCY
+  return Specialty.PSYCHOLOGY
+}
+
 export function PatientCreateDialog({
   isOpen,
   onClose,
@@ -82,6 +108,12 @@ export function PatientCreateDialog({
   const [isAdminOrHead, setIsAdminOrHead] = useState(false)
   const [practitioners, setPractitioners] = useState<PractitionerOption[]>([])
   const [partners, setPartners] = useState<PartnerOption[]>([])
+
+  // Practitioner / specialty default state
+  const [userDefaultSpecialty, setUserDefaultSpecialty] = useState<Specialty>(
+    Specialty.PSYCHOLOGY
+  )
+  const [specialtyTouched, setSpecialtyTouched] = useState(false)
 
   // Existing patient lookup & selection state (create mode)
   const [matchedPatient, setMatchedPatient] =
@@ -153,6 +185,7 @@ export function PatientCreateDialog({
     setMatchedPatient(null)
     setSelectedExistingPatientId(null)
     setServerError(null)
+    setSpecialtyTouched(false)
 
     reset({
       full_name: patientToEdit?.full_name || "",
@@ -198,6 +231,15 @@ export function PatientCreateDialog({
 
       setIsAdminOrHead(adminOrHead)
 
+      const mappedDefaultSpec = mapProfileSpecialtyToFormSpecialty(
+        profile?.specialty
+      )
+      setUserDefaultSpecialty(mappedDefaultSpec)
+
+      if (!patientToEdit) {
+        setValue("specialty", mappedDefaultSpec, { shouldValidate: true })
+      }
+
       const { data: partnersData } = await supabase
         .from("partner_organizations")
         .select("id, name, entity_type")
@@ -226,7 +268,7 @@ export function PatientCreateDialog({
     }
 
     fetchData()
-  }, [isOpen, patientToEdit, reset])
+  }, [isOpen, patientToEdit, reset, setValue])
 
   // Debounced lookup when Document Type / Document Number changes in create mode
   useEffect(() => {
@@ -289,6 +331,16 @@ export function PatientCreateDialog({
     )
     setValue("partner_id", match.partner_id || null)
     setValue("affiliation_code", match.affiliation_code || "")
+
+    // Keep the active/selected specialty (e.g., Odontology) so multi-specialty
+    // care assigns the existing patient to the current specialty without overwriting
+    // their primary specialty on `patients`.
+    const activeSpecialty = specialtyTouched
+      ? watch("specialty")
+      : userDefaultSpecialty
+    setValue("specialty", activeSpecialty as Specialty, {
+      shouldValidate: true,
+    })
   }
 
   const handleClearExistingSelection = () => {
@@ -443,7 +495,7 @@ export function PatientCreateDialog({
                           ? ` · Primary Specialty: ${matchedPatient.specialty}`
                           : ""}
                         . Select to auto-fill and assign to practitioner for the
-                        chosen specialty.
+                        selected specialty.
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -597,7 +649,9 @@ export function PatientCreateDialog({
                   {t("Patients.table.specialty")} *
                 </label>
                 <select
-                  {...register("specialty")}
+                  {...register("specialty", {
+                    onChange: () => setSpecialtyTouched(true),
+                  })}
                   className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                 >
                   <option value={Specialty.PSYCHOLOGY}>Psychology</option>

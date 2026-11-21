@@ -543,7 +543,7 @@
     "settings": "Configuración"
   },
   "Landing": {
-    "badge": "Gobernanza Clínica, Ética, Privacidad por Diseño y Trazabilidad Financiera",
+    "badge": "Gobernanza Clínica, Versatilidad, Privacidad por Diseño y Trazabilidad Financiera",
     "headline": "Gestión clínica multiespecialidad, informes trazables y facturación gobernada para equipos, instituciones y pacientes",
     "subheadline": "Coordina la atención interdisciplinaria, estandariza informes clínicos, gestiona liquidaciones multimoneda y facturación a socios corporativos, y protege cada historia clínica con RBAC, Row-Level Security y auditoría continua.",
     "ctaPrimary": "Ingresar a la Plataforma",
@@ -612,7 +612,7 @@
       },
       "adultPsychotherapy": {
         "title": "Psicoterapia y Salud Mental",
-        "description": "Atención clínica ética y continua enfocada en la regulación emocional, el bienestar psicológico y la evolución longitudinal."
+        "description": "Atención clínica versátil y continua enfocada en la regulación emocional, el bienestar psicológico y la evolución longitudinal."
       },
       "multiSpecialty": {
         "title": "Multiespecialidad y Facturación Multimoneda",
@@ -621,7 +621,7 @@
     },
     "highlights": {
       "sectionTitle": "Áreas de Práctica Clínica y Consultoría",
-      "sectionSubtitle": "Rigor clínico, gobernanza ética, documentación trazable y facturación flexible adaptada a distintos contextos sanitarios e institucionales.",
+      "sectionSubtitle": "Rigor clínico, gobernanza técnica, documentación trazable y facturación flexible adaptada a distintos contextos sanitarios e institucionales.",
       "clinical": {
         "title": "Infantil, Educativa y Neurodesarrollo",
         "description": "Atención y orientación especializada para niños, adolescentes, familias e instituciones educativas.",
@@ -832,7 +832,7 @@
   },
   "AuthPanel": {
     "badge": "Entorno Clínico Cifrado",
-    "headline": "Salud Integral, Ética y Gobernanza Clínica",
+    "headline": "Salud Integral, Versatilidad y Gobernanza Clínica",
     "subheadline": "Coordinación interdisciplinaria de pacientes, credenciales verificadas e historias clínicas trazables con privacidad por diseño.",
     "highlights": {
       "patientManagement": {

@@ -62,6 +62,8 @@ export function ClinicalRecordsTabs({
     filteredRecords[0] ||
     records[0]
 
+  console.log("active records: ", activeRecord)
+
   return (
     <div className="space-y-4">
       {/* Specialty Filter Bar */}

@@ -2,15 +2,17 @@
  * @file patient-workspace-tabs.tsx
  * @description Top-level tabbed switcher separating a patient's Multi-Specialty
  * Clinical History from the role-gated Dental & Orthodontics Suite, paired with
- * a contextual overview card explaining the active workspace view.
+ * a contextual overview card, specialty guardrails, and Suspense/skeleton
+ * loading states.
  */
 
 "use client"
 
-import { useState } from "react"
+import { Suspense, useMemo, useState, useTransition } from "react"
 import type { ClinicalRecordItem } from "@/lib/types/dashboard"
 import { ClinicalRecordsTabs } from "@/components/patients/clinical-records-tabs"
 import { OdontologyView } from "@/components/clinical/odontology-view"
+import { WorkspacePanelSkeleton } from "@/components/patients/patient-workspace-skeleton"
 import { FileText, Info, Smile } from "lucide-react"
 
 type PatientWorkspaceTab = "clinical_history" | "dental_suite"
@@ -22,6 +24,10 @@ export interface PatientWorkspaceTabsProps {
   practitionerName: string
   canViewDental: boolean
   canMutateDental: boolean
+  /** Whether psychology records may be displayed (false for non-admin odontologists). */
+  canViewPsychology?: boolean
+  /** Initial workspace tab (`"dental_suite"` or `"clinical_history"`). */
+  defaultTab?: PatientWorkspaceTab
   locale: "en" | "es"
   clinicalHistoryTitle: string
   totalRecordsLabel: string
@@ -35,15 +41,35 @@ export function PatientWorkspaceTabs({
   practitionerName,
   canViewDental,
   canMutateDental,
+  canViewPsychology = true,
+  defaultTab,
   locale,
   clinicalHistoryTitle,
   totalRecordsLabel,
   dentalTitle,
 }: PatientWorkspaceTabsProps) {
-  const [activeTab, setActiveTab] =
-    useState<PatientWorkspaceTab>("clinical_history")
+  const safeRecords = useMemo(() => {
+    if (canViewPsychology) return records
+    return records.filter(
+      (r) => String(r.specialty ?? "").toUpperCase() !== "PSYCHOLOGY"
+    )
+  }, [records, canViewPsychology])
+
+  const initialTab: PatientWorkspaceTab =
+    defaultTab ??
+    (canViewDental && !canViewPsychology ? "dental_suite" : "clinical_history")
+
+  const [activeTab, setActiveTab] = useState<PatientWorkspaceTab>(initialTab)
+  const [isPending, startTransition] = useTransition()
 
   const isEs = locale === "es"
+
+  const handleTabChange = (nextTab: PatientWorkspaceTab) => {
+    if (nextTab === activeTab) return
+    startTransition(() => {
+      setActiveTab(nextTab)
+    })
+  }
 
   // If the user does not have dental workspace access, render Clinical History directly
   if (!canViewDental) {
@@ -55,17 +81,23 @@ export function PatientWorkspaceTabs({
           </h2>
           <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
             {totalRecordsLabel}:{" "}
-            <strong className="ml-1 text-foreground">{records.length}</strong>
+            <strong className="ml-1 text-foreground">
+              {safeRecords.length}
+            </strong>
           </span>
         </div>
 
-        <ClinicalRecordsTabs
-          records={records}
-          patientId={patientId}
-          patientName={patientName}
-          practitionerName={practitionerName}
-          canMutateDental={false}
-        />
+        <Suspense
+          fallback={<WorkspacePanelSkeleton variant="clinical_history" />}
+        >
+          <ClinicalRecordsTabs
+            records={safeRecords}
+            patientId={patientId}
+            patientName={patientName}
+            practitionerName={practitionerName}
+            canMutateDental={false}
+          />
+        </Suspense>
       </div>
     )
   }
@@ -78,7 +110,7 @@ export function PatientWorkspaceTabs({
           role="tablist"
           aria-label={
             isEs
-              ? "Vistas Clínicas del Paciente"
+              ? "Vistas Clinicas del Paciente"
               : "Patient Clinical Workspaces"
           }
           className="flex flex-wrap items-center gap-2"
@@ -87,7 +119,7 @@ export function PatientWorkspaceTabs({
             type="button"
             role="tab"
             aria-selected={activeTab === "clinical_history"}
-            onClick={() => setActiveTab("clinical_history")}
+            onClick={() => handleTabChange("clinical_history")}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm ${
               activeTab === "clinical_history"
                 ? "bg-primary text-primary-foreground shadow-sm"
@@ -103,7 +135,7 @@ export function PatientWorkspaceTabs({
                   : "bg-background text-foreground"
               }`}
             >
-              {records.length}
+              {safeRecords.length}
             </span>
           </button>
 
@@ -111,7 +143,7 @@ export function PatientWorkspaceTabs({
             type="button"
             role="tab"
             aria-selected={activeTab === "dental_suite"}
-            onClick={() => setActiveTab("dental_suite")}
+            onClick={() => handleTabChange("dental_suite")}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm ${
               activeTab === "dental_suite"
                 ? "bg-primary text-primary-foreground shadow-sm"
@@ -127,20 +159,14 @@ export function PatientWorkspaceTabs({
                   : "bg-background text-foreground"
               }`}
             >
-              {canMutateDental
-                ? isEs
-                  ? "CRUD"
-                  : "CRUD"
-                : isEs
-                  ? "Lectura"
-                  : "Read-Only"}
+              {canMutateDental ? "CRUD" : isEs ? "Lectura" : "Read-Only"}
             </span>
           </button>
         </div>
 
         <span className="inline-flex w-fit items-center rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
           {totalRecordsLabel}:{" "}
-          <strong className="ml-1 text-foreground">{records.length}</strong>
+          <strong className="ml-1 text-foreground">{safeRecords.length}</strong>
         </span>
       </div>
 
@@ -151,13 +177,17 @@ export function PatientWorkspaceTabs({
           <div className="space-y-1">
             <p className="font-semibold text-foreground">
               {isEs
-                ? "Historial Clínico Multi-Especialidad"
-                : "Multi-Specialty Clinical History"}
+                ? "Historial Clinico por Especialidad"
+                : "Specialty Clinical History"}
             </p>
             <p className="text-muted-foreground">
               {isEs
-                ? "Consulta, filtra por especialidad y audita todas las evoluciones, informes psicológicos, consultas médicas y registros de facturación emitidos para este paciente."
-                : "Browse, filter by specialty, and audit all session evolutions, psychological reports, medical consultations, and billing records issued for this patient."}
+                ? canViewPsychology
+                  ? "Consulta, filtra por especialidad y audita todas las evoluciones, informes psicologicos, consultas medicas y registros de facturacion emitidos para este paciente."
+                  : "Consulta y audita las evoluciones y registros clinicos habilitados para tu especialidad en este paciente."
+                : canViewPsychology
+                  ? "Browse, filter by specialty, and audit all session evolutions, psychological reports, medical consultations, and billing records issued for this patient."
+                  : "Browse and audit the session evolutions and clinical records authorized for your specialty on this patient."}
             </p>
           </div>
         ) : (
@@ -166,17 +196,17 @@ export function PatientWorkspaceTabs({
               <p className="font-semibold text-foreground">{dentalTitle}</p>
               <p className="text-muted-foreground">
                 {isEs
-                  ? "Gestiona el odontograma interactivo FDI, compara cambios entre sesiones, completa estudios cefalométricos de ortodoncia (Ricketts/McNamara/VTO) y emite consentimientos con firma SHA-256 y presupuestos."
+                  ? "Gestiona el odontograma interactivo FDI, compara cambios entre sesiones, completa estudios cefalometricos de ortodoncia (Ricketts/McNamara/VTO) y emite consentimientos con firma SHA-256 y presupuestos."
                   : "Chart the interactive FDI odontogram, compare longitudinal session deltas, complete orthodontic cephalometric workups (Ricketts/McNamara/VTO), and issue SHA-256 signed consents and treatment quotes."}
               </p>
             </div>
             <span className="w-fit shrink-0 rounded-full border bg-background px-3 py-1 text-xs font-semibold text-foreground">
               {canMutateDental
                 ? isEs
-                  ? "Edición y Registro Habilitados"
+                  ? "Edicion y Registro Habilitados"
                   : "Full CRUD Enabled"
                 : isEs
-                  ? "Solo Lectura (Auditoría)"
+                  ? "Solo Lectura (Auditoria)"
                   : "Read-Only Audit"}
             </span>
           </div>
@@ -184,15 +214,21 @@ export function PatientWorkspaceTabs({
       </div>
 
       {/* Active Tab Panel */}
-      {activeTab === "clinical_history" ? (
+      {isPending ? (
+        <WorkspacePanelSkeleton variant={activeTab} />
+      ) : activeTab === "clinical_history" ? (
         <div role="tabpanel">
-          <ClinicalRecordsTabs
-            records={records}
-            patientId={patientId}
-            patientName={patientName}
-            practitionerName={practitionerName}
-            canMutateDental={canMutateDental}
-          />
+          <Suspense
+            fallback={<WorkspacePanelSkeleton variant="clinical_history" />}
+          >
+            <ClinicalRecordsTabs
+              records={safeRecords}
+              patientId={patientId}
+              patientName={patientName}
+              practitionerName={practitionerName}
+              canMutateDental={canMutateDental}
+            />
+          </Suspense>
         </div>
       ) : (
         <section
@@ -200,13 +236,17 @@ export function PatientWorkspaceTabs({
           aria-label={dentalTitle}
           className="w-full rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
         >
-          <OdontologyView
-            patientId={patientId}
-            patientName={patientName}
-            practitionerName={practitionerName}
-            canMutate={canMutateDental}
-            locale={locale}
-          />
+          <Suspense
+            fallback={<WorkspacePanelSkeleton variant="dental_suite" />}
+          >
+            <OdontologyView
+              patientId={patientId}
+              patientName={patientName}
+              practitionerName={practitionerName}
+              canMutate={canMutateDental}
+              locale={locale}
+            />
+          </Suspense>
         </section>
       )}
     </div>
