@@ -42,7 +42,8 @@ export interface AuditEventInput {
 }
 
 export function isSystemAdminActor(
-  actor: Pick<ActorContext, "role" | "is_active">
+  actor: Pick<ActorContext, "role" | "is_active"> &
+    Partial<Pick<ActorContext, "id" | "is_department_head">>
 ): boolean {
   return (
     Boolean(actor.is_active) &&
