@@ -1,6 +1,6 @@
 /**
  * @file dashboard-server.ts
- * @description Server-side data fetching for dashboard and clinical records, 
+ * @description Server-side data fetching for dashboard and clinical records,
  * supporting enterprise B2B partner attributes, multi-currency records, and specialized service types.
  */
 
@@ -53,12 +53,19 @@ interface RawRecordRow {
 
 export async function getDashboardData(
   userId: string,
-  userRole: UserRole
+  userRole: UserRole,
+  options?: { isDepartmentHead?: boolean }
 ): Promise<DashboardData> {
   const supabase = await createClient()
+  const normalizedRole = String(userRole ?? "")
+    .trim()
+    .toUpperCase()
 
   const isAdminOrDirector =
-    userRole === "SYSTEM_ADMIN" || userRole === "CLINICAL_DIRECTOR"
+    normalizedRole === "SYSTEM_ADMIN" ||
+    normalizedRole === "CLINICAL_DIRECTOR" ||
+    normalizedRole === "AUDITOR" ||
+    Boolean(options?.isDepartmentHead)
 
   // 1. Fetch active patients based on role permissions
   let patientsData: RawPatientRow[] = []

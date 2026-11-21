@@ -128,6 +128,13 @@
     "recentRecordsTitle": "Recent Clinical Records",
     "noRecords": "No recent clinical records found.",
     "noPatients": "No patients registered in this view.",
+    "defaultSpecialistName": "Specialist",
+    "sessionBadge": "{patient} (Session #{session})",
+    "financialSection": {
+      "loading": "Loading your financial ledger, earnings, and payment audit...",
+      "title": "My Financial Ledger, Earnings & Payment Audit",
+      "subtitle": "Review your settled currency balances, daily/weekly/monthly earnings, pending payments, and transaction references."
+    },
     "recordInspector": {
       "title": "Clinical Record Inspector",
       "subtitle": "Select a record to review structured reports, session notes, and payment status.",

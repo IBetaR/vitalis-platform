@@ -28,18 +28,25 @@ export default async function DashboardPage() {
     redirect("/login")
   }
 
+  const normalizedRole = String(currentUser.role ?? "")
+    .trim()
+    .toUpperCase()
+
   // Route patient portal accounts away from clinical practitioner views
-  if (currentUser.role === "PATIENT") {
+  if (normalizedRole === "PATIENT") {
     redirect("/dashboard/portal")
   }
 
-  const data = await getDashboardData(currentUser.id, currentUser.role)
-
+  const isDepartmentHead = Boolean(currentUser.is_department_head)
   const hasExecutiveAccess =
-    currentUser.role === "SYSTEM_ADMIN" ||
-    currentUser.role === "CLINICAL_DIRECTOR" ||
-    currentUser.role === "AUDITOR" ||
-    currentUser.is_department_head === true
+    normalizedRole === "SYSTEM_ADMIN" ||
+    normalizedRole === "CLINICAL_DIRECTOR" ||
+    normalizedRole === "AUDITOR" ||
+    isDepartmentHead
+
+  const data = await getDashboardData(currentUser.id, currentUser.role, {
+    isDepartmentHead,
+  })
 
   return (
     <div className="flex flex-col pb-10">

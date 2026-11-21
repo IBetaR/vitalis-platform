@@ -7,7 +7,7 @@
  * ledger/earnings analytics, and quick actions.
  */
 
-import { useEffect, useMemo, useState } from "react"
+import { Suspense, useEffect, useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Sparkles } from "lucide-react"
 import { StatsGrid } from "@/components/dashboard/stats-grid"
@@ -16,6 +16,7 @@ import { PatientsListPanel } from "@/components/dashboard/patients-list-panel"
 import { QuickActions } from "@/components/dashboard/quick-actions"
 import { ClinicalRecordViewer } from "@/components/dashboard/clinical-record-viewer"
 import { ProfileFinancialAnalytics } from "@/components/dashboard/profile-financial-analytics"
+import { FinancialAnalyticsSkeleton } from "@/components/dashboard/specialist-dashboard-skeleton"
 import { getProfileFinancialDataAction } from "@/app/actions/financial-profile"
 import { cn } from "@/lib/utils"
 import type { User } from "@/lib/types/user"
@@ -53,17 +54,19 @@ export function SpecialistDashboardView({
     )
   }, [specialistRecords, selectedRecordId])
 
+  const hasInitialFinancials = Boolean(initialLedgers && initialTransactions)
+
   const [ledgers, setLedgers] = useState<LedgerBalanceItem[]>(
     initialLedgers ?? []
   )
   const [transactions, setTransactions] = useState<ProfileTransactionItem[]>(
     initialTransactions ?? []
   )
-  const [loadingFinancials, setLoadingFinancials] = useState<boolean>(
-    !initialLedgers || !initialTransactions
-  )
+  const [loadingFinancials, setLoadingFinancials] =
+    useState<boolean>(!hasInitialFinancials)
 
   useEffect(() => {
+    if (hasInitialFinancials) return
     let active = true
 
     async function loadSpecialistFinancials() {
@@ -89,9 +92,9 @@ export function SpecialistDashboardView({
     return () => {
       active = false
     }
-  }, [user.id])
+  }, [hasInitialFinancials, user.id])
 
-  const displayName = user.full_name || user.name || "Specialist"
+  const displayName = user.full_name || user.name || t("defaultSpecialistName")
 
   return (
     <div className="flex flex-col gap-6">
@@ -124,18 +127,20 @@ export function SpecialistDashboardView({
       <StatsGrid kpis={data.kpis} />
 
       {/* Own Financial Ledger, Period Earnings & Payment Audit */}
-      {loadingFinancials ? (
-        <div className="rounded-xl border bg-card p-6 text-center text-xs text-muted-foreground">
-          Loading your financial ledger, earnings, and payment audit...
-        </div>
-      ) : (
-        <ProfileFinancialAnalytics
-          ledgers={ledgers}
-          transactions={transactions}
-          title="My Financial Ledger, Earnings & Payment Audit"
-          subtitle="Review your settled currency balances, daily/weekly/monthly earnings, pending payments, and transaction references."
-        />
-      )}
+      <Suspense fallback={<FinancialAnalyticsSkeleton />}>
+        {loadingFinancials ? (
+          <div aria-label={t("financialSection.loading")} className="space-y-3">
+            <FinancialAnalyticsSkeleton />
+          </div>
+        ) : (
+          <ProfileFinancialAnalytics
+            ledgers={ledgers}
+            transactions={transactions}
+            title={t("financialSection.title")}
+            subtitle={t("financialSection.subtitle")}
+          />
+        )}
+      </Suspense>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <PatientsListPanel
@@ -178,7 +183,10 @@ export function SpecialistDashboardView({
                         : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
                     )}
                   >
-                    {rec.patient} (Session #{rec.session})
+                    {t("sessionBadge", {
+                      patient: rec.patient,
+                      session: rec.session,
+                    })}
                   </button>
                 )
               })}

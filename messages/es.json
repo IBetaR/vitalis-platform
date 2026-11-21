@@ -128,6 +128,13 @@
     "recentRecordsTitle": "Registros Clínicos Recientes",
     "noRecords": "No se encontraron registros clínicos recientes.",
     "noPatients": "No hay pacientes registrados en esta vista.",
+    "defaultSpecialistName": "Especialista",
+    "sessionBadge": "{patient} (Sesión #{session})",
+    "financialSection": {
+      "loading": "Cargando tu libro contable, ingresos y auditoría de pagos...",
+      "title": "Mi Libro Contable, Ingresos y Auditoría de Pagos",
+      "subtitle": "Consulta tus saldos liquidados por moneda, ingresos diarios/semanales/mensuales, pagos pendientes y referencias de transacciones."
+    },
     "recordInspector": {
       "title": "Inspector de Registros Clínicos",
       "subtitle": "Selecciona un registro para revisar informes estructurados, notas de sesión y estado de pago.",

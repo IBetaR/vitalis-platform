@@ -41,13 +41,30 @@ export function AdminDashboardView({
 }: AdminDashboardViewProps) {
   const t = useTranslations("Dashboard")
 
+  const normalizedRole = String(user.role ?? "")
+    .trim()
+    .toUpperCase()
+
+  const canViewGlobalFinancials =
+    normalizedRole === "SYSTEM_ADMIN" ||
+    normalizedRole === "CLINICAL_DIRECTOR" ||
+    normalizedRole === "FINANCE_ADMIN" ||
+    normalizedRole === "AUDITOR" ||
+    Boolean(user.is_department_head)
+
   const psychologyRecords = useMemo(
-    () => data.recent_records.filter((r) => r.specialty === "PSYCHOLOGY"),
+    () =>
+      data.recent_records.filter(
+        (r) => String(r.specialty ?? "").toUpperCase() === "PSYCHOLOGY"
+      ),
     [data.recent_records]
   )
 
   const psychologyPatients = useMemo(
-    () => data.patients.filter((p) => p.specialty === "PSYCHOLOGY"),
+    () =>
+      data.patients.filter(
+        (p) => String(p.specialty ?? "").toUpperCase() === "PSYCHOLOGY"
+      ),
     [data.patients]
   )
 
@@ -67,6 +84,11 @@ export function AdminDashboardView({
   const [financialScope, setFinancialScope] = useState<"personal" | "global">(
     "personal"
   )
+  const effectiveScope: "personal" | "global" =
+    canViewGlobalFinancials && financialScope === "global"
+      ? "global"
+      : "personal"
+
   const [ledgers, setLedgers] = useState<LedgerBalanceItem[]>(
     initialLedgers ?? []
   )
@@ -84,8 +106,8 @@ export function AdminDashboardView({
       setLoadingFinancials(true)
       try {
         const res = await getProfileFinancialDataAction({
-          targetProfileId: financialScope === "personal" ? user.id : undefined,
-          scopeAll: financialScope === "global",
+          targetProfileId: effectiveScope === "personal" ? user.id : undefined,
+          scopeAll: effectiveScope === "global",
         })
         if (!active) return
         setLedgers(res.ledgers)
@@ -103,9 +125,9 @@ export function AdminDashboardView({
     return () => {
       active = false
     }
-  }, [financialScope, user.id])
+  }, [effectiveScope, user.id])
 
-  const defaultTab = user.role === "AUDITOR" ? "audits" : "overview"
+  const defaultTab = normalizedRole === "AUDITOR" ? "audits" : "overview"
   const displayName = user.full_name || user.name || "Specialist"
 
   return (
@@ -226,7 +248,7 @@ export function AdminDashboardView({
             <div className="text-xs text-muted-foreground">
               Viewing:{" "}
               <strong className="font-semibold text-foreground">
-                {financialScope === "personal"
+                {effectiveScope === "personal"
                   ? `${displayName} (My Ledger & Earnings)`
                   : "All Institution Ledgers & Transactions"}
               </strong>
@@ -237,25 +259,27 @@ export function AdminDashboardView({
                 onClick={() => setFinancialScope("personal")}
                 className={cn(
                   "rounded-md px-3 py-1 font-medium transition-colors",
-                  financialScope === "personal"
+                  effectiveScope === "personal"
                     ? "bg-emerald-600 text-white shadow-2xs"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 My Ledger
               </button>
-              <button
-                type="button"
-                onClick={() => setFinancialScope("global")}
-                className={cn(
-                  "rounded-md px-3 py-1 font-medium transition-colors",
-                  financialScope === "global"
-                    ? "bg-emerald-600 text-white shadow-2xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Institution All
-              </button>
+              {canViewGlobalFinancials && (
+                <button
+                  type="button"
+                  onClick={() => setFinancialScope("global")}
+                  className={cn(
+                    "rounded-md px-3 py-1 font-medium transition-colors",
+                    effectiveScope === "global"
+                      ? "bg-emerald-600 text-white shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Institution All
+                </button>
+              )}
             </div>
           </div>
 
@@ -268,7 +292,7 @@ export function AdminDashboardView({
               ledgers={ledgers}
               transactions={transactions}
               title={
-                financialScope === "personal"
+                effectiveScope === "personal"
                   ? `My Financial Ledger & Earnings (${displayName})`
                   : "Institutional Financial Ledger & Payment Audit"
               }
