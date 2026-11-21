@@ -7,19 +7,13 @@
 
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { requireActiveActor } from "@/lib/auth/server-guard"
+import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import type {
   LedgerBalanceItem,
   PersistedTransactionMetadata,
   ProfileTransactionItem,
 } from "@/lib/types/financial-analytics"
-
-const GLOBAL_FINANCIAL_ROLES = new Set([
-  "SYSTEM_ADMIN",
-  "CLINICAL_DIRECTOR",
-  "FINANCE_ADMIN",
-  "AUDITOR",
-])
 
 export async function getProfileFinancialDataAction(options?: {
   targetProfileId?: string
@@ -30,27 +24,23 @@ export async function getProfileFinancialDataAction(options?: {
   profileId: string
   isGlobalView: boolean
 }> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
+  const { supabase, actor } = await requireActiveActor()
 
-  if (authError || !user) {
-    throw new Error("Unauthorized: active session required.")
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle()
+  const normalizedRole = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
+  const hasInstitutionalFinancialAccess =
+    hasExecutiveClinicalAccess(actor) ||
+    normalizedRole === "FINANCE_ADMIN" ||
+    normalizedRole === "AUDITOR"
 
   const canViewAll =
-    Boolean(options?.scopeAll) &&
-    Boolean(profile?.role && GLOBAL_FINANCIAL_ROLES.has(String(profile.role)))
+    Boolean(options?.scopeAll) && hasInstitutionalFinancialAccess
 
-  const effectiveOwnerId = options?.targetProfileId || user.id
+  // Non-privileged actors can only inspect their own ledger & transactions
+  const effectiveOwnerId = hasInstitutionalFinancialAccess
+    ? options?.targetProfileId || actor.id
+    : actor.id
 
   let ledgersQuery = supabase
     .from("financial_ledgers")

@@ -1,15 +1,16 @@
 /**
  * @file dental-consents.ts
  * @description Server actions for creating and signing dental informed consents
- * with deterministic SHA-256 integrity hashing and PII encryption support.
+ * with deterministic SHA-256 integrity hashing, RBAC/specialty guards, and PII encryption support.
  */
 
 "use server"
 
 import { createHash } from "node:crypto"
 import { revalidatePath } from "next/cache"
-import { createClient } from "@/lib/supabase/server"
 import { signInformedConsentSchema } from "@/lib/schemas/dental"
+import { requireDomainOperation } from "@/lib/auth/server-guard"
+import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import type { DentalInformedConsent } from "@/lib/types/dental"
 import type { DentalActionResult } from "@/app/actions/dental-records"
 
@@ -30,22 +31,49 @@ export async function signDentalInformedConsentAction(
     }
   }
 
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const values = parsed.data
 
-  if (!user) {
-    return { success: false, error: "Unauthorized" }
+  let supabase: Awaited<ReturnType<typeof requireDomainOperation>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireDomainOperation>>["actor"]
+
+  try {
+    const auth = await requireDomainOperation("DENTAL_SUITE", "create", {
+      ownerPractitionerId: null,
+      isAssignedToPatient: true,
+      recordSpecialty: "DENTISTRY",
+    })
+    supabase = auth.supabase
+    actor = auth.actor
+
+    if (!hasExecutiveClinicalAccess(actor)) {
+      const { data: assignment } = await supabase
+        .from("patient_assignments")
+        .select("id")
+        .eq("patient_id", values.patientId)
+        .eq("practitioner_id", actor.id)
+        .maybeSingle()
+
+      if (!assignment) {
+        return {
+          success: false,
+          error:
+            "Forbidden: You must be assigned to this patient or have dental/executive access to sign informed consents.",
+        }
+      }
+    }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
   }
 
-  const values = parsed.data
   const signedAt = values.giveConsent ? new Date().toISOString() : null
 
   const canonicalPayload = JSON.stringify({
     dentalRecordId: values.dentalRecordId,
     patientId: values.patientId,
-    practitionerId: user.id,
+    practitionerId: actor.id,
     treatmentPlace: values.treatmentPlace,
     patientName: values.patientName,
     identificationNumber: values.identificationNumber,
@@ -71,7 +99,7 @@ export async function signDentalInformedConsentAction(
     .insert({
       dental_record_id: values.dentalRecordId,
       patient_id: values.patientId,
-      practitioner_id: user.id,
+      practitioner_id: actor.id,
       treatment_place: values.treatmentPlace,
       patient_name: values.patientName,
       identification_number: values.identificationNumber,

@@ -7,8 +7,15 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { createClient } from "@/lib/supabase/server"
 import { createDentalQuoteSchema } from "@/lib/schemas/dental"
+import {
+  requireActiveActor,
+  requireDomainOperation,
+} from "@/lib/auth/server-guard"
+import {
+  resolveCrudScope,
+  hasExecutiveClinicalAccess,
+} from "@/lib/auth/permissions"
 import type { DentalTreatmentQuote } from "@/lib/types/dental"
 import type { DentalActionResult } from "@/app/actions/dental-records"
 
@@ -24,13 +31,43 @@ function round2(value: number): number {
 export async function listDentalQuotesByPatientAction(
   patientId: string
 ): Promise<DentalActionResult<DentalTreatmentQuote[]>> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
 
-  if (!user) {
-    return { success: false, error: "Unauthorized" }
+  try {
+    const auth = await requireActiveActor()
+    supabase = auth.supabase
+    actor = auth.actor
+
+    const isExecutive = hasExecutiveClinicalAccess(actor)
+    let isAssignedToPatient = isExecutive
+    if (!isExecutive) {
+      const { data: assignment } = await supabase
+        .from("patient_assignments")
+        .select("id")
+        .eq("patient_id", patientId)
+        .eq("practitioner_id", actor.id)
+        .maybeSingle()
+      isAssignedToPatient = Boolean(assignment)
+    }
+
+    const scope = resolveCrudScope(actor, "DENTAL_SUITE", {
+      isAssignedToPatient,
+      recordSpecialty: "DENTISTRY",
+    })
+
+    if (!scope.canView) {
+      return {
+        success: false,
+        error:
+          "Forbidden: Insufficient permissions to view dental treatment quotes.",
+      }
+    }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
   }
 
   const { data, error } = await supabase
@@ -89,16 +126,43 @@ export async function createDentalTreatmentQuoteAction(
     }
   }
 
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const values = parsed.data
 
-  if (!user) {
-    return { success: false, error: "Unauthorized" }
+  let supabase: Awaited<ReturnType<typeof requireDomainOperation>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireDomainOperation>>["actor"]
+
+  try {
+    const auth = await requireDomainOperation("DENTAL_SUITE", "create", {
+      ownerPractitionerId: null,
+      isAssignedToPatient: true,
+      recordSpecialty: "DENTISTRY",
+    })
+    supabase = auth.supabase
+    actor = auth.actor
+
+    if (!hasExecutiveClinicalAccess(actor)) {
+      const { data: assignment } = await supabase
+        .from("patient_assignments")
+        .select("id")
+        .eq("patient_id", values.patientId)
+        .eq("practitioner_id", actor.id)
+        .maybeSingle()
+
+      if (!assignment) {
+        return {
+          success: false,
+          error:
+            "Forbidden: You must be assigned to this patient or have dental/executive access to create quotes.",
+        }
+      }
+    }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
   }
 
-  const values = parsed.data
   const isCorporate = Boolean(values.isCorporateBilling && values.partnerId)
 
   let grossAmount = 0
@@ -144,7 +208,7 @@ export async function createDentalTreatmentQuoteAction(
       quote_number: quoteNumber,
       dental_record_id: values.dentalRecordId,
       patient_id: values.patientId,
-      practitioner_id: user.id,
+      practitioner_id: actor.id,
       partner_id: isCorporate ? values.partnerId : null,
       is_corporate_billing: isCorporate,
       currency: values.currency,
@@ -204,13 +268,18 @@ export async function settleQuoteItemAction(
   quoteItemId: string,
   patientId: string
 ): Promise<DentalActionResult<{ transactionId: string }>> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
 
-  if (!user) {
-    return { success: false, error: "Unauthorized" }
+  try {
+    const auth = await requireActiveActor()
+    supabase = auth.supabase
+    actor = auth.actor
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
   }
 
   const { data: item, error: itemError } = await supabase
@@ -231,12 +300,38 @@ export async function settleQuoteItemAction(
     partner_id: string | null
   }
 
+  const isExecutive = hasExecutiveClinicalAccess(actor)
+  let isAssignedToPatient = isExecutive
+  if (!isExecutive) {
+    const { data: assignment } = await supabase
+      .from("patient_assignments")
+      .select("id")
+      .eq("patient_id", patientId)
+      .eq("practitioner_id", actor.id)
+      .maybeSingle()
+    isAssignedToPatient = Boolean(assignment)
+  }
+
+  const billingScope = resolveCrudScope(actor, "BILLING", {
+    ownerPractitionerId: quote.practitioner_id,
+    isAssignedToPatient,
+    recordSpecialty: "DENTISTRY",
+  })
+
+  if (!billingScope.canCreate && !billingScope.canUpdate) {
+    return {
+      success: false,
+      error:
+        "Forbidden: Insufficient permissions to settle dental quote items.",
+    }
+  }
+
   const amountToSettle = Number(item.line_total)
 
   const { data: txRow, error: txError } = await supabase
     .from("financial_transactions")
     .insert({
-      practitioner_id: quote.practitioner_id || user.id,
+      practitioner_id: quote.practitioner_id || actor.id,
       service_type: "DENTAL_PROCEDURE",
       reference_id: item.id,
       amount: amountToSettle,

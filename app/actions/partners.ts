@@ -5,8 +5,13 @@
 
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { requireActiveActor } from "@/lib/auth/server-guard"
+import {
+  resolveCrudScope,
+  hasExecutiveClinicalAccess,
+  type ActorContext,
+} from "@/lib/auth/permissions"
 
 interface UpsertPartnerInput {
   id?: string
@@ -26,16 +31,27 @@ interface UpsertPartnerInput {
   is_active?: boolean
 }
 
+function hasPartnerOrBatchBillingPrivileges(actor: ActorContext): boolean {
+  const role = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
+  return hasExecutiveClinicalAccess(actor) || role === "FINANCE_ADMIN"
+}
+
 export async function upsertPartnerAction(input: UpsertPartnerInput) {
-  const supabase = await createClient()
+  const { supabase, actor } = await requireActiveActor()
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
+  const scope = resolveCrudScope(actor, "BILLING", {
+    isAssignedToPatient: true,
+  })
 
-  if (authError || !user) {
-    throw new Error("Unauthorized session.")
+  if (
+    !hasPartnerOrBatchBillingPrivileges(actor) &&
+    !(input.id ? scope.canUpdate : scope.canCreate)
+  ) {
+    throw new Error(
+      "Forbidden: Executive, department head, or finance privileges required to manage partner organizations."
+    )
   }
 
   if (input.id) {
@@ -75,7 +91,13 @@ export async function generateBatchInvoiceAction(
   partnerId: string,
   dueDate: string
 ) {
-  const supabase = await createClient()
+  const { supabase, actor } = await requireActiveActor()
+
+  if (!hasPartnerOrBatchBillingPrivileges(actor)) {
+    throw new Error(
+      "Forbidden: Executive, department head, or finance privileges required to generate batch invoices."
+    )
+  }
 
   // Execute atomic PostgreSQL RPC function with row locking (FOR UPDATE)
   const { data: invoiceNumber, error } = await supabase.rpc(

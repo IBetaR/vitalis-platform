@@ -13,6 +13,11 @@ import {
   type SupabaseClient,
 } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
+import { requireActiveActor } from "@/lib/auth/server-guard"
+import {
+  resolveCrudScope,
+  hasExecutiveClinicalAccess,
+} from "@/lib/auth/permissions"
 import {
   calculateInvoiceAmounts,
   normalizeCountryCode,
@@ -73,12 +78,6 @@ export interface GenerateTransactionInvoiceInput {
   dueDate?: string | null
 }
 
-const PRIVILEGED_ROLES = new Set([
-  "SYSTEM_ADMIN",
-  "CLINICAL_DIRECTOR",
-  "FINANCE_ADMIN",
-])
-
 function createServiceRoleClient(): SupabaseClient<any> | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -93,33 +92,28 @@ async function authorizeLedgerWrite(options?: {
   targetPractitionerId?: string | null
   requirePrivilegedRole?: boolean
 }) {
-  const supabase = await createClient()
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
+  const { supabase, actor } = await requireActiveActor()
+  const normalizedRole = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
 
-  if (authError || !user) {
-    throw new Error("Unauthorized: active session required.")
-  }
+  const isExecutiveOrFinance =
+    hasExecutiveClinicalAccess(actor) || normalizedRole === "FINANCE_ADMIN"
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle()
-
-  const role = profile?.role as string | undefined
-  const isPrivileged = Boolean(role && PRIVILEGED_ROLES.has(role))
-
-  if (options?.requirePrivilegedRole && !isPrivileged) {
+  if (options?.requirePrivilegedRole && !isExecutiveOrFinance) {
     throw new Error("Forbidden: finance or admin privileges required.")
   }
 
+  const billingScope = resolveCrudScope(actor, "BILLING", {
+    ownerPractitionerId: options?.targetPractitionerId ?? null,
+    isAssignedToPatient: true,
+  })
+
   if (
-    !isPrivileged &&
+    !isExecutiveOrFinance &&
     options?.targetPractitionerId &&
-    options.targetPractitionerId !== user.id
+    options.targetPractitionerId !== actor.id &&
+    !billingScope.canUpdate
   ) {
     throw new Error("Forbidden: insufficient privileges for this practitioner.")
   }
@@ -128,9 +122,9 @@ async function authorizeLedgerWrite(options?: {
     createServiceRoleClient() ?? (supabase as unknown as SupabaseClient<any>)
 
   return {
-    userId: user.id,
-    role,
-    isPrivileged,
+    userId: actor.id,
+    role: actor.role,
+    isPrivileged: isExecutiveOrFinance,
     writeClient,
   }
 }
@@ -545,7 +539,6 @@ export async function generateTransactionInvoiceAction(
     )
   }
 
-  // Enforce uniqueness: reuse existing invoice if one already exists for this transaction
   const existingInvoice = await findExistingInvoiceForTransaction(
     writeClient,
     tx.id,

@@ -8,8 +8,15 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { createClient } from "@/lib/supabase/server"
 import { dentalRecordUpsertSchema } from "@/lib/schemas/dental"
+import {
+  requireActiveActor,
+  requireDomainOperation,
+} from "@/lib/auth/server-guard"
+import {
+  resolveCrudScope,
+  hasExecutiveClinicalAccess,
+} from "@/lib/auth/permissions"
 import type {
   DentalFacialAnalysis,
   DentalFacialType,
@@ -27,60 +34,6 @@ export interface DentalActionResult<T = unknown> {
   error?: string
 }
 
-const PRIVILEGED_ROLES = new Set([
-  "SYSTEM_ADMIN",
-  "CLINICAL_DIRECTOR",
-  "FINANCE_ADMIN",
-  "AUDITOR",
-])
-
-async function requireAuthenticatedPractitioner() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
-
-  if (authError || !user) {
-    return {
-      supabase,
-      user: null,
-      profile: null,
-      error: "Unauthorized: active session required",
-    }
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("id, role, specialty, is_active")
-    .eq("id", user.id)
-    .single()
-
-  if (profileError || !profile || !profile.is_active) {
-    return {
-      supabase,
-      user,
-      profile: null,
-      error: "Forbidden: inactive or missing profile",
-    }
-  }
-
-  return { supabase, user, profile, error: null }
-}
-
-function canAccessPatientRecord(
-  profileRole: string,
-  userId: string,
-  recordPractitionerId: string,
-  isAssigned: boolean
-): boolean {
-  return (
-    PRIVILEGED_ROLES.has(profileRole) ||
-    recordPractitionerId === userId ||
-    isAssigned
-  )
-}
-
 /**
  * Fetches a master dental/orthodontic record along with its 1:1 sub-analyses
  * and informed consents for a patient.
@@ -91,10 +44,18 @@ function canAccessPatientRecord(
 export async function getDentalRecordByPatientAction(
   patientId: string
 ): Promise<DentalActionResult<DentalRecord | null>> {
-  const { supabase, user, profile, error } =
-    await requireAuthenticatedPractitioner()
-  if (error || !user || !profile) {
-    return { success: false, error: error ?? "Unauthorized" }
+  let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
+
+  try {
+    const auth = await requireActiveActor()
+    supabase = auth.supabase
+    actor = auth.actor
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
   }
 
   const { data: record, error: recError } = await supabase
@@ -113,21 +74,28 @@ export async function getDentalRecordByPatientAction(
     return { success: true, data: null }
   }
 
-  const { data: assignment } = await supabase
-    .from("patient_assignments")
-    .select("id")
-    .eq("patient_id", patientId)
-    .eq("practitioner_id", user.id)
-    .maybeSingle()
+  const isExecutive = hasExecutiveClinicalAccess(actor)
+  let isAssignedToPatient = isExecutive
+  if (!isExecutive) {
+    const { data: assignment } = await supabase
+      .from("patient_assignments")
+      .select("id")
+      .eq("patient_id", patientId)
+      .eq("practitioner_id", actor.id)
+      .maybeSingle()
+    isAssignedToPatient = Boolean(assignment)
+  }
 
-  if (
-    !canAccessPatientRecord(
-      profile.role,
-      user.id,
-      record.practitioner_id,
-      Boolean(assignment)
-    )
-  ) {
+  const domain =
+    record.specialty === "ORTHODONTICS" ? "ORTHODONTICS_SUITE" : "DENTAL_SUITE"
+
+  const scope = resolveCrudScope(actor, domain, {
+    ownerPractitionerId: record.practitioner_id,
+    isAssignedToPatient,
+    recordSpecialty: record.specialty ?? "DENTISTRY",
+  })
+
+  if (!scope.canView) {
     return {
       success: false,
       error: "Forbidden: insufficient access to patient dental record",
@@ -212,17 +180,76 @@ export async function upsertDentalRecordAction(
     }
   }
 
-  const { supabase, user, profile, error } =
-    await requireAuthenticatedPractitioner()
-  if (error || !user || !profile) {
-    return { success: false, error: error ?? "Unauthorized" }
+  const values = parsed.data
+  const domain =
+    values.specialty === "ORTHODONTICS" ? "ORTHODONTICS_SUITE" : "DENTAL_SUITE"
+
+  let supabase: Awaited<ReturnType<typeof requireDomainOperation>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireDomainOperation>>["actor"]
+  let isExecutive = false
+
+  try {
+    const auth = await requireDomainOperation(
+      domain,
+      values.id ? "update" : "create",
+      {
+        ownerPractitionerId: null,
+        isAssignedToPatient: true,
+        recordSpecialty: values.specialty,
+      }
+    )
+    supabase = auth.supabase
+    actor = auth.actor
+    isExecutive = hasExecutiveClinicalAccess(actor)
+
+    let existingPractitionerId: string | null = null
+    if (values.id) {
+      const { data: existingRow } = await supabase
+        .from("dental_records")
+        .select("practitioner_id")
+        .eq("id", values.id)
+        .maybeSingle()
+
+      if (!existingRow) {
+        return { success: false, error: "Dental record not found" }
+      }
+      existingPractitionerId = existingRow.practitioner_id
+    }
+
+    let isAssignedToPatient = isExecutive
+    if (!isExecutive) {
+      const { data: assignment } = await supabase
+        .from("patient_assignments")
+        .select("id")
+        .eq("patient_id", values.patientId)
+        .eq("practitioner_id", actor.id)
+        .maybeSingle()
+      isAssignedToPatient = Boolean(assignment)
+    }
+
+    const scope = resolveCrudScope(actor, domain, {
+      ownerPractitionerId: existingPractitionerId,
+      isAssignedToPatient,
+      recordSpecialty: values.specialty,
+    })
+
+    const allowed = values.id ? scope.canUpdate : scope.canCreate
+    if (!allowed) {
+      return {
+        success: false,
+        error:
+          "Forbidden: insufficient dental/orthodontic permissions to save expedient",
+      }
+    }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
   }
 
-  const values = parsed.data
   const practitionerId =
-    PRIVILEGED_ROLES.has(profile.role) && values.practitionerId
-      ? values.practitionerId
-      : user.id
+    isExecutive && values.practitionerId ? values.practitionerId : actor.id
 
   const stamp = Date.now().toString(36).toUpperCase()
   const recordCode = values.recordCode ?? `DNT-${stamp}`
@@ -293,15 +320,23 @@ export async function upsertOrthodonticSubAnalysesAction(
     vtoPlanning?: Omit<DentalVtoPlanning, "dental_record_id"> | null
   }
 ): Promise<DentalActionResult<void>> {
-  const { supabase, user, profile, error } =
-    await requireAuthenticatedPractitioner()
-  if (error || !user || !profile) {
-    return { success: false, error: error ?? "Unauthorized" }
+  let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
+
+  try {
+    const auth = await requireActiveActor()
+    supabase = auth.supabase
+    actor = auth.actor
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
   }
 
   const { data: parent, error: parentError } = await supabase
     .from("dental_records")
-    .select("id, practitioner_id")
+    .select("id, practitioner_id, specialty")
     .eq("id", dentalRecordId)
     .single()
 
@@ -309,14 +344,32 @@ export async function upsertOrthodonticSubAnalysesAction(
     return { success: false, error: "Dental record not found" }
   }
 
-  if (
-    !PRIVILEGED_ROLES.has(profile.role) &&
-    parent.practitioner_id !== user.id
-  ) {
+  const isExecutive = hasExecutiveClinicalAccess(actor)
+  let isAssignedToPatient = isExecutive
+  if (!isExecutive) {
+    const { data: assignment } = await supabase
+      .from("patient_assignments")
+      .select("id")
+      .eq("patient_id", patientId)
+      .eq("practitioner_id", actor.id)
+      .maybeSingle()
+    isAssignedToPatient = Boolean(assignment)
+  }
+
+  const domain =
+    parent.specialty === "ORTHODONTICS" ? "ORTHODONTICS_SUITE" : "DENTAL_SUITE"
+
+  const scope = resolveCrudScope(actor, domain, {
+    ownerPractitionerId: parent.practitioner_id,
+    isAssignedToPatient,
+    recordSpecialty: parent.specialty ?? "ORTHODONTICS",
+  })
+
+  if (!scope.canUpdate) {
     return {
       success: false,
       error:
-        "Forbidden: only the assigned practitioner or privileged staff may update analyses",
+        "Forbidden: only the assigned specialist or executive clinical staff may update analyses",
     }
   }
 
@@ -325,86 +378,74 @@ export async function upsertOrthodonticSubAnalysesAction(
 
   if (subAnalyses.facial) {
     operations.push(
-      supabase
-        .from("dental_facial_analyses")
-        .upsert(
-          {
-            ...subAnalyses.facial,
-            dental_record_id: dentalRecordId,
-            updated_at: now,
-          },
-          { onConflict: "dental_record_id" }
-        )
+      supabase.from("dental_facial_analyses").upsert(
+        {
+          ...subAnalyses.facial,
+          dental_record_id: dentalRecordId,
+          updated_at: now,
+        },
+        { onConflict: "dental_record_id" }
+      )
     )
   }
   if (subAnalyses.functional) {
     operations.push(
-      supabase
-        .from("dental_functional_analyses")
-        .upsert(
-          {
-            ...subAnalyses.functional,
-            dental_record_id: dentalRecordId,
-            updated_at: now,
-          },
-          { onConflict: "dental_record_id" }
-        )
+      supabase.from("dental_functional_analyses").upsert(
+        {
+          ...subAnalyses.functional,
+          dental_record_id: dentalRecordId,
+          updated_at: now,
+        },
+        { onConflict: "dental_record_id" }
+      )
     )
   }
   if (subAnalyses.ricketts) {
     operations.push(
-      supabase
-        .from("dental_ricketts_cephalograms")
-        .upsert(
-          {
-            ...subAnalyses.ricketts,
-            dental_record_id: dentalRecordId,
-            updated_at: now,
-          },
-          { onConflict: "dental_record_id" }
-        )
+      supabase.from("dental_ricketts_cephalograms").upsert(
+        {
+          ...subAnalyses.ricketts,
+          dental_record_id: dentalRecordId,
+          updated_at: now,
+        },
+        { onConflict: "dental_record_id" }
+      )
     )
   }
   if (subAnalyses.mcnamara) {
     operations.push(
-      supabase
-        .from("dental_mcnamara_analyses")
-        .upsert(
-          {
-            ...subAnalyses.mcnamara,
-            dental_record_id: dentalRecordId,
-            updated_at: now,
-          },
-          { onConflict: "dental_record_id" }
-        )
+      supabase.from("dental_mcnamara_analyses").upsert(
+        {
+          ...subAnalyses.mcnamara,
+          dental_record_id: dentalRecordId,
+          updated_at: now,
+        },
+        { onConflict: "dental_record_id" }
+      )
     )
   }
   if (subAnalyses.facialType) {
     operations.push(
-      supabase
-        .from("dental_facial_types")
-        .upsert(
-          {
-            ...subAnalyses.facialType,
-            dental_record_id: dentalRecordId,
-            updated_at: now,
-          },
-          { onConflict: "dental_record_id" }
-        )
+      supabase.from("dental_facial_types").upsert(
+        {
+          ...subAnalyses.facialType,
+          dental_record_id: dentalRecordId,
+          updated_at: now,
+        },
+        { onConflict: "dental_record_id" }
+      )
     )
   }
   if (subAnalyses.vtoPlanning) {
     operations.push(
-      supabase
-        .from("dental_vto_plannings")
-        .upsert(
-          {
-            ...subAnalyses.vtoPlanning,
-            dental_record_id: dentalRecordId,
-            updated_at: now,
-          },
-          { onConflict: "dental_record_id" }
-        )
+      supabase.from("dental_vto_plannings").upsert(
+        {
+          ...subAnalyses.vtoPlanning,
+          dental_record_id: dentalRecordId,
+          updated_at: now,
+        },
+        { onConflict: "dental_record_id" }
+      )
     )
   }
 

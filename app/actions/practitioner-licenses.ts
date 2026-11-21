@@ -1,28 +1,66 @@
 /**
  * @file practitioner-licenses.ts
- * @description Server actions for managing professional practitioner licenses and credentials.
+ * @description Server actions for managing professional practitioner licenses and credentials
+ * (including dental, orthodontic, medical, and psychology licenses) with RBAC checks.
  */
 
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { requireActiveActor } from "@/lib/auth/server-guard"
+import {
+  resolveCrudScope,
+  hasExecutiveClinicalAccess,
+} from "@/lib/auth/permissions"
 
-interface CreateLicenseInput {
+export type LicenseStatus =
+  "PENDING_VERIFICATION" | "VERIFIED" | "REJECTED" | "EXPIRED" | "SUSPENDED"
+
+export interface CreateLicenseInput {
   practitioner_id: string
   credential_type: string
   credential_code: string
   issuing_body: string
   jurisdiction: string
   scope: string
-  issued_date?: string
-  expiration_date?: string
-  verification_url?: string
-  document_url?: string
+  issued_date?: string | null
+  expiration_date?: string | null
+  verification_url?: string | null
+  document_url?: string | null
+}
+
+function normalizeOptionalText(value?: string | null): string | null {
+  const trimmed = (value ?? "").trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
+async function authorizeLicenseOperation(
+  targetPractitionerId: string,
+  operation: "view" | "create" | "update" | "delete"
+) {
+  const { supabase, actor } = await requireActiveActor()
+  const isExecutive = hasExecutiveClinicalAccess(actor)
+  const scope = resolveCrudScope(actor, "LICENSES", {
+    ownerPractitionerId: targetPractitionerId,
+  })
+
+  const allowed =
+    (operation === "view" && scope.canView) ||
+    (operation === "create" && scope.canCreate) ||
+    (operation === "update" && scope.canUpdate) ||
+    (operation === "delete" && scope.canDelete)
+
+  if (!allowed) {
+    throw new Error(
+      `Forbidden: You do not have ${operation} permissions for licenses of this user.`
+    )
+  }
+
+  return { supabase, actor, isExecutive }
 }
 
 export async function getLicensesByPractitionerServer(practitionerId: string) {
-  const supabase = await createClient()
+  const { supabase } = await authorizeLicenseOperation(practitionerId, "view")
 
   const { data, error } = await supabase
     .from("practitioner_licenses")
@@ -41,47 +79,29 @@ export async function getLicensesByPractitionerServer(practitionerId: string) {
 export async function createPractitionerLicenseAction(
   input: CreateLicenseInput
 ) {
-  const supabase = await createClient()
+  const { supabase } = await authorizeLicenseOperation(
+    input.practitioner_id,
+    "create"
+  )
 
-  // 1. Verify user session and admin/director privileges or self-management
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
+  const issuedDate = normalizeOptionalText(input.issued_date)
+  const expirationDate = normalizeOptionalText(input.expiration_date)
 
-  if (authError || !user) {
-    throw new Error("Unauthorized: Active session required.")
+  if (issuedDate && expirationDate && expirationDate < issuedDate) {
+    throw new Error("Expiration date cannot be earlier than issued date.")
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, is_active")
-    .eq("id", user.id)
-    .single()
-
-  if (
-    !profile ||
-    !profile.is_active ||
-    (!["SYSTEM_ADMIN", "CLINICAL_DIRECTOR"].includes(profile.role) &&
-      user.id !== input.practitioner_id)
-  ) {
-    throw new Error(
-      "Forbidden: You do not have permissions to manage licenses for this user."
-    )
-  }
-
-  // 2. Insert the license record
   const { error } = await supabase.from("practitioner_licenses").insert({
     practitioner_id: input.practitioner_id,
-    credential_type: input.credential_type,
-    credential_code: input.credential_code,
-    issuing_body: input.issuing_body,
-    jurisdiction: input.jurisdiction,
-    scope: input.scope,
-    issued_date: input.issued_date || null,
-    expiration_date: input.expiration_date || null,
-    verification_url: input.verification_url || null,
-    document_url: input.document_url || null,
+    credential_type: input.credential_type.trim(),
+    credential_code: input.credential_code.trim(),
+    issuing_body: input.issuing_body.trim(),
+    jurisdiction: input.jurisdiction.trim(),
+    scope: input.scope.trim(),
+    issued_date: issuedDate,
+    expiration_date: expirationDate,
+    verification_url: normalizeOptionalText(input.verification_url),
+    document_url: normalizeOptionalText(input.document_url),
     status: "PENDING_VERIFICATION",
   })
 
@@ -91,7 +111,7 @@ export async function createPractitionerLicenseAction(
   }
 
   revalidatePath(`/dashboard/users/${input.practitioner_id}`)
-  revalidatePath(`/dashboard/team`)
+  revalidatePath("/dashboard/team")
 
   return { success: true }
 }
@@ -101,26 +121,65 @@ export async function updatePractitionerLicenseAction(
   practitionerId: string,
   input: Partial<CreateLicenseInput>
 ) {
-  const supabase = await createClient()
+  const { supabase } = await authorizeLicenseOperation(practitionerId, "update")
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
+  const issuedDate =
+    input.issued_date !== undefined
+      ? normalizeOptionalText(input.issued_date)
+      : undefined
+  const expirationDate =
+    input.expiration_date !== undefined
+      ? normalizeOptionalText(input.expiration_date)
+      : undefined
 
-  if (authError || !user) {
-    throw new Error("Unauthorized: Active session required.")
+  if (issuedDate && expirationDate && expirationDate < issuedDate) {
+    throw new Error("Expiration date cannot be earlier than issued date.")
   }
 
-  // When updating, we reset the status to "PENDING_VERIFICATION" to ensure re-verification of the updated license.
+  // Build explicit update payload so empty strings normalize to null (important for PostgreSQL `date` columns)
+  const updatePayload: Record<string, unknown> = {
+    status: "PENDING_VERIFICATION",
+    verified_at: null,
+    verified_by: null,
+    updated_at: new Date().toISOString(),
+  }
+
+  if (input.credential_type !== undefined) {
+    updatePayload.credential_type = input.credential_type.trim()
+  }
+  if (input.credential_code !== undefined) {
+    updatePayload.credential_code = input.credential_code.trim()
+  }
+  if (input.issuing_body !== undefined) {
+    updatePayload.issuing_body = input.issuing_body.trim()
+  }
+  if (input.jurisdiction !== undefined) {
+    updatePayload.jurisdiction = input.jurisdiction.trim()
+  }
+  if (input.scope !== undefined) {
+    updatePayload.scope = input.scope.trim()
+  }
+  if (issuedDate !== undefined) {
+    updatePayload.issued_date = issuedDate
+  }
+  if (expirationDate !== undefined) {
+    updatePayload.expiration_date = expirationDate
+  }
+  if (input.verification_url !== undefined) {
+    updatePayload.verification_url = normalizeOptionalText(
+      input.verification_url
+    )
+  }
+  if (input.document_url !== undefined) {
+    updatePayload.document_url = normalizeOptionalText(input.document_url)
+  }
+
+  // Reset status to PENDING_VERIFICATION whenever license metadata is edited
   const { error } = await supabase
     .from("practitioner_licenses")
-    .update({
-      ...input,
-      status: "PENDING_VERIFICATION",
-      updated_at: new Date().toISOString(),
-    })
+    .update(updatePayload)
     .eq("id", licenseId)
+    .eq("practitioner_id", practitionerId)
 
   if (error) {
     console.error("Error updating practitioner license:", error.message)
@@ -128,6 +187,46 @@ export async function updatePractitionerLicenseAction(
   }
 
   revalidatePath(`/dashboard/users/${practitionerId}`)
+  revalidatePath("/dashboard/team")
+  return { success: true }
+}
+
+export async function verifyPractitionerLicenseStatusAction(
+  licenseId: string,
+  practitionerId: string,
+  status: LicenseStatus
+) {
+  const { supabase, actor, isExecutive } = await authorizeLicenseOperation(
+    practitionerId,
+    "update"
+  )
+
+  if (!isExecutive) {
+    throw new Error(
+      "Forbidden: Only SYSTEM_ADMIN, CLINICAL_DIRECTOR, or department heads can verify license status."
+    )
+  }
+
+  const isVerified = status === "VERIFIED"
+
+  const { error } = await supabase
+    .from("practitioner_licenses")
+    .update({
+      status,
+      verified_at: isVerified ? new Date().toISOString() : null,
+      verified_by: isVerified ? actor.id : null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", licenseId)
+    .eq("practitioner_id", practitionerId)
+
+  if (error) {
+    console.error("Error updating license verification status:", error.message)
+    throw new Error(`Failed to update verification status: ${error.message}`)
+  }
+
+  revalidatePath(`/dashboard/users/${practitionerId}`)
+  revalidatePath("/dashboard/team")
   return { success: true }
 }
 
@@ -135,21 +234,13 @@ export async function deletePractitionerLicenseAction(
   licenseId: string,
   practitionerId: string
 ) {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
-
-  if (authError || !user) {
-    throw new Error("Unauthorized: Active session required.")
-  }
+  const { supabase } = await authorizeLicenseOperation(practitionerId, "delete")
 
   const { error } = await supabase
     .from("practitioner_licenses")
     .delete()
     .eq("id", licenseId)
+    .eq("practitioner_id", practitionerId)
 
   if (error) {
     console.error("Error deleting license:", error.message)
@@ -157,5 +248,6 @@ export async function deletePractitionerLicenseAction(
   }
 
   revalidatePath(`/dashboard/users/${practitionerId}`)
+  revalidatePath("/dashboard/team")
   return { success: true }
 }

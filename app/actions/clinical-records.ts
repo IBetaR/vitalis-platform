@@ -1,7 +1,7 @@
 /**
  * @file clinical-records.ts
  * @description Server actions for securely creating and updating clinical records with Zod validation,
- * AES-256-GCM encryption, dual-column metadata synchronization, RBAC enforcement,
+ * AES-256-GCM encryption, dual-column metadata synchronization, centralized RBAC enforcement,
  * and practitioner license hydration. Payment settlement is handled separately in financial actions.
  */
 
@@ -11,6 +11,11 @@ import { createClient } from "@/lib/supabase/server"
 import { encryptClinicalData } from "@/lib/security/encryption"
 import { revalidatePath } from "next/cache"
 import { createClinicalRecordSchema } from "@/lib/schemas/clinical"
+import { requireActiveActor } from "@/lib/auth/server-guard"
+import {
+  resolveCrudScope,
+  hasExecutiveClinicalAccess,
+} from "@/lib/auth/permissions"
 import type { CurrencyCode } from "@/lib/types/clinical"
 
 const SUPPORTED_CURRENCIES: CurrencyCode[] = [
@@ -21,64 +26,6 @@ const SUPPORTED_CURRENCIES: CurrencyCode[] = [
   "VES",
   "COP",
 ]
-
-const ADMIN_OR_DIRECTOR_ROLES = new Set([
-  "SYSTEM_ADMIN",
-  "CLINICAL_DIRECTOR",
-  "ADMIN",
-  "DIRECTOR",
-  "HEAD",
-])
-
-const CLINICAL_WRITE_ROLES = new Set([
-  "SYSTEM_ADMIN",
-  "CLINICAL_DIRECTOR",
-  "PSYCHOLOGIST",
-  "PHYSICIAN",
-  "DENTIST",
-  "ORTHODONTIST",
-  "ODONTOLOGIST",
-  "PRACTITIONER",
-  "ADMIN",
-  "HEAD",
-  "DIRECTOR",
-])
-
-interface ClinicalCrudScope {
-  canCreate: boolean
-  canUpdate: boolean
-}
-
-function resolveClinicalRecordCrudScope(
-  actor: { role?: string | null; is_active?: boolean | null },
-  ownerPractitionerId?: string | null,
-  actorUserId?: string
-): ClinicalCrudScope {
-  if (!actor || actor.is_active === false) {
-    return { canCreate: false, canUpdate: false }
-  }
-
-  const normalizedRole = (actor.role ?? "").trim().toUpperCase()
-  const hasWriteRole = CLINICAL_WRITE_ROLES.has(normalizedRole)
-
-  if (!hasWriteRole) {
-    return { canCreate: false, canUpdate: false }
-  }
-
-  if (ADMIN_OR_DIRECTOR_ROLES.has(normalizedRole)) {
-    return { canCreate: true, canUpdate: true }
-  }
-
-  const isOwner =
-    Boolean(ownerPractitionerId) &&
-    Boolean(actorUserId) &&
-    ownerPractitionerId === actorUserId
-
-  return {
-    canCreate: true,
-    canUpdate: isOwner,
-  }
-}
 
 function normalizeCurrencyCode(raw: unknown): CurrencyCode {
   if (typeof raw === "string") {
@@ -155,52 +102,46 @@ export async function upsertClinicalRecordAction(input: unknown) {
   }
 
   const data = parsedResult.data
+
+  // 2. Verify authenticated session and active profile via centralized guard
+  const { actor } = await requireActiveActor()
   const supabase = await createClient()
 
-  // 2. Verify user authentication and active session
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
-
-  if (authError || !user) {
-    throw new Error("Unauthorized: Active session required.")
-  }
-
-  // 3. Validate authorized clinical roles from profiles table
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("id, full_name, role, is_active, specialty")
-    .eq("id", user.id)
-    .maybeSingle()
-
-  if (profileError || !profile || !profile.is_active) {
-    console.error("Profile check failed:", {
-      userId: user.id,
-      profileError: profileError?.message,
-    })
-    throw new Error("Forbidden: User profile not found or inactive.")
+  const isExecutive = hasExecutiveClinicalAccess(actor)
+  let isAssignedToPatient = isExecutive
+  if (!isExecutive) {
+    const { data: assignment } = await supabase
+      .from("patient_assignments")
+      .select("id")
+      .eq("patient_id", data.patient_id)
+      .eq("practitioner_id", actor.id)
+      .maybeSingle()
+    isAssignedToPatient = Boolean(assignment)
   }
 
   const targetRecordId = (rawInput.record_id as string | undefined) || undefined
 
-  let existingRecord: { is_paid?: boolean; practitioner_id?: string } | null =
-    null
+  let existingRecord: {
+    is_paid?: boolean
+    practitioner_id?: string
+    specialty?: string | null
+  } | null = null
+
   if (targetRecordId) {
     const { data: foundRecord } = await supabase
       .from("clinical_records")
-      .select("is_paid, practitioner_id")
+      .select("is_paid, practitioner_id, specialty")
       .eq("id", targetRecordId)
       .maybeSingle()
     existingRecord = foundRecord
   }
 
-  // 4. Enforce CRUD scope for create vs. update
-  const crudScope = resolveClinicalRecordCrudScope(
-    profile,
-    existingRecord?.practitioner_id ?? null,
-    user.id
-  )
+  // 3. Enforce centralized CRUD scope (handles roles, specialty & is_department_head)
+  const crudScope = resolveCrudScope(actor, "CLINICAL_RECORDS", {
+    ownerPractitionerId: existingRecord?.practitioner_id ?? null,
+    isAssignedToPatient,
+    recordSpecialty: existingRecord?.specialty ?? data.specialty,
+  })
 
   if (targetRecordId) {
     if (!existingRecord) {
@@ -224,12 +165,12 @@ export async function upsertClinicalRecordAction(input: unknown) {
     supabase
       .from("practitioner_licenses")
       .select("credential_code, credential_type, issuing_body, status")
-      .eq("practitioner_id", user.id)
+      .eq("practitioner_id", actor.id)
       .order("created_at", { ascending: false }),
     supabase
       .from("practitioner_specialties")
       .select("license_number, specialty")
-      .eq("practitioner_id", user.id)
+      .eq("practitioner_id", actor.id)
       .eq("specialty", lookupSpecialty)
       .maybeSingle(),
   ])
@@ -242,7 +183,7 @@ export async function upsertClinicalRecordAction(input: unknown) {
 
   const resolvedTitle = resolvePractitionerTitle(
     lookupSpecialty,
-    profile.specialty,
+    actor.specialty,
     activeLicense?.issuing_body
   )
 
@@ -326,7 +267,7 @@ export async function upsertClinicalRecordAction(input: unknown) {
       practitioner_credentials: {
         ...existingCreds,
         name:
-          profile.full_name ||
+          actor.full_name ||
           (existingCreds.name as string | undefined) ||
           "Especialista",
         title: (existingCreds.title as string | undefined) || resolvedTitle,
@@ -350,14 +291,11 @@ export async function upsertClinicalRecordAction(input: unknown) {
         ? Boolean(existingRecord.is_paid)
         : Boolean(data.is_paid)
 
-    // Preserve original practitioner_id unless an admin/director explicitly reassigns it
-    const resolvedPractitionerId = ADMIN_OR_DIRECTOR_ROLES.has(
-      (profile.role ?? "").trim().toUpperCase()
-    )
+    const resolvedPractitionerId = isExecutive
       ? (rawInput.practitioner_id as string | undefined) ||
         existingRecord?.practitioner_id ||
-        user.id
-      : existingRecord?.practitioner_id || user.id
+        actor.id
+      : existingRecord?.practitioner_id || actor.id
 
     const updatePayload = {
       practitioner_id: resolvedPractitionerId,
@@ -398,7 +336,7 @@ export async function upsertClinicalRecordAction(input: unknown) {
     // --- INSERT NEW RECORD ---
     const insertPayload = {
       patient_id: data.patient_id,
-      practitioner_id: user.id,
+      practitioner_id: actor.id,
       specialty: data.specialty,
       service_type: serviceType,
       session_number: sessionNumber,

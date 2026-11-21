@@ -6,7 +6,8 @@
 
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { requireActiveActor } from "@/lib/auth/server-guard"
+import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import type {
   GeneratedInvoiceRecord,
   PersistedTransactionMetadata,
@@ -41,13 +42,6 @@ export interface PractitionerOption {
   role: string | null
 }
 
-const PRIVILEGED_VIEW_ROLES = new Set([
-  "SYSTEM_ADMIN",
-  "CLINICAL_DIRECTOR",
-  "FINANCE_ADMIN",
-  "AUDITOR",
-])
-
 export async function getInvoicesAndTransactionsLedgerAction(options?: {
   practitionerId?: string
 }): Promise<{
@@ -57,31 +51,22 @@ export async function getInvoicesAndTransactionsLedgerAction(options?: {
   viewerId: string
   viewerRole: string
 }> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
+  const { supabase, actor } = await requireActiveActor()
 
-  if (authError || !user) {
-    throw new Error("Unauthorized: active session required.")
-  }
-
-  const { data: viewerProfile } = await supabase
-    .from("profiles")
-    .select("id, role, full_name")
-    .eq("id", user.id)
-    .maybeSingle()
-
-  const role = String(viewerProfile?.role ?? "PSYCHOLOGIST")
-  const isAdminView = PRIVILEGED_VIEW_ROLES.has(role)
+  const role = String(actor.role ?? "PSYCHOLOGIST")
+    .trim()
+    .toUpperCase()
+  const isAdminView =
+    hasExecutiveClinicalAccess(actor) ||
+    role === "FINANCE_ADMIN" ||
+    role === "AUDITOR"
 
   // Non-privileged specialists can ONLY ever see their own records
   const effectivePractitionerFilter = isAdminView
     ? options?.practitionerId && options.practitionerId !== "ALL"
       ? options.practitionerId
       : null
-    : user.id
+    : actor.id
 
   let txQuery = supabase
     .from("financial_transactions")
@@ -167,8 +152,8 @@ export async function getInvoicesAndTransactionsLedgerAction(options?: {
       }))
     : [
         {
-          id: user.id,
-          fullName: viewerProfile?.full_name || "My Profile",
+          id: actor.id,
+          fullName: actor.full_name || "My Profile",
           role,
         },
       ]
@@ -196,8 +181,8 @@ export async function getInvoicesAndTransactionsLedgerAction(options?: {
     const practitionerName =
       meta.practitioner_name ||
       practitionerNameMap.get(rawTx.practitioner_id) ||
-      (rawTx.practitioner_id === user.id && viewerProfile?.full_name
-        ? viewerProfile.full_name
+      (rawTx.practitioner_id === actor.id && actor.full_name
+        ? actor.full_name
         : rawTx.practitioner_id.slice(0, 8))
 
     const concept =
@@ -245,7 +230,7 @@ export async function getInvoicesAndTransactionsLedgerAction(options?: {
     rows,
     practitioners,
     isAdminView,
-    viewerId: user.id,
+    viewerId: actor.id,
     viewerRole: role,
   }
 }

@@ -8,21 +8,21 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { createClient } from "@/lib/supabase/server"
 import { saveDentalSessionSchema } from "@/lib/schemas/dental"
+import {
+  requireActiveActor,
+  requireDomainOperation,
+} from "@/lib/auth/server-guard"
+import {
+  resolveCrudScope,
+  hasExecutiveClinicalAccess,
+} from "@/lib/auth/permissions"
 import type {
   DentalCondition,
   DentalProcedureTariff,
   OdontogramSessionRecord,
 } from "@/lib/types/dental"
 import type { DentalActionResult } from "@/app/actions/dental-records"
-
-const PRIVILEGED_ROLES = new Set([
-  "SYSTEM_ADMIN",
-  "CLINICAL_DIRECTOR",
-  "FINANCE_ADMIN",
-  "AUDITOR",
-])
 
 /**
  * Fetches active dental conditions and regional procedure tariffs.
@@ -35,13 +35,15 @@ export async function getDentalCatalogsAction(countryCode?: string): Promise<
     tariffs: DentalProcedureTariff[]
   }>
 > {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { success: false, error: "Unauthorized" }
+  let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
+  try {
+    const auth = await requireActiveActor()
+    supabase = auth.supabase
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
   }
 
   const conditionsQuery = supabase
@@ -91,13 +93,43 @@ export async function listOdontogramSessionsAction(
   patientId: string,
   dentalRecordId?: string
 ): Promise<DentalActionResult<OdontogramSessionRecord[]>> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
 
-  if (!user) {
-    return { success: false, error: "Unauthorized" }
+  try {
+    const auth = await requireActiveActor()
+    supabase = auth.supabase
+    actor = auth.actor
+
+    const isExecutive = hasExecutiveClinicalAccess(actor)
+    let isAssignedToPatient = isExecutive
+    if (!isExecutive) {
+      const { data: assignment } = await supabase
+        .from("patient_assignments")
+        .select("id")
+        .eq("patient_id", patientId)
+        .eq("practitioner_id", actor.id)
+        .maybeSingle()
+      isAssignedToPatient = Boolean(assignment)
+    }
+
+    const scope = resolveCrudScope(actor, "DENTAL_SUITE", {
+      isAssignedToPatient,
+      recordSpecialty: "DENTISTRY",
+    })
+
+    if (!scope.canView) {
+      return {
+        success: false,
+        error:
+          "Forbidden: Insufficient permissions to view odontogram sessions.",
+      }
+    }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
   }
 
   let query = supabase
@@ -177,44 +209,61 @@ export async function saveDentalSessionAction(input: unknown): Promise<
     }
   }
 
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { success: false, error: "Unauthorized" }
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, role, is_active")
-    .eq("id", user.id)
-    .single()
-
-  if (!profile?.is_active) {
-    return { success: false, error: "Forbidden: inactive practitioner profile" }
-  }
-
   const values = parsed.data
+  const domain =
+    values.specialty === "ORTHODONTICS" ? "ORTHODONTICS_SUITE" : "DENTAL_SUITE"
 
-  const { data: dentalRecord, error: drError } = await supabase
-    .from("dental_records")
-    .select("id, practitioner_id, patient_id")
-    .eq("id", values.dentalRecordId)
-    .single()
+  let supabase: Awaited<ReturnType<typeof requireDomainOperation>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireDomainOperation>>["actor"]
 
-  if (drError || !dentalRecord) {
-    return { success: false, error: "Master dental record not found" }
-  }
+  try {
+    const baseAuth = await requireDomainOperation(domain, "create", {
+      ownerPractitionerId: null,
+      isAssignedToPatient: true,
+      recordSpecialty: values.specialty,
+    })
+    supabase = baseAuth.supabase
+    actor = baseAuth.actor
 
-  if (
-    !PRIVILEGED_ROLES.has(profile.role) &&
-    dentalRecord.practitioner_id !== user.id
-  ) {
+    const { data: dentalRecord, error: drError } = await supabase
+      .from("dental_records")
+      .select("id, practitioner_id, patient_id")
+      .eq("id", values.dentalRecordId)
+      .single()
+
+    if (drError || !dentalRecord) {
+      return { success: false, error: "Master dental record not found" }
+    }
+
+    const isExecutive = hasExecutiveClinicalAccess(actor)
+    let isAssignedToPatient = isExecutive
+    if (!isExecutive) {
+      const { data: assignment } = await supabase
+        .from("patient_assignments")
+        .select("id")
+        .eq("patient_id", values.patientId)
+        .eq("practitioner_id", actor.id)
+        .maybeSingle()
+      isAssignedToPatient = Boolean(assignment)
+    }
+
+    const recordScope = resolveCrudScope(actor, domain, {
+      ownerPractitionerId: dentalRecord.practitioner_id,
+      isAssignedToPatient,
+      recordSpecialty: values.specialty,
+    })
+
+    if (!recordScope.canCreate || !recordScope.canUpdate) {
+      return {
+        success: false,
+        error:
+          "Forbidden: practitioner does not own or have write scope for this dental record",
+      }
+    }
+  } catch (err) {
     return {
       success: false,
-      error: "Forbidden: practitioner does not own this dental record",
+      error: err instanceof Error ? err.message : "Unauthorized",
     }
   }
 
@@ -233,7 +282,7 @@ export async function saveDentalSessionAction(input: unknown): Promise<
     .from("clinical_records")
     .insert({
       patient_id: values.patientId,
-      practitioner_id: user.id,
+      practitioner_id: actor.id,
       specialty: values.specialty,
       session_number: nextSessionNumber,
       diagnosis_summary: values.diagnosisSummary,
@@ -263,7 +312,7 @@ export async function saveDentalSessionAction(input: unknown): Promise<
       clinical_record_id: clinicalRecord.id,
       appointment_id: values.appointmentId ?? null,
       patient_id: values.patientId,
-      practitioner_id: user.id,
+      practitioner_id: actor.id,
       session_number: nextSessionNumber,
       dentition_type: values.dentitionType,
       session_notes: values.sessionNotes || null,
@@ -320,7 +369,7 @@ export async function saveDentalSessionAction(input: unknown): Promise<
     const { data: txRow, error: txError } = await supabase
       .from("financial_transactions")
       .insert({
-        practitioner_id: user.id,
+        practitioner_id: actor.id,
         service_type: serviceType,
         reference_id: sessionRow.id,
         amount: values.billing.price,
