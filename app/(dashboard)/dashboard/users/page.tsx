@@ -13,6 +13,18 @@ import { UsersManagementClient } from "@/components/users/users-management-clien
 import { ShieldAlert } from "lucide-react"
 import type { ProfileRow, UserProfile, UserRole } from "@/lib/types/user"
 
+const ADMIN_OR_DIRECTOR_ROLES = new Set<string>([
+  "SYSTEM_ADMIN",
+  "CLINICAL_DIRECTOR",
+])
+
+const KNOWN_ROLE_FALLBACK: UserRole = "PSYCHOLOGIST"
+
+function normalizeRole(rawRole?: string | null): UserRole {
+  const normalized = (rawRole ?? "").trim().toUpperCase()
+  return (normalized || KNOWN_ROLE_FALLBACK) as UserRole
+}
+
 export default async function UsersManagementPage() {
   const currentUser = await getCurrentUserServer()
   if (!currentUser || currentUser.is_active === false) {
@@ -22,10 +34,8 @@ export default async function UsersManagementPage() {
   const t = await getTranslations("Users")
   const tSpecialist = await getTranslations("SpecialistProfile")
 
-  // Strict role verification: Only SYSTEM_ADMIN and CLINICAL_DIRECTOR can access user administration
-  const isAdminOrDirector =
-    currentUser.role === "SYSTEM_ADMIN" ||
-    currentUser.role === "CLINICAL_DIRECTOR"
+  const currentRole = (currentUser.role ?? "").trim().toUpperCase()
+  const isAdminOrDirector = ADMIN_OR_DIRECTOR_ROLES.has(currentRole)
 
   if (!isAdminOrDirector) {
     return (
@@ -45,7 +55,6 @@ export default async function UsersManagementPage() {
 
   const supabase = await createClient()
 
-  // Fetch all user profiles from database
   const { data: profilesData, error } = await supabase
     .from("profiles")
     .select(
@@ -63,18 +72,20 @@ export default async function UsersManagementPage() {
   const rows = (profilesData ?? []) as ProfileRow[]
 
   const users: UserProfile[] = rows.map((p) => {
-    const resolvedName = p.full_name || "Unnamed User"
+    const resolvedName = p.full_name?.trim() || "Unnamed User"
     const resolvedCreatedAt = p.created_at || new Date().toISOString()
-    const resolvedActive = p.is_active ?? true
+    const resolvedActive = Boolean(p.is_active ?? true)
+    const resolvedRole = normalizeRole(p.role)
+    const resolvedSpecialty = p.specialty ? String(p.specialty).trim() : null
 
     return {
       id: p.id,
       name: resolvedName,
       full_name: resolvedName,
       email: p.email || "",
-      role: (p.role || "PSYCHOLOGIST") as UserRole,
+      role: resolvedRole,
       phone: p.phone ?? null,
-      specialty: p.specialty ?? null,
+      specialty: resolvedSpecialty,
       is_department_head: Boolean(p.is_department_head),
       is_active: resolvedActive,
       isActive: resolvedActive,

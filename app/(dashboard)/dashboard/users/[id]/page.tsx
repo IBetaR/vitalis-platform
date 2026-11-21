@@ -28,21 +28,33 @@ interface SpecialistDetailPageProps {
   params: Promise<{ id: string }>
 }
 
+const ADMIN_OR_DIRECTOR_ROLES = new Set<string>([
+  "SYSTEM_ADMIN",
+  "CLINICAL_DIRECTOR",
+])
+
+function normalizeToken(value?: string | null): string {
+  return (value ?? "").trim().toUpperCase()
+}
+
 export default async function SpecialistDetailPage({
   params,
 }: SpecialistDetailPageProps) {
   const { id } = await params
   const sessionUser = await getCurrentUserServer()
-  if (!sessionUser) redirect("/login")
+  if (!sessionUser || sessionUser.is_active === false) {
+    redirect("/login")
+  }
 
   const fullUser = await getUserById(sessionUser.id)
-  if (!fullUser || fullUser.is_active === false) redirect("/login")
+  if (!fullUser || fullUser.is_active === false) {
+    redirect("/login")
+  }
 
   const t = await getTranslations("SpecialistProfile")
 
-  // Strict role verification: Only SYSTEM_ADMIN and CLINICAL_DIRECTOR or the user themselves can access
-  const isAdminOrDirector =
-    fullUser.role === "SYSTEM_ADMIN" || fullUser.role === "CLINICAL_DIRECTOR"
+  const viewerRole = normalizeToken(fullUser.role || sessionUser.role)
+  const isAdminOrDirector = ADMIN_OR_DIRECTOR_ROLES.has(viewerRole)
 
   if (!isAdminOrDirector && sessionUser.id !== id) {
     return (
@@ -70,6 +82,12 @@ export default async function SpecialistDetailPage({
     .single()
 
   if (error || !profile) notFound()
+
+  const normalizedProfileRole = normalizeToken(profile.role) || "PSYCHOLOGIST"
+  const normalizedSpecialty = profile.specialty
+    ? String(profile.specialty).trim()
+    : null
+  const isProfileActive = profile.is_active !== false
 
   // Fetch practitioner licenses associated with this user
   const licenses = await getLicensesByPractitionerServer(id)
@@ -111,7 +129,7 @@ export default async function SpecialistDetailPage({
                 {t("departmentHead")}
               </span>
             )}
-            {profile.is_active !== false ? (
+            {isProfileActive ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                 <UserCheck className="h-3.5 w-3.5" aria-hidden />
                 {t("activeAccount")}
@@ -137,7 +155,7 @@ export default async function SpecialistDetailPage({
               className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
               aria-hidden
             />
-            <span>{profile.role}</span>
+            <span>{normalizedProfileRole}</span>
           </p>
         </div>
 
@@ -150,7 +168,7 @@ export default async function SpecialistDetailPage({
               className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
               aria-hidden
             />
-            <span>{profile.specialty || t("generalPractice")}</span>
+            <span>{normalizedSpecialty || t("generalPractice")}</span>
           </p>
         </div>
 

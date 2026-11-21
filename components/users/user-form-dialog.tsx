@@ -1,6 +1,7 @@
 /**
  * @file user-form-dialog.tsx
- * @description Dialog component for creating and editing system users, managing institutional roles, specialties, and operational statuses.
+ * @description Dialog component for creating and editing system users, managing
+ * institutional roles, specialties (including Dentistry & Orthodontics), and operational statuses.
  */
 
 "use client"
@@ -65,13 +66,36 @@ interface UserFormDialogProps {
 
 const VALID_ROLES = createUserSchema.shape.role.options
 
+const SPECIALTY_OPTIONS = [
+  { value: "PSYCHOLOGY", label: "Psychology & Neurodevelopment" },
+  { value: "DENTISTRY", label: "Dentistry & Oral Surgery" },
+  { value: "ORTHODONTICS", label: "Orthodontics & Maxillofacial Orthopedics" },
+  { value: "ODONTOLOGY", label: "Odontology & Oral Health" },
+  { value: "GENERAL_MEDICINE", label: "General Medicine" },
+  { value: "PHYSIOTHERAPY", label: "Physiotherapy & Rehabilitation" },
+] as const
+
 const normalizeFormRole = (
   rawRole?: string | null
 ): CreateUserFormOutput["role"] => {
-  if (rawRole && (VALID_ROLES as readonly string[]).includes(rawRole)) {
-    return rawRole as CreateUserFormOutput["role"]
+  const normalized = (rawRole ?? "").trim().toUpperCase()
+  if (normalized && (VALID_ROLES as readonly string[]).includes(normalized)) {
+    return normalized as CreateUserFormOutput["role"]
   }
   return "PSYCHOLOGIST"
+}
+
+const normalizeFormSpecialty = (
+  rawSpecialty?: string | null,
+  rawRole?: string | null
+): string => {
+  const spec = (rawSpecialty ?? "").trim().toUpperCase()
+  if (spec) return spec
+
+  const role = (rawRole ?? "").trim().toUpperCase()
+  if (role === "ORTHODONTIST") return "ORTHODONTICS"
+  if (role === "DENTIST" || role === "ODONTOLOGIST") return "DENTISTRY"
+  return "PSYCHOLOGY"
 }
 
 export function UserFormDialog({
@@ -125,7 +149,7 @@ export function UserFormDialog({
         email: user.email || "",
         phone: user.phone || "",
         role: normalizeFormRole(user.role),
-        specialty: user.specialty || "PSYCHOLOGY",
+        specialty: normalizeFormSpecialty(user.specialty, user.role),
         password: "DummyPassword123!",
       })
       setIsActive(user.isActive ?? true)
@@ -148,6 +172,19 @@ export function UserFormDialog({
       setShowStatusAlert(true)
     } else {
       setIsActive(nextState)
+    }
+  }
+
+  const handleRoleChange = (nextRole: string) => {
+    const typedRole = nextRole as CreateUserFormOutput["role"]
+    setValue("role", typedRole, { shouldValidate: true })
+
+    // Automatically suggest matching specialty when switching to a dental/orthodontic role
+    const upper = nextRole.toUpperCase()
+    if (upper === "ORTHODONTIST") {
+      setValue("specialty", "ORTHODONTICS", { shouldValidate: true })
+    } else if (upper === "DENTIST" || upper === "ODONTOLOGIST") {
+      setValue("specialty", "DENTISTRY", { shouldValidate: true })
     }
   }
 
@@ -182,6 +219,12 @@ export function UserFormDialog({
       setError(err instanceof Error ? err.message : t("errors.saveFailed"))
     }
   }
+
+  // Ensure any custom/existing specialty value on the profile remains selectable
+  const activeSpecialtyValue = specialty || "PSYCHOLOGY"
+  const hasCustomSpecialty = !SPECIALTY_OPTIONS.some(
+    (opt) => opt.value === activeSpecialtyValue
+  )
 
   return (
     <>
@@ -251,10 +294,7 @@ export function UserFormDialog({
                 <Select
                   value={role}
                   onValueChange={(next) => {
-                    if (next !== null)
-                      setValue("role", next as CreateUserFormOutput["role"], {
-                        shouldValidate: true,
-                      })
+                    if (next !== null) handleRoleChange(next)
                   }}
                   disabled={isSubmitting}
                 >
@@ -264,7 +304,7 @@ export function UserFormDialog({
                   <SelectContent>
                     {USER_ROLES.map((r) => (
                       <SelectItem key={r.value} value={r.value}>
-                        {tRoles(r.value)}
+                        {tRoles.has(r.value) ? tRoles(r.value) : r.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -274,7 +314,7 @@ export function UserFormDialog({
               <div className="space-y-2">
                 <Label htmlFor="specialty">{t("specialty")}</Label>
                 <Select
-                  value={specialty || "PSYCHOLOGY"}
+                  value={activeSpecialtyValue}
                   onValueChange={(next) => {
                     if (next !== null)
                       setValue("specialty", next, {
@@ -287,18 +327,16 @@ export function UserFormDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="PSYCHOLOGY">
-                      Psychology & Neurodevelopment
-                    </SelectItem>
-                    <SelectItem value="GENERAL_MEDICINE">
-                      General Medicine
-                    </SelectItem>
-                    <SelectItem value="ODONTOLOGY">
-                      Odontology & Oral Health
-                    </SelectItem>
-                    <SelectItem value="PHYSIOTHERAPY">
-                      Physiotherapy & Rehabilitation
-                    </SelectItem>
+                    {SPECIALTY_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                    {hasCustomSpecialty && (
+                      <SelectItem value={activeSpecialtyValue}>
+                        {activeSpecialtyValue}
+                      </SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
