@@ -1,6 +1,7 @@
 /**
  * @file patient-create-dialog.tsx
- * @description Dialog component for creating or updating patient records with corporate partner assignment,
+ * @description Dialog component for creating or updating patient records with existing-patient
+ * document lookup & auto-fill, practitioner assignment, corporate partner assignment,
  * operational status toggle, confirmation alert, and full i18n translation integration.
  */
 
@@ -22,6 +23,8 @@ import {
   UserX,
   Building2,
   AlertTriangle,
+  CheckCircle2,
+  Search,
 } from "lucide-react"
 
 import {
@@ -29,9 +32,13 @@ import {
   PatientFormValues,
 } from "@/lib/schemas/patient"
 import {
-  createPatientClient,
-  updatePatientClient,
-} from "@/lib/api/patients-client"
+  createPatientAction,
+  updatePatientAction,
+  lookupPatientByDocumentAction,
+  assignExistingPatientAction,
+  type ExistingPatientMatch,
+} from "@/app/actions/patients"
+import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import { createServerClient } from "@/lib/supabase/client"
 import { PatientItem, Specialty } from "@/lib/types/patient"
 import {
@@ -75,6 +82,14 @@ export function PatientCreateDialog({
   const [isAdminOrHead, setIsAdminOrHead] = useState(false)
   const [practitioners, setPractitioners] = useState<PractitionerOption[]>([])
   const [partners, setPartners] = useState<PartnerOption[]>([])
+
+  // Existing patient lookup & selection state (create mode)
+  const [matchedPatient, setMatchedPatient] =
+    useState<ExistingPatientMatch | null>(null)
+  const [selectedExistingPatientId, setSelectedExistingPatientId] = useState<
+    string | null
+  >(null)
+  const [lookingUpDoc, setLookingUpDoc] = useState(false)
 
   // State for status change confirmation alert
   const [showStatusAlert, setShowStatusAlert] = useState(false)
@@ -123,8 +138,10 @@ export function PatientCreateDialog({
     },
   })
 
-  // Watch status value directly from react-hook-form
+  // Watch status & document fields
   const patientStatus = watch("status") || "ACTIVE"
+  const watchedDocType = watch("document_type")
+  const watchedDocNumber = watch("document_number")
 
   // Synchronize form and fetch supporting options (practitioners and partner organizations)
   useEffect(() => {
@@ -132,6 +149,10 @@ export function PatientCreateDialog({
 
     const currentStatus =
       (patientToEdit?.status as "ACTIVE" | "INACTIVE") || "ACTIVE"
+
+    setMatchedPatient(null)
+    setSelectedExistingPatientId(null)
+    setServerError(null)
 
     reset({
       full_name: patientToEdit?.full_name || "",
@@ -163,18 +184,20 @@ export function PatientCreateDialog({
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("role, is_department_head")
+        .select("role, specialty, is_active, is_department_head")
         .eq("id", user.id)
         .single()
 
-      const adminOrHead =
-        profile?.role === "SYSTEM_ADMIN" ||
-        profile?.role === "CLINICAL_DIRECTOR" ||
-        profile?.is_department_head === true
+      const adminOrHead = hasExecutiveClinicalAccess({
+        id: user.id,
+        role: profile?.role,
+        specialty: profile?.specialty,
+        is_active: profile?.is_active ?? true,
+        is_department_head: profile?.is_department_head,
+      })
 
       setIsAdminOrHead(adminOrHead)
 
-      // Fetch Partner Organizations for B2B dropdown
       const { data: partnersData } = await supabase
         .from("partner_organizations")
         .select("id, name, entity_type")
@@ -191,6 +214,10 @@ export function PatientCreateDialog({
             "SYSTEM_ADMIN",
             "CLINICAL_DIRECTOR",
             "PSYCHOLOGIST",
+            "PHYSICIAN",
+            "DENTIST",
+            "ORTHODONTIST",
+            "ODONTOLOGIST",
             "CLINICAL_ASSISTANT",
           ])
 
@@ -201,7 +228,73 @@ export function PatientCreateDialog({
     fetchData()
   }, [isOpen, patientToEdit, reset])
 
+  // Debounced lookup when Document Type / Document Number changes in create mode
+  useEffect(() => {
+    if (!isOpen || isEditMode) return
+
+    const cleanDoc = (watchedDocNumber ?? "").trim()
+    if (cleanDoc.length < 4) {
+      setMatchedPatient(null)
+      if (selectedExistingPatientId) {
+        setSelectedExistingPatientId(null)
+      }
+      return
+    }
+
+    const timer = setTimeout(async () => {
+      setLookingUpDoc(true)
+      const res = await lookupPatientByDocumentAction({
+        documentType: watchedDocType || "DNI",
+        documentNumber: cleanDoc,
+      })
+      setLookingUpDoc(false)
+      if (res.success) {
+        const found = res.match ?? null
+        setMatchedPatient(found)
+        if (
+          selectedExistingPatientId &&
+          (!found || found.id !== selectedExistingPatientId)
+        ) {
+          setSelectedExistingPatientId(null)
+        }
+      }
+    }, 350)
+
+    return () => clearTimeout(timer)
+  }, [
+    isOpen,
+    isEditMode,
+    watchedDocType,
+    watchedDocNumber,
+    selectedExistingPatientId,
+  ])
+
   if (!isOpen) return null
+
+  const handleSelectMatchedPatient = (match: ExistingPatientMatch) => {
+    setSelectedExistingPatientId(match.id)
+    setValue("full_name", match.full_name, { shouldValidate: true })
+    setValue("document_type", match.document_type, { shouldValidate: true })
+    setValue("document_number", match.document_number, { shouldValidate: true })
+    setValue("tax_id", match.tax_id || "")
+    setValue("email", match.email || "")
+    setValue("phone", match.phone || "")
+    setValue("address", match.address || "")
+    setValue("date_of_birth", match.date_of_birth || "")
+    setValue("emergency_contact_name", match.emergency_contact_name || "")
+    setValue("emergency_contact_phone", match.emergency_contact_phone || "")
+    setValue(
+      "emergency_contact_relation",
+      match.emergency_contact_relation || ""
+    )
+    setValue("partner_id", match.partner_id || null)
+    setValue("affiliation_code", match.affiliation_code || "")
+  }
+
+  const handleClearExistingSelection = () => {
+    setSelectedExistingPatientId(null)
+    setMatchedPatient(null)
+  }
 
   const handleStatusToggleRequest = (newStatus: "ACTIVE" | "INACTIVE") => {
     if (isEditMode && newStatus !== patientStatus) {
@@ -221,7 +314,6 @@ export function PatientCreateDialog({
     setLoading(true)
     setServerError(null)
 
-    // Ensure partner_id is explicitly null if empty string is selected (Private/B2C default)
     const sanitizedValues = {
       ...values,
       partner_id:
@@ -234,12 +326,18 @@ export function PatientCreateDialog({
           : null,
     }
 
-    let res
-    if (isEditMode && patientToEdit) {
-      res = await updatePatientClient(patientToEdit.id, sanitizedValues)
-    } else {
-      res = await createPatientClient(sanitizedValues)
-    }
+    const res =
+      isEditMode && patientToEdit
+        ? await updatePatientAction(patientToEdit.id, sanitizedValues)
+        : selectedExistingPatientId
+          ? await assignExistingPatientAction({
+              patientId: selectedExistingPatientId,
+              specialty: sanitizedValues.specialty,
+              practitionerIds: sanitizedValues.practitioner_ids,
+              partnerId: sanitizedValues.partner_id,
+              affiliationCode: sanitizedValues.affiliation_code,
+            })
+          : await createPatientAction(sanitizedValues)
 
     setLoading(false)
 
@@ -287,23 +385,6 @@ export function PatientCreateDialog({
             )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {/* Full Name */}
-              <div className="space-y-1.5 sm:col-span-2">
-                <label className="font-medium text-foreground">
-                  {t("Patients.table.name")} *
-                </label>
-                <input
-                  {...register("full_name")}
-                  placeholder="e.g. Javier Benítez Rangel"
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                />
-                {errors.full_name && (
-                  <span className="text-xs text-destructive">
-                    {errors.full_name.message}
-                  </span>
-                )}
-              </div>
-
               {/* Document Type */}
               <div className="space-y-1.5">
                 <label className="font-medium text-foreground">
@@ -321,8 +402,14 @@ export function PatientCreateDialog({
 
               {/* Document Number */}
               <div className="space-y-1.5">
-                <label className="font-medium text-foreground">
-                  Document Number *
+                <label className="flex items-center justify-between font-medium text-foreground">
+                  <span>Document Number *</span>
+                  {!isEditMode && lookingUpDoc && (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <Search className="h-3 w-3 animate-pulse" />
+                      Checking...
+                    </span>
+                  )}
                 </label>
                 <input
                   {...register("document_number")}
@@ -332,6 +419,77 @@ export function PatientCreateDialog({
                 {errors.document_number && (
                   <span className="text-xs text-destructive">
                     {errors.document_number.message}
+                  </span>
+                )}
+              </div>
+
+              {/* Existing Patient Match Banner (Create Mode) */}
+              {!isEditMode && matchedPatient && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 sm:col-span-2">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div className="space-y-0.5 text-xs">
+                      <div className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        Existing Patient Found: {matchedPatient.full_name} (
+                        {matchedPatient.document_type}{" "}
+                        {matchedPatient.document_number})
+                      </div>
+                      <p className="text-muted-foreground">
+                        Status:{" "}
+                        <span className="font-semibold text-foreground">
+                          {matchedPatient.status}
+                        </span>
+                        {matchedPatient.specialty
+                          ? ` · Primary Specialty: ${matchedPatient.specialty}`
+                          : ""}
+                        . Select to auto-fill and assign to practitioner for the
+                        chosen specialty.
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {selectedExistingPatientId === matchedPatient.id ? (
+                        <>
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Selected &
+                            Filled
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleClearExistingSelection}
+                            className="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
+                          >
+                            Unlink
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSelectMatchedPatient(matchedPatient)
+                          }
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                        >
+                          Select & Auto-Fill
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Full Name */}
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="font-medium text-foreground">
+                  {t("Patients.table.name")} *
+                </label>
+                <input
+                  {...register("full_name")}
+                  placeholder="e.g. Javier Benítez Rangel"
+                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                />
+                {errors.full_name && (
+                  <span className="text-xs text-destructive">
+                    {errors.full_name.message}
                   </span>
                 )}
               </div>
@@ -486,7 +644,8 @@ export function PatientCreateDialog({
                 ) : (
                   <select
                     {...register("status")}
-                    className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                    disabled={Boolean(selectedExistingPatientId)}
+                    className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none disabled:opacity-60"
                   >
                     <option value="ACTIVE">Active</option>
                     <option value="INACTIVE">Inactive</option>
@@ -582,7 +741,11 @@ export function PatientCreateDialog({
                 className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {isEditMode ? "Save Changes" : t("Common.save")}
+                {isEditMode
+                  ? "Save Changes"
+                  : selectedExistingPatientId
+                    ? "Assign Existing Patient"
+                    : t("Common.save")}
               </button>
             </div>
           </form>
