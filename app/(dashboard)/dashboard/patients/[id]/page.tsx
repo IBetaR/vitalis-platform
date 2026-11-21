@@ -1,18 +1,21 @@
 /**
  * @file page.tsx
- * @description Server Component for patient detail view with corporate partner affiliation indicators, edit capabilities, and internationalization support.
+ * @description Server Component for patient detail view with corporate partner
+ * affiliation indicators, role-gated Dental & Orthodontics workspace access,
+ * edit capabilities, and internationalization support.
  */
 
 import "server-only"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-import { getTranslations } from "next-intl/server"
+import { getLocale, getTranslations } from "next-intl/server"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getUserById } from "@/lib/api/users"
 import { getPatientByIdServer } from "@/lib/api/patients-server"
 import { createClient } from "@/lib/supabase/server"
-import { ClinicalRecordsTabs } from "@/components/patients/clinical-records-tabs"
+import { getDentalWorkspaceAccess } from "@/lib/types/dental"
 import { PatientDetailHeader } from "@/components/patients/patient-detail-header"
+import { PatientWorkspaceTabs } from "@/components/patients/patient-workspace-tabs"
 import {
   ArrowLeft,
   FileText,
@@ -37,14 +40,20 @@ export default async function PatientDetailPage({
   const fullUser = await getUserById(sessionUser.id)
   if (!fullUser) redirect("/login")
 
-  const t = await getTranslations("Patients")
+  const [t, tDental, locale] = await Promise.all([
+    getTranslations("Patients"),
+    getTranslations("DentalSuite"),
+    getLocale(),
+  ])
+
   const { patient, records } = await getPatientByIdServer(id)
   if (!patient) notFound()
+
+  const supabase = await createClient()
 
   // Fetch partner organization name if partner_id is assigned
   let partnerName: string | null = null
   if (patient.partner_id) {
-    const supabase = await createClient()
     const { data: partnerData } = await supabase
       .from("partner_organizations")
       .select("name")
@@ -54,6 +63,43 @@ export default async function PatientDetailPage({
       partnerName = partnerData.name
     }
   }
+
+  // Check care-team assignment and existing dental expedient for the patient
+  const [{ data: assignment }, { data: dentalRecord }] = await Promise.all([
+    supabase
+      .from("patient_assignments")
+      .select("id")
+      .eq("patient_id", patient.id)
+      .eq("practitioner_id", sessionUser.id)
+      .maybeSingle(),
+    supabase
+      .from("dental_records")
+      .select("id, specialty")
+      .eq("patient_id", patient.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ])
+
+  const hasDentalRecordInHistory =
+    Boolean(dentalRecord) ||
+    records.some((r) =>
+      ["ODONTOLOGY", "DENTISTRY", "ORTHODONTICS"].includes(
+        String(r.specialty ?? "").toUpperCase()
+      )
+    )
+
+  // Evaluate using sessionUser (guaranteed role, specialty & is_active from profiles)
+  const dentalAccess = getDentalWorkspaceAccess(sessionUser, {
+    patientSpecialty: patient.specialty,
+    recordSpecialty: dentalRecord?.specialty ?? null,
+    hasDentalRecord: hasDentalRecordInHistory,
+    isAssignedToPatient: Boolean(assignment),
+  })
+
+  const uiLocale: "en" | "es" = locale === "es" ? "es" : "en"
+  const practitionerDisplayName =
+    sessionUser.full_name || fullUser.full_name || "Practitioner"
 
   return (
     <div className="max-w-8xl mx-auto flex w-full flex-col gap-4 p-4 sm:gap-6 sm:p-6 lg:p-4">
@@ -153,20 +199,19 @@ export default async function PatientDetailPage({
         </div>
       </div>
 
-      {/* 2. Main Area: Clinical Records Tabs */}
-      <div className="w-full space-y-4">
-        <div className="flex items-center justify-between px-2">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-muted-foreground sm:text-xl">
-            <FileText className="h-5 w-5 text-primary" /> {t("clinicalHistory")}
-          </h2>
-          <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
-            {t("totalRecords")}:{" "}
-            <strong className="ml-1 text-foreground">{records.length}</strong>
-          </span>
-        </div>
-
-        <ClinicalRecordsTabs records={records} />
-      </div>
+      {/* 2. Unified Workspace Tabs (Clinical History vs. Dental & Orthodontics Suite) */}
+      <PatientWorkspaceTabs
+        records={records}
+        patientId={patient.id}
+        patientName={patient.full_name}
+        practitionerName={practitionerDisplayName}
+        canViewDental={dentalAccess.canView}
+        canMutateDental={dentalAccess.canMutate}
+        locale={uiLocale}
+        clinicalHistoryTitle={t("clinicalHistory")}
+        totalRecordsLabel={t("totalRecords")}
+        dentalTitle={tDental("title")}
+      />
     </div>
   )
 }
