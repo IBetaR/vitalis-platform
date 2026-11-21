@@ -1,12 +1,15 @@
 /**
  * @file consent-and-quotes-panel.tsx
- * @description Digital informed consent signing panel (with SHA-256 digest display)
- * and treatment quote builder with partner coverage split and settlement actions.
+ * @description Digital informed consent signing panel (with SHA-256 digest display,
+ * patient data autofill from patient props or latest signed consent, and lock
+ * once signed/hashed) and treatment quote builder with tariff autofill, partner
+ * coverage split, and settlement actions.
  */
 
 "use client"
 
-import React, { useEffect, useState, useTransition } from "react"
+import React, { useEffect, useMemo, useState, useTransition } from "react"
+import { useTranslations } from "next-intl"
 import { signDentalInformedConsentAction } from "@/app/actions/dental-consents"
 import {
   createDentalTreatmentQuoteAction,
@@ -22,6 +25,70 @@ import type {
 const INPUT_CLASS =
   "rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 
+interface SelectableTariffOption {
+  id: string
+  tariffId: string | null
+  internal_code: string
+  name_en: string
+  name_es: string
+  unit_price: number
+  unit_cost: number
+  currency: CurrencyCode
+}
+
+const FALLBACK_TARIFFS: SelectableTariffOption[] = [
+  {
+    id: "fallback-d0150",
+    tariffId: null,
+    internal_code: "D0150",
+    name_en: "Comprehensive Oral Evaluation",
+    name_es: "Evaluacion Odontologica Integral",
+    unit_price: 45,
+    unit_cost: 10,
+    currency: "USD",
+  },
+  {
+    id: "fallback-d1110",
+    tariffId: null,
+    internal_code: "D1110",
+    name_en: "Ultrasonic Prophylaxis & Polishing",
+    name_es: "Profilaxis Ultrasonica y Pulido",
+    unit_price: 55,
+    unit_cost: 12,
+    currency: "USD",
+  },
+  {
+    id: "fallback-d2391",
+    tariffId: null,
+    internal_code: "D2391",
+    name_en: "Composite Restoration (1 Surface)",
+    name_es: "Restauracion en Resina (1 Superficie)",
+    unit_price: 70,
+    unit_cost: 18,
+    currency: "USD",
+  },
+  {
+    id: "fallback-d3310",
+    tariffId: null,
+    internal_code: "D3310",
+    name_en: "Root Canal Therapy",
+    name_es: "Tratamiento de Conducto / Endodoncia",
+    unit_price: 140,
+    unit_cost: 38,
+    currency: "USD",
+  },
+  {
+    id: "fallback-d8080",
+    tariffId: null,
+    internal_code: "D8080",
+    name_en: "Orthodontic Treatment Plan",
+    name_es: "Plan de Tratamiento Ortodontico",
+    unit_price: 1800,
+    unit_cost: 550,
+    currency: "USD",
+  },
+]
+
 /** Props for the consent and quotes panel. */
 export interface ConsentAndQuotesPanelProps {
   /** Master dental record ID. */
@@ -30,8 +97,14 @@ export interface ConsentAndQuotesPanelProps {
   patientId: string
   /** Default patient full name. */
   defaultPatientName: string
+  /** Default patient identification number (DNI / ID / Passport). */
+  defaultIdentificationNumber?: string
   /** Default practitioner display name. */
   defaultPractitionerName: string
+  /** Default practitioner license / matricula code. */
+  defaultPractitionerLicenseCode?: string
+  /** Default clinic/treatment city. */
+  defaultTreatmentPlace?: string
   /** Existing consents for the record. */
   consents: DentalInformedConsent[]
   /** Existing quotes for the patient. */
@@ -51,48 +124,193 @@ export function ConsentAndQuotesPanel({
   dentalRecordId,
   patientId,
   defaultPatientName,
+  defaultIdentificationNumber = "",
   defaultPractitionerName,
+  defaultPractitionerLicenseCode = "",
+  defaultTreatmentPlace = "Resistencia, Chaco",
   consents,
   quotes,
   tariffs,
   locale = "en",
   onUpdated,
 }: ConsentAndQuotesPanelProps) {
+  const tDental = useTranslations("DentalSuite")
   const [isPending, startTransition] = useTransition()
   const [statusMessage, setStatusMessage] = useState<{
     type: "info" | "err"
     text: string
   } | null>(null)
 
-  // Consent state
-  const [treatmentPlace, setTreatmentPlace] = useState("Resistencia, Chaco")
-  const [patientName, setPatientName] = useState(defaultPatientName)
-  const [identificationNumber, setIdentificationNumber] = useState("")
-  const [medicalStaffName, setMedicalStaffName] = useState(
-    defaultPractitionerName
+  const safeT = (
+    key: string,
+    fallback: string,
+    values?: Record<string, string | number>
+  ) => {
+    try {
+      const msg = values
+        ? tDental(key as never, values as never)
+        : tDental(key as never)
+      return typeof msg === "string" && msg.length > 0 ? msg : fallback
+    } catch {
+      return fallback
+    }
+  }
+
+  // Latest signed consent for this record/patient (if any)
+  const latestSignedConsent = useMemo(() => {
+    const signed = consents.filter((c) => Boolean(c.give_consent))
+    return signed.length > 0 ? signed[signed.length - 1] : null
+  }, [consents])
+
+  const isConsentAlreadySigned = Boolean(
+    latestSignedConsent?.give_consent && latestSignedConsent?.signature_hash
   )
-  const [medicalStaffLicenseCode, setMedicalStaffLicenseCode] = useState("")
-  const [consentMainContent, setConsentMainContent] = useState(
-    "I have been informed of the clinical diagnosis, alternative treatments, risks, and expected outcomes."
+
+  // Consent state (autofilled from active patient, signed consent, or practitioner)
+  const [treatmentPlace, setTreatmentPlace] = useState(
+    latestSignedConsent?.treatment_place ?? defaultTreatmentPlace
+  )
+  const [patientName, setPatientName] = useState(
+    defaultPatientName || latestSignedConsent?.patient_name || ""
+  )
+  const [identificationNumber, setIdentificationNumber] = useState(
+    defaultIdentificationNumber ||
+      latestSignedConsent?.identification_number ||
+      ""
+  )
+  const [medicalStaffName, setMedicalStaffName] = useState(
+    defaultPractitionerName || latestSignedConsent?.medical_staff_name || ""
+  )
+  const [medicalStaffLicenseCode, setMedicalStaffLicenseCode] = useState(
+    defaultPractitionerLicenseCode ||
+      latestSignedConsent?.medical_staff_license_code ||
+      ""
+  )
+  const [consentMainContent, setConsentMainContent] = useState(() =>
+    safeT(
+      "defaultConsentStatement",
+      locale === "es"
+        ? "He sido informado sobre el diagnostico clinico, tratamientos alternativos, riesgos y resultados esperados."
+        : "I have been informed of the clinical diagnosis, alternative treatments, risks, and expected outcomes."
+    )
   )
   const [giveConsent, setGiveConsent] = useState(true)
 
+  // Sync patient & signed consent fields when patientId or source values change
+  useEffect(() => {
+    const nextName = defaultPatientName || latestSignedConsent?.patient_name
+    if (nextName) {
+      setPatientName(nextName)
+    }
+  }, [defaultPatientName, latestSignedConsent?.patient_name, patientId])
+
+  useEffect(() => {
+    const nextId =
+      defaultIdentificationNumber ||
+      latestSignedConsent?.identification_number ||
+      ""
+    setIdentificationNumber(nextId)
+  }, [
+    defaultIdentificationNumber,
+    latestSignedConsent?.identification_number,
+    patientId,
+  ])
+
+  useEffect(() => {
+    const nextStaff =
+      defaultPractitionerName || latestSignedConsent?.medical_staff_name
+    if (nextStaff) {
+      setMedicalStaffName(nextStaff)
+    }
+  }, [defaultPractitionerName, latestSignedConsent?.medical_staff_name])
+
+  useEffect(() => {
+    const nextLicense =
+      defaultPractitionerLicenseCode ||
+      latestSignedConsent?.medical_staff_license_code
+    if (nextLicense) {
+      setMedicalStaffLicenseCode(nextLicense)
+    }
+  }, [
+    defaultPractitionerLicenseCode,
+    latestSignedConsent?.medical_staff_license_code,
+  ])
+
+  useEffect(() => {
+    const nextPlace =
+      latestSignedConsent?.treatment_place || defaultTreatmentPlace
+    if (nextPlace) {
+      setTreatmentPlace(nextPlace)
+    }
+  }, [latestSignedConsent?.treatment_place, defaultTreatmentPlace])
+
+  const selectableTariffs = useMemo<SelectableTariffOption[]>(() => {
+    if (tariffs.length > 0) {
+      return tariffs.map((t) => ({
+        id: t.id,
+        tariffId: t.id,
+        internal_code: t.internal_code,
+        name_en: t.name_en,
+        name_es: t.name_es,
+        unit_price: Number(t.unit_price),
+        unit_cost: Number(t.unit_cost),
+        currency: (t.currency as CurrencyCode) || "USD",
+      }))
+    }
+    return FALLBACK_TARIFFS
+  }, [tariffs])
+
   // Quote state
-  const [currency, setCurrency] = useState<CurrencyCode>("USD")
+  const [currency, setCurrency] = useState<CurrencyCode>(
+    selectableTariffs[0]?.currency ?? "USD"
+  )
   const [isCorporateBilling, setIsCorporateBilling] = useState(false)
   const [coveragePct, setCoveragePct] = useState(0)
   const [selectedTariffId, setSelectedTariffId] = useState<string>(
-    tariffs[0]?.id ?? ""
+    selectableTariffs[0]?.id ?? ""
   )
 
   useEffect(() => {
-    if (tariffs.length > 0 && !tariffs.some((t) => t.id === selectedTariffId)) {
-      setSelectedTariffId(tariffs[0].id)
+    if (
+      selectableTariffs.length > 0 &&
+      !selectableTariffs.some((t) => t.id === selectedTariffId)
+    ) {
+      const first = selectableTariffs[0]
+      setSelectedTariffId(first.id)
+      setCurrency(first.currency)
     }
-  }, [tariffs, selectedTariffId])
+  }, [selectableTariffs, selectedTariffId])
+
+  const handleTariffChange = (nextId: string) => {
+    setSelectedTariffId(nextId)
+    const chosen = selectableTariffs.find((t) => t.id === nextId)
+    if (chosen?.currency) {
+      setCurrency(chosen.currency)
+    }
+  }
+
+  const selectedTariff = useMemo(
+    () =>
+      selectableTariffs.find((t) => t.id === selectedTariffId) ??
+      selectableTariffs[0] ??
+      null,
+    [selectableTariffs, selectedTariffId]
+  )
+
+  const isAutofilled = Boolean(
+    defaultIdentificationNumber || latestSignedConsent?.identification_number
+  )
+
+  const formatError = (err?: string) =>
+    safeT(
+      "actionErrorMessage",
+      locale === "es" ? `Error: ${err ?? ""}` : `Error: ${err ?? ""}`,
+      { error: err ?? "" }
+    )
 
   const handleSignConsent = (e: React.FormEvent) => {
     e.preventDefault()
+    if (isConsentAlreadySigned || isPending) return
     setStatusMessage(null)
     startTransition(async () => {
       const res = await signDentalInformedConsentAction({
@@ -107,13 +325,25 @@ export function ConsentAndQuotesPanel({
         giveConsent,
       })
       if (!res.success) {
-        setStatusMessage({ type: "err", text: `Error: ${res.error}` })
+        setStatusMessage({ type: "err", text: formatError(res.error) })
       } else {
+        const hashPrefix = res.data?.signature_hash?.slice(0, 16)
         setStatusMessage({
           type: "info",
-          text: res.data?.signature_hash
-            ? `Consent signed. SHA-256: ${res.data.signature_hash.slice(0, 16)}...`
-            : "Consent record saved.",
+          text: hashPrefix
+            ? safeT(
+                "consentSignedMessage",
+                locale === "es"
+                  ? `Consentimiento firmado. SHA-256: ${hashPrefix}...`
+                  : `Consent signed. SHA-256: ${hashPrefix}...`,
+                { hashPrefix }
+              )
+            : safeT(
+                "consentSavedMessage",
+                locale === "es"
+                  ? "Consentimiento guardado."
+                  : "Consent record saved."
+              ),
         })
         onUpdated?.()
       }
@@ -123,7 +353,7 @@ export function ConsentAndQuotesPanel({
   const handleCreateQuote = (e: React.FormEvent) => {
     e.preventDefault()
     setStatusMessage(null)
-    const chosen = tariffs.find((t) => t.id === selectedTariffId)
+    const chosen = selectedTariff
     const unitPrice = chosen ? Number(chosen.unit_price) : 100
     const unitCost = chosen ? Number(chosen.unit_cost) : 25
     const procedureCode = chosen ? chosen.internal_code : "D0150"
@@ -141,7 +371,7 @@ export function ConsentAndQuotesPanel({
         currency,
         items: [
           {
-            tariffId: chosen?.id ?? null,
+            tariffId: chosen?.tariffId ?? null,
             procedureCode,
             description,
             quantity: 1,
@@ -152,11 +382,18 @@ export function ConsentAndQuotesPanel({
         ],
       })
       if (!res.success) {
-        setStatusMessage({ type: "err", text: `Error: ${res.error}` })
+        setStatusMessage({ type: "err", text: formatError(res.error) })
       } else {
+        const quoteNumber = res.data?.quote_number ?? ""
         setStatusMessage({
           type: "info",
-          text: `Quote ${res.data?.quote_number} created.`,
+          text: safeT(
+            "quoteCreatedMessage",
+            locale === "es"
+              ? `Presupuesto ${quoteNumber} creado.`
+              : `Quote ${quoteNumber} created.`,
+            { quoteNumber }
+          ),
         })
         onUpdated?.()
       }
@@ -168,11 +405,18 @@ export function ConsentAndQuotesPanel({
     startTransition(async () => {
       const res = await settleQuoteItemAction(itemId, patientId)
       if (!res.success) {
-        setStatusMessage({ type: "err", text: `Error: ${res.error}` })
+        setStatusMessage({ type: "err", text: formatError(res.error) })
       } else {
+        const transactionId = res.data?.transactionId ?? ""
         setStatusMessage({
           type: "info",
-          text: `Settled transaction ${res.data?.transactionId}.`,
+          text: safeT(
+            "itemSettledMessage",
+            locale === "es"
+              ? `Transaccion ${transactionId} liquidada.`
+              : `Settled transaction ${transactionId}.`,
+            { transactionId }
+          ),
         })
         onUpdated?.()
       }
@@ -183,16 +427,42 @@ export function ConsentAndQuotesPanel({
     <div className="grid gap-6 text-foreground lg:grid-cols-2">
       {/* Informed Consent Card */}
       <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-2xs">
-        <h4 className="text-sm font-semibold text-foreground">
-          {locale === "es"
-            ? "Consentimiento Informado Digital"
-            : "Digital Informed Consent"}
-        </h4>
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-sm font-semibold text-foreground">
+            {safeT(
+              "informedConsentTitle",
+              locale === "es"
+                ? "Consentimiento Informado Digital"
+                : "Digital Informed Consent"
+            )}
+          </h4>
+          <div className="flex items-center gap-1.5">
+            {isConsentAlreadySigned && (
+              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                {safeT(
+                  "consentAlreadySignedBadge",
+                  locale === "es" ? "Firmado y Sellado" : "Signed & Sealed"
+                )}
+              </span>
+            )}
+            {isAutofilled && (
+              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                {safeT(
+                  "autofilledBadge",
+                  locale === "es" ? "Autocompletado" : "Autofilled"
+                )}
+              </span>
+            )}
+          </div>
+        </div>
         <form onSubmit={handleSignConsent} className="space-y-3 text-sm">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <input
               type="text"
-              placeholder="Patient Name"
+              placeholder={safeT(
+                "patientNamePlaceholder",
+                locale === "es" ? "Nombre del Paciente" : "Patient Name"
+              )}
               value={patientName}
               onChange={(e) => setPatientName(e.target.value)}
               required
@@ -200,7 +470,10 @@ export function ConsentAndQuotesPanel({
             />
             <input
               type="text"
-              placeholder="ID / DNI / Passport"
+              placeholder={safeT(
+                "identificationPlaceholder",
+                locale === "es" ? "ID / DNI / Pasaporte" : "ID / DNI / Passport"
+              )}
               value={identificationNumber}
               onChange={(e) => setIdentificationNumber(e.target.value)}
               required
@@ -208,7 +481,10 @@ export function ConsentAndQuotesPanel({
             />
             <input
               type="text"
-              placeholder="Practitioner Name"
+              placeholder={safeT(
+                "practitionerNamePlaceholder",
+                locale === "es" ? "Nombre del Profesional" : "Practitioner Name"
+              )}
               value={medicalStaffName}
               onChange={(e) => setMedicalStaffName(e.target.value)}
               required
@@ -216,7 +492,10 @@ export function ConsentAndQuotesPanel({
             />
             <input
               type="text"
-              placeholder="License / Matrícula"
+              placeholder={safeT(
+                "licenseCodePlaceholder",
+                locale === "es" ? "Licencia / Matricula" : "License / Matricula"
+              )}
               value={medicalStaffLicenseCode}
               onChange={(e) => setMedicalStaffLicenseCode(e.target.value)}
               required
@@ -225,7 +504,10 @@ export function ConsentAndQuotesPanel({
           </div>
           <input
             type="text"
-            placeholder="Treatment Place"
+            placeholder={safeT(
+              "treatmentPlacePlaceholder",
+              locale === "es" ? "Lugar de Atencion" : "Treatment Place"
+            )}
             value={treatmentPlace}
             onChange={(e) => setTreatmentPlace(e.target.value)}
             required
@@ -242,28 +524,45 @@ export function ConsentAndQuotesPanel({
             <input
               type="checkbox"
               checked={giveConsent}
+              disabled={isConsentAlreadySigned}
               onChange={(e) => setGiveConsent(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-input accent-primary"
+              className="h-3.5 w-3.5 rounded border-input accent-primary disabled:cursor-not-allowed disabled:opacity-50"
             />
-            {locale === "es"
-              ? "Otorgar consentimiento y generar sello SHA-256"
-              : "Grant informed consent & compute SHA-256 hash"}
+            {safeT(
+              "grantConsentLabel",
+              locale === "es"
+                ? "Otorgar consentimiento y generar sello SHA-256"
+                : "Grant informed consent & compute SHA-256 hash"
+            )}
           </label>
           <button
             type="submit"
-            disabled={isPending}
+            disabled={isPending || isConsentAlreadySigned}
             className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {locale === "es" ? "Firmar Consentimiento" : "Sign & Hash Consent"}
+            {isConsentAlreadySigned
+              ? safeT(
+                  "consentAlreadySignedButton",
+                  locale === "es" ? "Ya Firmado" : "Already Signed"
+                )
+              : safeT(
+                  "signConsentButton",
+                  locale === "es"
+                    ? "Firmar Consentimiento"
+                    : "Sign & Hash Consent"
+                )}
           </button>
         </form>
 
         {consents.length > 0 && (
           <div className="space-y-2 border-t border-border pt-3">
             <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              {locale === "es"
-                ? "Consentimientos Registrados"
-                : "Recorded Consents"}
+              {safeT(
+                "recordedConsentsTitle",
+                locale === "es"
+                  ? "Consentimientos Registrados"
+                  : "Recorded Consents"
+              )}
             </span>
             {consents.map((c, idx) => (
               <div
@@ -271,7 +570,7 @@ export function ConsentAndQuotesPanel({
                 className="rounded-lg border border-border/70 bg-muted/50 p-2.5 text-xs text-foreground"
               >
                 <div className="font-semibold">
-                  {c.patient_name} —{" "}
+                  {c.patient_name} -{" "}
                   <span
                     className={
                       c.give_consent
@@ -279,7 +578,15 @@ export function ConsentAndQuotesPanel({
                         : "text-destructive dark:text-rose-400"
                     }
                   >
-                    {c.give_consent ? "SIGNED" : "DECLINED"}
+                    {c.give_consent
+                      ? safeT(
+                          "consentSignedStatus",
+                          locale === "es" ? "FIRMADO" : "SIGNED"
+                        )
+                      : safeT(
+                          "consentDeclinedStatus",
+                          locale === "es" ? "RECHAZADO" : "DECLINED"
+                        )}
                   </span>
                 </div>
                 {c.signature_hash && (
@@ -295,24 +602,51 @@ export function ConsentAndQuotesPanel({
 
       {/* Treatment Quotes Card */}
       <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-2xs">
-        <h4 className="text-sm font-semibold text-foreground">
-          {locale === "es"
-            ? "Presupuestos y Cobertura"
-            : "Treatment Quotes & Coverage"}
-        </h4>
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-sm font-semibold text-foreground">
+            {safeT(
+              "quotesCoverageTitle",
+              locale === "es"
+                ? "Presupuestos y Cobertura"
+                : "Treatment Quotes & Coverage"
+            )}
+          </h4>
+          {tariffs.length === 0 && (
+            <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+              {safeT(
+                "defaultTariffsBadge",
+                locale === "es" ? "Tarifario base" : "Default tariffs"
+              )}
+            </span>
+          )}
+        </div>
         <form onSubmit={handleCreateQuote} className="space-y-3 text-sm">
           <select
             value={selectedTariffId}
-            onChange={(e) => setSelectedTariffId(e.target.value)}
+            onChange={(e) => handleTariffChange(e.target.value)}
             className={INPUT_CLASS + " w-full"}
           >
-            {tariffs.map((t) => (
+            {selectableTariffs.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.internal_code} — {locale === "es" ? t.name_es : t.name_en} (
+                {t.internal_code} - {locale === "es" ? t.name_es : t.name_en} (
                 {t.unit_price} {t.currency})
               </option>
             ))}
           </select>
+
+          {selectedTariff && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground tabular-nums">
+              <span className="font-medium text-foreground">
+                {selectedTariff.internal_code} -{" "}
+                {locale === "es"
+                  ? selectedTariff.name_es
+                  : selectedTariff.name_en}
+              </span>
+              <span>
+                {selectedTariff.unit_price.toFixed(2)} {selectedTariff.currency}
+              </span>
+            </div>
+          )}
 
           <div className="grid grid-cols-3 gap-3">
             <select
@@ -334,7 +668,10 @@ export function ConsentAndQuotesPanel({
                 onChange={(e) => setIsCorporateBilling(e.target.checked)}
                 className="h-3.5 w-3.5 rounded border-input accent-primary"
               />
-              Corporate
+              {safeT(
+                "corporateBillingLabel",
+                locale === "es" ? "Corporativo" : "Corporate"
+              )}
             </label>
             <input
               type="number"
@@ -343,7 +680,10 @@ export function ConsentAndQuotesPanel({
               disabled={!isCorporateBilling}
               value={coveragePct}
               onChange={(e) => setCoveragePct(Number(e.target.value))}
-              placeholder="Cov %"
+              placeholder={safeT(
+                "coveragePercentPlaceholder",
+                locale === "es" ? "Cob %" : "Cov %"
+              )}
               className={INPUT_CLASS + " tabular-nums"}
             />
           </div>
@@ -353,7 +693,10 @@ export function ConsentAndQuotesPanel({
             disabled={isPending}
             className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-emerald-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
           >
-            {locale === "es" ? "Crear Presupuesto" : "Create Treatment Quote"}
+            {safeT(
+              "createQuoteButton",
+              locale === "es" ? "Crear Presupuesto" : "Create Treatment Quote"
+            )}
           </button>
         </form>
 
@@ -372,8 +715,16 @@ export function ConsentAndQuotesPanel({
                 </span>
               </div>
               <div className="mt-1 text-muted-foreground tabular-nums">
-                Partner: {Number(q.partner_coverage_amount).toFixed(2)} | Copay:{" "}
-                {Number(q.patient_copay_amount).toFixed(2)}
+                {safeT(
+                  "partnerCoverageLabel",
+                  locale === "es" ? "Convenio" : "Partner"
+                )}
+                : {Number(q.partner_coverage_amount).toFixed(2)} |{" "}
+                {safeT(
+                  "patientCopayLabel",
+                  locale === "es" ? "Coseguro" : "Copay"
+                )}
+                : {Number(q.patient_copay_amount).toFixed(2)}
               </div>
               <div className="mt-2 space-y-1">
                 {q.items.map((item) => (
@@ -382,7 +733,7 @@ export function ConsentAndQuotesPanel({
                     className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/50 px-2.5 py-1.5"
                   >
                     <span className="text-foreground/90">
-                      {item.procedure_code} — {item.description}
+                      {item.procedure_code} - {item.description}
                     </span>
                     {item.id && item.status !== "INVOICED" ? (
                       <button
@@ -391,7 +742,10 @@ export function ConsentAndQuotesPanel({
                         onClick={() => handleSettleItem(item.id!)}
                         className="rounded bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        Settle
+                        {safeT(
+                          "settleItemButton",
+                          locale === "es" ? "Liquidar" : "Settle"
+                        )}
                       </button>
                     ) : (
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400">

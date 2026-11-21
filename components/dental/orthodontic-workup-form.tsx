@@ -7,6 +7,7 @@
 "use client"
 
 import React, { useState, useTransition } from "react"
+import { useTranslations } from "next-intl"
 import { upsertOrthodonticSubAnalysesAction } from "@/app/actions/dental-records"
 import type {
   DentalFacialAnalysis,
@@ -17,6 +18,9 @@ import type {
   DentalRickettsCephalogram,
   DentalVtoPlanning,
 } from "@/lib/types/dental"
+
+const FIELD_CLASS =
+  "w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 
 /** Props for the orthodontic workup form. */
 export interface OrthodonticWorkupFormProps {
@@ -40,11 +44,27 @@ export function OrthodonticWorkupForm({
   locale = "en",
   onSaved,
 }: OrthodonticWorkupFormProps) {
+  const tDental = useTranslations("DentalSuite")
   const [isPending, startTransition] = useTransition()
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err"
     msg: string
   } | null>(null)
+
+  const safeT = (
+    key: string,
+    fallback: string,
+    values?: Record<string, string | number>
+  ) => {
+    try {
+      const msg = values
+        ? tDental(key as never, values as never)
+        : tDental(key as never)
+      return typeof msg === "string" && msg.length > 0 ? msg : fallback
+    } catch {
+      return fallback
+    }
+  }
 
   const [facial, setFacial] = useState<
     Omit<DentalFacialAnalysis, "dental_record_id">
@@ -68,34 +88,34 @@ export function OrthodonticWorkupForm({
   const [ricketts, setRicketts] = useState<
     Omit<DentalRickettsCephalogram, "dental_record_id">
   >({
-    lj_facial_axis_norm: record.ricketts?.lj_facial_axis_norm ?? "90° ± 3.0°",
+    lj_facial_axis_norm: record.ricketts?.lj_facial_axis_norm ?? "90 +/- 3.0",
     lj_facial_axis_actual: record.ricketts?.lj_facial_axis_actual ?? 90,
     lj_facial_profile_norm:
-      record.ricketts?.lj_facial_profile_norm ?? "87° ± 3.0°",
+      record.ricketts?.lj_facial_profile_norm ?? "87 +/- 3.0",
     lj_facial_profile_actual: record.ricketts?.lj_facial_profile_actual ?? 87,
     lj_mandibular_plane_norm:
-      record.ricketts?.lj_mandibular_plane_norm ?? "26° ± 4.0°",
+      record.ricketts?.lj_mandibular_plane_norm ?? "26 +/- 4.0",
     lj_mandibular_plane_actual:
       record.ricketts?.lj_mandibular_plane_actual ?? 26,
     lj_inferior_face_height_norm:
-      record.ricketts?.lj_inferior_face_height_norm ?? "47° ± 4.0°",
+      record.ricketts?.lj_inferior_face_height_norm ?? "47 +/- 4.0",
     lj_inferior_face_height_actual:
       record.ricketts?.lj_inferior_face_height_actual ?? 47,
     lj_mandibular_arc_norm:
-      record.ricketts?.lj_mandibular_arc_norm ?? "26° ± 4.0°",
+      record.ricketts?.lj_mandibular_arc_norm ?? "26 +/- 4.0",
     lj_mandibular_arc_actual: record.ricketts?.lj_mandibular_arc_actual ?? 26,
     uj_facial_convexity_norm:
       record.ricketts?.uj_facial_convexity_norm ?? "+2 mm",
     uj_facial_convexity_actual:
       record.ricketts?.uj_facial_convexity_actual ?? 2,
     uj_maxillary_depth_norm:
-      record.ricketts?.uj_maxillary_depth_norm ?? "90° ± 3.0°",
+      record.ricketts?.uj_maxillary_depth_norm ?? "90 +/- 3.0",
     uj_maxillary_depth_actual: record.ricketts?.uj_maxillary_depth_actual ?? 90,
-    incisor_lower_a_apo_norm: record.ricketts?.incisor_lower_a_apo_norm ?? "1°",
+    incisor_lower_a_apo_norm: record.ricketts?.incisor_lower_a_apo_norm ?? "1",
     incisor_lower_a_apo_actual:
       record.ricketts?.incisor_lower_a_apo_actual ?? 1,
     incisor_lower_inclination_norm:
-      record.ricketts?.incisor_lower_inclination_norm ?? "22° ± 4.0°",
+      record.ricketts?.incisor_lower_inclination_norm ?? "22 +/- 4.0",
     incisor_lower_inclination_actual:
       record.ricketts?.incisor_lower_inclination_actual ?? 22,
     first_molar_upper_ptv_norm:
@@ -107,11 +127,11 @@ export function OrthodonticWorkupForm({
     incisor_lower_a_plo_actual:
       record.ricketts?.incisor_lower_a_plo_actual ?? 1.25,
     angle_interincisal_norm:
-      record.ricketts?.angle_interincisal_norm ?? "130° ± 10°",
+      record.ricketts?.angle_interincisal_norm ?? "130 +/- 10",
     angle_interincisal_actual:
       record.ricketts?.angle_interincisal_actual ?? 130,
     lower_lip_protection_norm:
-      record.ricketts?.lower_lip_protection_norm ?? "-2 ± 2 mm",
+      record.ricketts?.lower_lip_protection_norm ?? "-2 +/- 2 mm",
     lower_lip_protection_actual:
       record.ricketts?.lower_lip_protection_actual ?? -2,
   })
@@ -119,7 +139,7 @@ export function OrthodonticWorkupForm({
   const [mcnamara, setMcnamara] = useState<
     Omit<DentalMcNamaraAnalysis, "dental_record_id">
   >({
-    vertical_a_norm: record.mcnamara?.vertical_a_norm ?? "0 mm ± 1 mm",
+    vertical_a_norm: record.mcnamara?.vertical_a_norm ?? "0 mm +/- 1 mm",
     vertical_a_actual: record.mcnamara?.vertical_a_actual ?? 0,
     vertical_po_norm: record.mcnamara?.vertical_po_norm ?? "-8 to -6 / -4 to 0",
     vertical_po_actual: record.mcnamara?.vertical_po_actual ?? -2,
@@ -175,14 +195,24 @@ export function OrthodonticWorkupForm({
         }
       )
       if (!res.success) {
-        setFeedback({ type: "err", msg: res.error ?? "Save failed" })
+        setFeedback({
+          type: "err",
+          msg:
+            res.error ??
+            safeT(
+              "workupSaveFailed",
+              locale === "es" ? "Error al guardar" : "Save failed"
+            ),
+        })
       } else {
         setFeedback({
           type: "ok",
-          msg:
+          msg: safeT(
+            "workupSavedMessage",
             locale === "es"
-              ? "Estudio ortodóntico guardado."
-              : "Orthodontic workup saved.",
+              ? "Estudio ortodontico guardado."
+              : "Orthodontic workup saved."
+          ),
         })
         onSaved?.()
       }
@@ -192,72 +222,105 @@ export function OrthodonticWorkupForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-6 rounded-xl border border-slate-200 bg-white p-5"
+      className="space-y-6 rounded-xl border border-border bg-card p-5 text-foreground shadow-2xs"
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-3 rounded-lg border border-slate-200 p-4">
-          <h4 className="text-sm font-semibold text-slate-900">
-            {locale === "es"
-              ? "Análisis Facial y Funcional"
-              : "Facial & Functional Analysis"}
+        <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
+          <h4 className="text-sm font-semibold text-foreground">
+            {safeT(
+              "facialFunctionalTitle",
+              locale === "es"
+                ? "Analisis Facial y Funcional"
+                : "Facial & Functional Analysis"
+            )}
           </h4>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">Facial Pattern</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "facialPatternLabel",
+                  locale === "es" ? "Patron Facial" : "Facial Pattern"
+                )}
+              </span>
               <input
                 type="text"
                 value={facial.facial_pattern ?? ""}
                 onChange={(e) =>
                   setFacial({ ...facial, facial_pattern: e.target.value })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                className={FIELD_CLASS}
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">Facial Profile</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "facialProfileLabel",
+                  locale === "es" ? "Perfil Facial" : "Facial Profile"
+                )}
+              </span>
               <input
                 type="text"
                 value={facial.facial_profile ?? ""}
                 onChange={(e) =>
                   setFacial({ ...facial, facial_profile: e.target.value })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                className={FIELD_CLASS}
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">Respiration</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "respirationLabel",
+                  locale === "es" ? "Respiracion" : "Respiration"
+                )}
+              </span>
               <input
                 type="text"
                 value={functional.respiration ?? ""}
                 onChange={(e) =>
                   setFunctional({ ...functional, respiration: e.target.value })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                className={FIELD_CLASS}
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">Swallowing</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "swallowingLabel",
+                  locale === "es" ? "Deglucion" : "Swallowing"
+                )}
+              </span>
               <input
                 type="text"
                 value={functional.swallowing ?? ""}
                 onChange={(e) =>
                   setFunctional({ ...functional, swallowing: e.target.value })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                className={FIELD_CLASS}
               />
             </label>
           </div>
         </div>
 
-        <div className="space-y-3 rounded-lg border border-slate-200 p-4">
-          <h4 className="text-sm font-semibold text-slate-900">
-            {locale === "es"
-              ? "Discrepancia y VTO / APO"
-              : "Discrepancy & VTO / APO"}
+        <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
+          <h4 className="text-sm font-semibold text-foreground">
+            {safeT(
+              "discrepancyVtoTitle",
+              locale === "es"
+                ? "Discrepancia y VTO / APO"
+                : "Discrepancy & VTO / APO"
+            )}
           </h4>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">Dental Discrepancy</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "dentalDiscrepancyLabel",
+                  locale === "es"
+                    ? "Discrepancia Dentaria"
+                    : "Dental Discrepancy"
+                )}
+              </span>
               <input
                 type="number"
                 step="0.1"
@@ -268,11 +331,18 @@ export function OrthodonticWorkupForm({
                     dental_discrepancy: Number(e.target.value),
                   })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">Nance Free Space</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "nanceFreeSpaceLabel",
+                  locale === "es"
+                    ? "Espacio Libre de Nance"
+                    : "Nance Free Space"
+                )}
+              </span>
               <input
                 type="number"
                 step="0.1"
@@ -283,11 +353,18 @@ export function OrthodonticWorkupForm({
                     nance_free_space: Number(e.target.value),
                   })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">Ceph Discrepancy</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "cephDiscrepancyLabel",
+                  locale === "es"
+                    ? "Discrepancia Cefalometrica"
+                    : "Ceph Discrepancy"
+                )}
+              </span>
               <input
                 type="number"
                 step="0.1"
@@ -298,21 +375,29 @@ export function OrthodonticWorkupForm({
                     cephalometric_discrepancy: Number(e.target.value),
                   })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
-            <div className="flex flex-col justify-end rounded bg-slate-50 px-3 py-1.5">
-              <span className="text-[11px] text-slate-500">
-                Total Discrepancy
+            <div className="flex flex-col justify-end rounded-md border border-border/70 bg-muted/50 px-3 py-1.5">
+              <span className="text-[11px] text-muted-foreground">
+                {safeT(
+                  "totalDiscrepancyLabel",
+                  locale === "es" ? "Discrepancia Total" : "Total Discrepancy"
+                )}
               </span>
-              <span className="text-sm font-bold text-slate-900 tabular-nums">
+              <span className="text-sm font-bold text-foreground tabular-nums">
                 {computedTotalDiscrepancy.toFixed(2)} mm
               </span>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">VTO Facial Axis</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "vtoFacialAxisLabel",
+                  locale === "es" ? "Eje Facial VTO" : "VTO Facial Axis"
+                )}
+              </span>
               <input
                 type="text"
                 value={vtoPlanning.vto_facial_axis ?? ""}
@@ -322,11 +407,16 @@ export function OrthodonticWorkupForm({
                     vto_facial_axis: e.target.value,
                   })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                className={FIELD_CLASS}
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">APO Net (mm)</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "apoNetLabel",
+                  locale === "es" ? "APO Neto (mm)" : "APO Net (mm)"
+                )}
+              </span>
               <input
                 type="number"
                 step="0.1"
@@ -337,7 +427,7 @@ export function OrthodonticWorkupForm({
                     apo_net: Number(e.target.value),
                   })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
           </div>
@@ -345,14 +435,25 @@ export function OrthodonticWorkupForm({
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-3 rounded-lg border border-slate-200 p-4">
-          <h4 className="text-sm font-semibold text-slate-900">
-            Ricketts Cephalogram (Actuals)
+        <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
+          <h4 className="text-sm font-semibold text-foreground">
+            {safeT(
+              "rickettsTitle",
+              locale === "es"
+                ? "Cefalograma de Ricketts (Valores Reales)"
+                : "Ricketts Cephalogram (Actuals)"
+            )}
           </h4>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">
-                Facial Axis ({ricketts.lj_facial_axis_norm})
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "rickettsFacialAxisLabel",
+                  locale === "es"
+                    ? `Eje Facial (${ricketts.lj_facial_axis_norm})`
+                    : `Facial Axis (${ricketts.lj_facial_axis_norm})`,
+                  { norm: ricketts.lj_facial_axis_norm }
+                )}
               </span>
               <input
                 type="number"
@@ -364,12 +465,18 @@ export function OrthodonticWorkupForm({
                     lj_facial_axis_actual: Number(e.target.value),
                   })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">
-                Interincisal ({ricketts.angle_interincisal_norm})
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "rickettsInterincisalLabel",
+                  locale === "es"
+                    ? `Interincisivo (${ricketts.angle_interincisal_norm})`
+                    : `Interincisal (${ricketts.angle_interincisal_norm})`,
+                  { norm: ricketts.angle_interincisal_norm }
+                )}
               </span>
               <input
                 type="number"
@@ -381,19 +488,29 @@ export function OrthodonticWorkupForm({
                     angle_interincisal_actual: Number(e.target.value),
                   })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
           </div>
         </div>
 
-        <div className="space-y-3 rounded-lg border border-slate-200 p-4">
-          <h4 className="text-sm font-semibold text-slate-900">
-            McNamara Skeletal Analysis
+        <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
+          <h4 className="text-sm font-semibold text-foreground">
+            {safeT(
+              "mcnamaraTitle",
+              locale === "es"
+                ? "Analisis Esqueletal de McNamara"
+                : "McNamara Skeletal Analysis"
+            )}
           </h4>
           <div className="grid grid-cols-3 gap-3 text-sm">
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">Maxillary (mm)</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "mcnamaraMaxillaryLabel",
+                  locale === "es" ? "Maxilar (mm)" : "Maxillary (mm)"
+                )}
+              </span>
               <input
                 type="number"
                 step="0.1"
@@ -404,11 +521,16 @@ export function OrthodonticWorkupForm({
                     maxillary_length: Number(e.target.value),
                   })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">Mandibular (mm)</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "mcnamaraMandibularLabel",
+                  locale === "es" ? "Mandibular (mm)" : "Mandibular (mm)"
+                )}
+              </span>
               <input
                 type="number"
                 step="0.1"
@@ -419,11 +541,16 @@ export function OrthodonticWorkupForm({
                     mandibular_length: Number(e.target.value),
                   })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-slate-600">Height (mm)</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {safeT(
+                  "mcnamaraHeightLabel",
+                  locale === "es" ? "Altura (mm)" : "Height (mm)"
+                )}
+              </span>
               <input
                 type="number"
                 step="0.1"
@@ -431,7 +558,7 @@ export function OrthodonticWorkupForm({
                 onChange={(e) =>
                   setMcnamara({ ...mcnamara, height: Number(e.target.value) })
                 }
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
           </div>
@@ -441,7 +568,9 @@ export function OrthodonticWorkupForm({
       {feedback && (
         <p
           className={`text-sm font-medium ${
-            feedback.type === "ok" ? "text-emerald-700" : "text-rose-600"
+            feedback.type === "ok"
+              ? "text-emerald-600 dark:text-emerald-400"
+              : "text-destructive dark:text-rose-400"
           }`}
         >
           {feedback.msg}
@@ -452,15 +581,19 @@ export function OrthodonticWorkupForm({
         <button
           type="submit"
           disabled={isPending}
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-2xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isPending
-            ? locale === "es"
-              ? "Guardando..."
-              : "Saving..."
-            : locale === "es"
-              ? "Guardar Estudio Ortodóntico"
-              : "Save Orthodontic Workup"}
+            ? safeT(
+                "savingWorkupButton",
+                locale === "es" ? "Guardando..." : "Saving..."
+              )
+            : safeT(
+                "saveWorkupButton",
+                locale === "es"
+                  ? "Guardar Estudio Ortodontico"
+                  : "Save Orthodontic Workup"
+              )}
         </button>
       </div>
     </form>

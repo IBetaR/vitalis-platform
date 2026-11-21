@@ -12,9 +12,19 @@ import { FileText, Filter } from "lucide-react"
 
 interface ClinicalRecordsTabsProps {
   records: ClinicalRecordItem[]
+  patientId?: string
+  patientName?: string
+  practitionerName?: string
+  canMutateDental?: boolean
 }
 
-export function ClinicalRecordsTabs({ records }: ClinicalRecordsTabsProps) {
+export function ClinicalRecordsTabs({
+  records,
+  patientId,
+  patientName,
+  practitionerName,
+  canMutateDental = true,
+}: ClinicalRecordsTabsProps) {
   const [selectedSpecialty, setSelectedSpecialty] = useState<string>("ALL")
   const [activeId, setActiveId] = useState<string>(records[0]?.id || "")
 
@@ -128,7 +138,13 @@ export function ClinicalRecordsTabs({ records }: ClinicalRecordsTabsProps) {
       {/* Selected Clinical Record Viewer */}
       {activeRecord && (
         <div className="w-full rounded-2xl border bg-card p-4 shadow-sm transition-all sm:p-6">
-          <ClinicalRecordViewer record={activeRecord} />
+          <ClinicalRecordViewer
+            record={activeRecord}
+            patientId={patientId}
+            patientName={patientName}
+            practitionerName={practitionerName}
+            canMutateDental={canMutateDental}
+          />
         </div>
       )}
     </div>

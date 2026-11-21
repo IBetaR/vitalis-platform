@@ -181,16 +181,17 @@ export function OdontologyView({
   const [sessionCurrency, setSessionCurrency] = useState<CurrencyCode>("USD")
   const [sessionPaid, setSessionPaid] = useState<boolean>(false)
 
-  const hydrateSuite = useCallback(async () => {
-    if (!patientId) return
-    setLoadingSuite(true)
-    try {
-      const [recRes, sessRes, quotesRes, catRes] = await Promise.all([
-        getDentalRecordByPatientAction(patientId),
-        listOdontogramSessionsAction(patientId),
-        listDentalQuotesByPatientAction(patientId),
-        getDentalCatalogsAction("AR"),
-      ])
+  const applySuitePayload = useCallback(
+    (
+      payload: {
+        recRes: Awaited<ReturnType<typeof getDentalRecordByPatientAction>>
+        sessRes: Awaited<ReturnType<typeof listOdontogramSessionsAction>>
+        quotesRes: Awaited<ReturnType<typeof listDentalQuotesByPatientAction>>
+        catRes: Awaited<ReturnType<typeof getDentalCatalogsAction>>
+      },
+      options?: { replaceEntries?: boolean }
+    ) => {
+      const { recRes, sessRes, quotesRes, catRes } = payload
 
       if (recRes.success && recRes.data) {
         setRecord(recRes.data)
@@ -198,8 +199,13 @@ export function OdontologyView({
       if (sessRes.success && sessRes.data) {
         setSessions(sessRes.data)
         if (sessRes.data[0]?.entries?.length) {
-          setEntries(sessRes.data[0].entries)
+          const latestEntries = sessRes.data[0].entries
+          setEntries((prev) =>
+            options?.replaceEntries || prev.length === 0 ? latestEntries : prev
+          )
           setDentitionType(sessRes.data[0].dentition_type)
+        } else if (options?.replaceEntries) {
+          setEntries([])
         }
       }
       if (quotesRes.success && quotesRes.data) {
@@ -213,14 +219,60 @@ export function OdontologyView({
           setSelectedConditionId((prev) => prev || fallbackId)
         }
       }
-    } finally {
-      setLoadingSuite(false)
-    }
-  }, [patientId])
+    },
+    []
+  )
+
+  const hydrateSuite = useCallback(
+    async (options?: { replaceEntries?: boolean }) => {
+      if (!patientId) return
+      setLoadingSuite(true)
+      try {
+        const [recRes, sessRes, quotesRes, catRes] = await Promise.all([
+          getDentalRecordByPatientAction(patientId),
+          listOdontogramSessionsAction(patientId),
+          listDentalQuotesByPatientAction(patientId),
+          getDentalCatalogsAction("AR"),
+        ])
+        applySuitePayload({ recRes, sessRes, quotesRes, catRes }, options)
+      } finally {
+        setLoadingSuite(false)
+      }
+    },
+    [patientId, applySuitePayload]
+  )
 
   useEffect(() => {
-    void hydrateSuite()
-  }, [hydrateSuite])
+    let active = true
+    if (!patientId) return
+
+    const run = async () => {
+      setLoadingSuite(true)
+      try {
+        const [recRes, sessRes, quotesRes, catRes] = await Promise.all([
+          getDentalRecordByPatientAction(patientId),
+          listOdontogramSessionsAction(patientId),
+          listDentalQuotesByPatientAction(patientId),
+          getDentalCatalogsAction("AR"),
+        ])
+
+        if (!active) return
+        applySuitePayload(
+          { recRes, sessRes, quotesRes, catRes },
+          { replaceEntries: true }
+        )
+      } finally {
+        if (active) {
+          setLoadingSuite(false)
+        }
+      }
+    }
+
+    void run()
+    return () => {
+      active = false
+    }
+  }, [patientId, applySuitePayload])
 
   const handleSelectSurface = (toothFdi: number, surface: ToothSurface) => {
     if (!canMutate) return
@@ -310,12 +362,14 @@ export function OdontologyView({
         setFeedback({ type: "err", msg: res.error ?? tForm("toastError") })
       } else {
         setFeedback({ type: "ok", msg: tDental("sessionSaved") })
-        await hydrateSuite()
+        await hydrateSuite({ replaceEntries: true })
       }
     })
   }
 
   const conditionMap = new Map(conditions.map((c) => [c.id, c]))
+  const isInitialLoading =
+    loadingSuite && sessions.length === 0 && conditions.length === 0
 
   return (
     <div className="space-y-5 text-sm text-foreground">
@@ -404,10 +458,15 @@ export function OdontologyView({
             </div>
           </div>
 
-          {loadingSuite && sessions.length === 0 && conditions.length === 0 ? (
+          {isInitialLoading ? (
             <OdontogramSuiteSkeleton />
           ) : (
-            <>
+            <div
+              aria-busy={loadingSuite || isPending}
+              className={`space-y-4 transition-opacity ${
+                loadingSuite ? "opacity-75" : "opacity-100"
+              }`}
+            >
               {activeTab === "odontogram" && (
                 <div className="space-y-4">
                   {/* Controls Bar (Write access only) */}
@@ -710,7 +769,7 @@ export function OdontologyView({
                   {tDental("requiresRecordForConsentsQuotes")}
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
       )}

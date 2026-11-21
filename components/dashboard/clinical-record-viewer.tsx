@@ -10,7 +10,6 @@
 import type { ClinicalRecordItem, CurrencyCode } from "@/lib/types/clinical"
 import { PsychologyReportView } from "@/components/clinical/psychology-report-view"
 import { GeneralPracticeView } from "@/components/clinical/metadata/general-practice-view"
-import { OdontologyView } from "@/components/clinical/metadata/odontology-view"
 import { PediatricsView } from "@/components/clinical/metadata/pediatrics-view"
 import { AdvisoryMentorshipView } from "@/components/clinical/metadata/advisory-mentorship-view"
 import { TherapiesView } from "@/components/clinical/metadata/therapies-view"
@@ -18,15 +17,26 @@ import { RecruitmentHrView } from "@/components/clinical/metadata/recruitment-hr
 import { ClinicalRecordDialog } from "@/components/clinical/clinical-record-dialog"
 import { RecordPaymentTrigger } from "@/components/clinical/record-payment-trigger"
 import { Stethoscope } from "lucide-react"
+import { OdontologyView } from "../clinical/odontology-view"
 
 interface ClinicalRecordViewerProps {
   record: ClinicalRecordItem & {
     payment_reference?: string | null
     external_gateway_id?: string | null
   }
+  patientId?: string
+  patientName?: string
+  practitionerName?: string
+  canMutateDental?: boolean
 }
 
-export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
+export function ClinicalRecordViewer({
+  record,
+  patientId,
+  patientName,
+  practitionerName,
+  canMutateDental = true,
+}: ClinicalRecordViewerProps) {
   const specialtyOrService =
     record.specialty || record.service_type || "PSYCHOLOGY"
   const sessionNumber = record.session_number ?? record.session ?? 1
@@ -65,7 +75,7 @@ export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
       <div className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-xl font-bold tracking-tight text-foreground">
-            {record.patient || "Patient Record"}
+            {record.patient || patientName || "Patient Record"}
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Specialty / Service:{" "}
@@ -81,7 +91,7 @@ export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
         <div className="flex flex-wrap items-center gap-2">
           {/* Edit Record Dialog Trigger Button with Normalized Record */}
           <ClinicalRecordDialog
-            patientId={record.patient_id || ""}
+            patientId={record.patient_id || patientId || ""}
             specialty={record.specialty || "PSYCHOLOGY"}
             partnerId={record.partner_id ?? null}
             recordToEdit={normalizedRecord}
@@ -103,7 +113,7 @@ export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
         specialtyOrService === "CLINICAL_REPORT") && (
         <PsychologyReportView
           recordId={record.id}
-          patientName={record.patient}
+          patientName={record.patient || patientName}
           specialty={record.specialty || "PSYCHOLOGY"}
           serviceType={normalizedRecord.service_type}
           status={record.status || "COMPLETED"}
@@ -121,10 +131,16 @@ export function ClinicalRecordViewer({ record }: ClinicalRecordViewerProps) {
         />
       )}
 
-      {specialtyOrService === "ODONTOLOGY" && (
+      {(specialtyOrService === "ODONTOLOGY" ||
+        specialtyOrService === "DENTISTRY" ||
+        specialtyOrService === "ORTHODONTICS") && (
         <OdontologyView
           metadata={normalizedMetadata as never}
           notes={record.clinical_notes}
+          patientId={record.patient_id || patientId}
+          patientName={record.patient || patientName}
+          practitionerName={practitionerName}
+          canMutate={canMutateDental}
         />
       )}
 

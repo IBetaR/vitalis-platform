@@ -1,8 +1,8 @@
 /**
  * @file page.tsx
  * @description Server Component for patient detail view with corporate partner
- * affiliation indicators, role-gated Dental & Orthodontics workspace access,
- * edit capabilities, and internationalization support.
+ * affiliation indicators, role/specialty-gated workspace access, edit
+ * capabilities, and internationalization support.
  */
 
 import "server-only"
@@ -96,6 +96,28 @@ export default async function PatientDetailPage({
     hasDentalRecord: hasDentalRecordInHistory,
     isAssignedToPatient: Boolean(assignment),
   })
+
+  const normalizedRole = String(
+    fullUser.role ?? sessionUser.role ?? ""
+  ).toUpperCase()
+  const normalizedSpecialty = String(
+    fullUser.specialty ?? sessionUser.specialty ?? ""
+  ).toUpperCase()
+
+  const isAdmin = ["ADMIN", "SUPER_ADMIN"].includes(normalizedRole)
+  const isOdontologist =
+    ["ODONTOLOGY", "DENTISTRY", "ORTHODONTICS"].includes(
+      normalizedSpecialty
+    ) || ["ODONTOLOGY", "DENTISTRY", "ORTHODONTICS"].includes(normalizedRole)
+
+  // Filter out PSYCHOLOGY records for odontologists (unless ADMIN)
+  const visibleRecords = isAdmin
+    ? records
+    : isOdontologist
+      ? records.filter(
+          (r) => String(r.specialty ?? "").toUpperCase() !== "PSYCHOLOGY"
+        )
+      : records
 
   const uiLocale: "en" | "es" = locale === "es" ? "es" : "en"
   const practitionerDisplayName =
@@ -201,12 +223,17 @@ export default async function PatientDetailPage({
 
       {/* 2. Unified Workspace Tabs (Clinical History vs. Dental & Orthodontics Suite) */}
       <PatientWorkspaceTabs
-        records={records}
+        records={visibleRecords}
         patientId={patient.id}
         patientName={patient.full_name}
         practitionerName={practitionerDisplayName}
         canViewDental={dentalAccess.canView}
         canMutateDental={dentalAccess.canMutate}
+        defaultTab={
+          dentalAccess.canView && isOdontologist
+            ? "dental_suite"
+            : "clinical_history"
+        }
         locale={uiLocale}
         clinicalHistoryTitle={t("clinicalHistory")}
         totalRecordsLabel={t("totalRecords")}
