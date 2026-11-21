@@ -7,7 +7,14 @@
 
 "use client"
 
-import React, { useCallback, useEffect, useState, useTransition } from "react"
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  useTransition,
+} from "react"
 import { useTranslations } from "next-intl"
 import type { GeneralOrOdontologyMetadata } from "@/lib/types/dashboard"
 import type {
@@ -33,11 +40,72 @@ import {
 } from "@/app/actions/dental-odontogram"
 import { listDentalQuotesByPatientAction } from "@/app/actions/dental-quotes"
 import { FdiSvgOdontogram } from "@/components/dental/fdi-svg-odontogram"
-import { SessionComparator } from "@/components/dental/session-comparator"
-import { OrthodonticWorkupForm } from "@/components/dental/orthodontic-workup-form"
-import { ConsentAndQuotesPanel } from "@/components/dental/consent-and-quotes-panel"
+
+const SessionComparator = lazy(() =>
+  import("@/components/dental/session-comparator").then((m) => ({
+    default: m.SessionComparator,
+  }))
+)
+const OrthodonticWorkupForm = lazy(() =>
+  import("@/components/dental/orthodontic-workup-form").then((m) => ({
+    default: m.OrthodonticWorkupForm,
+  }))
+)
+const ConsentAndQuotesPanel = lazy(() =>
+  import("@/components/dental/consent-and-quotes-panel").then((m) => ({
+    default: m.ConsentAndQuotesPanel,
+  }))
+)
 
 type SuiteTab = "odontogram" | "comparator" | "orthodontics" | "consents_quotes"
+
+const CONTROL_CLASS =
+  "rounded-md border border-input bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+
+function OdontogramSuiteSkeleton() {
+  return (
+    <div aria-busy="true" aria-live="polite" className="space-y-4">
+      <div className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-2xs md:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="h-14 animate-pulse rounded-md bg-muted/80"
+          />
+        ))}
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-4">
+        <div className="mx-auto h-4 w-48 animate-pulse rounded bg-muted" />
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+          {Array.from({ length: 16 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-16 animate-pulse rounded-lg border border-border/60 bg-card"
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="h-20 animate-pulse rounded-xl border border-border bg-card p-4" />
+    </div>
+  )
+}
+
+function SubTabSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-live="polite"
+      className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-2xs"
+    >
+      <div className="h-5 w-44 animate-pulse rounded bg-muted" />
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="h-32 animate-pulse rounded-lg bg-muted/70" />
+        <div className="h-32 animate-pulse rounded-lg bg-muted/70" />
+      </div>
+    </div>
+  )
+}
 
 /** Props for `OdontologyView`. */
 export interface OdontologyViewProps {
@@ -140,14 +208,15 @@ export function OdontologyView({
       if (catRes.success && catRes.data) {
         setConditions(catRes.data.conditions)
         setTariffs(catRes.data.tariffs)
-        if (!selectedConditionId && catRes.data.conditions[0]) {
-          setSelectedConditionId(catRes.data.conditions[0].id)
+        if (catRes.data.conditions[0]) {
+          const fallbackId = catRes.data.conditions[0].id
+          setSelectedConditionId((prev) => prev || fallbackId)
         }
       }
     } finally {
       setLoadingSuite(false)
     }
-  }, [patientId, selectedConditionId])
+  }, [patientId])
 
   useEffect(() => {
     void hydrateSuite()
@@ -249,32 +318,32 @@ export function OdontologyView({
   const conditionMap = new Map(conditions.map((c) => [c.id, c]))
 
   return (
-    <div className="space-y-5 text-sm">
+    <div className="space-y-5 text-sm text-foreground">
       {/* Legacy / Quick Summary Header */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <span className="font-semibold text-foreground/80">
-            {tDental("targetToothLabel")}:
+        <div className="rounded-xl border border-border/70 bg-card/60 p-3">
+          <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {tDental("targetToothLabel")}
           </span>
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-1 font-medium text-foreground tabular-nums">
             {selectedTooth ?? data.tooth_number ?? tDental("generalInspection")}
           </p>
         </div>
-        <div>
-          <span className="font-semibold text-foreground/80">
-            {tDental("procedureTypeLabel")}:
+        <div className="rounded-xl border border-border/70 bg-card/60 p-3">
+          <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {tDental("procedureTypeLabel")}
           </span>
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-1 font-medium text-foreground">
             {data.procedure_type || tDental("routineCheckup")}
           </p>
         </div>
       </div>
 
       <div>
-        <span className="font-semibold text-foreground/80">
-          {tDental("notesAndPlanLabel")}:
+        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          {tDental("notesAndPlanLabel")}
         </span>
-        <p className="mt-1 rounded-lg bg-muted/40 p-3 text-muted-foreground">
+        <p className="mt-1.5 rounded-xl border border-border/70 bg-muted/40 p-3 text-foreground/90">
           {data.treatment_plan || notes || tDental("noObservations")}
         </p>
       </div>
@@ -283,7 +352,11 @@ export function OdontologyView({
       {patientId && (
         <div className="space-y-4 border-t border-border pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5">
+            <div
+              role="tablist"
+              aria-label="Odontology suite sections"
+              className="inline-flex flex-wrap gap-1 rounded-xl border border-border/70 bg-muted/60 p-1"
+            >
               {(
                 [
                   ["odontogram", tDental("odontogramTab")],
@@ -291,311 +364,353 @@ export function OdontologyView({
                   ["orthodontics", tDental("orthodonticsTab")],
                   ["consents_quotes", tDental("consentsQuotesTab")],
                 ] as const
-              ).map(([tabKey, label]) => (
-                <button
-                  key={tabKey}
-                  type="button"
-                  onClick={() => setActiveTab(tabKey)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                    activeTab === tabKey
-                      ? "bg-foreground text-background"
-                      : "bg-muted text-foreground/80 hover:bg-muted/80"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+              ).map(([tabKey, label]) => {
+                const isActive = activeTab === tabKey
+                return (
+                  <button
+                    key={tabKey}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() =>
+                      startTransition(() => {
+                        setActiveTab(tabKey)
+                      })
+                    }
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                      isActive
+                        ? "bg-background text-foreground shadow-xs ring-1 ring-border"
+                        : "text-muted-foreground hover:bg-background/50 hover:text-foreground"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
             </div>
-            {loadingSuite && (
-              <span className="text-xs text-muted-foreground">
-                {tCommon("loading")}
-              </span>
-            )}
+
+            <div className="flex items-center gap-2">
+              {!canMutate && (
+                <span className="rounded-md border border-border bg-muted/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  Read-only
+                </span>
+              )}
+              {loadingSuite && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+                  {tCommon("loading")}
+                </span>
+              )}
+            </div>
           </div>
 
-          {activeTab === "odontogram" && (
-            <div className="space-y-4">
-              {/* Controls Bar (Write access only) */}
-              {canMutate && (
-                <div className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-5">
-                  <label className="space-y-1">
-                    <span className="text-xs text-muted-foreground">
-                      {tDental("dentition")}
-                    </span>
-                    <select
-                      value={dentitionType}
-                      onChange={(e) =>
-                        setDentitionType(e.target.value as DentitionType)
-                      }
-                      className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs"
-                    >
-                      <option value="PERMANENT">
-                        {tDental("dentitionPermanent")}
-                      </option>
-                      <option value="DECIDUOUS">
-                        {tDental("dentitionDeciduous")}
-                      </option>
-                      <option value="MIXED">{tDental("dentitionMixed")}</option>
-                    </select>
-                  </label>
-
-                  <label className="space-y-1">
-                    <span className="text-xs text-muted-foreground">
-                      {tDental("tooth")} / {tDental("surface")} (
-                      {selectedTooth ?? "-"} / {selectedSurface ?? "WHOLE"})
-                    </span>
-                    <input
-                      type="number"
-                      value={selectedTooth ?? ""}
-                      onChange={(e) =>
-                        setSelectedTooth(Number(e.target.value) || null)
-                      }
-                      placeholder="FDI (e.g. 16)"
-                      className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs"
-                    />
-                  </label>
-
-                  <label className="space-y-1">
-                    <span className="text-xs text-muted-foreground">
-                      {tDental("condition")}
-                    </span>
-                    <select
-                      value={selectedConditionId}
-                      onChange={(e) => setSelectedConditionId(e.target.value)}
-                      className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs"
-                    >
-                      {conditions.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.code} — {locale === "es" ? c.name_es : c.name_en}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="space-y-1">
-                    <span className="text-xs text-muted-foreground">
-                      {tDental("status")}
-                    </span>
-                    <select
-                      value={findingStatus}
-                      onChange={(e) =>
-                        setFindingStatus(e.target.value as DentalFindingStatus)
-                      }
-                      className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs"
-                    >
-                      <option value="DIAGNOSED">DIAGNOSED</option>
-                      <option value="IN_PROGRESS">IN_PROGRESS</option>
-                      <option value="COMPLETED">COMPLETED</option>
-                    </select>
-                  </label>
-
-                  <div className="flex items-end">
-                    <button
-                      type="button"
-                      onClick={handleApplyFinding}
-                      className="w-full rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
-                    >
-                      {tDental("applyFinding")}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <FdiSvgOdontogram
-                dentitionType={dentitionType}
-                entries={entries}
-                conditions={conditions}
-                selectedTooth={canMutate ? selectedTooth : null}
-                selectedSurface={canMutate ? selectedSurface : null}
-                locale={locale}
-                readOnly={!canMutate}
-                onSelectSurface={handleSelectSurface}
-              />
-
-              {/* Active Session Entries */}
-              <div className="rounded-xl border border-border bg-card p-4">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase">
-                    {tDental("sessionFindings")} ({entries.length})
-                  </span>
+          {loadingSuite && sessions.length === 0 && conditions.length === 0 ? (
+            <OdontogramSuiteSkeleton />
+          ) : (
+            <>
+              {activeTab === "odontogram" && (
+                <div className="space-y-4">
+                  {/* Controls Bar (Write access only) */}
                   {canMutate && (
-                    <input
-                      type="text"
-                      value={findingNotes}
-                      onChange={(e) => setFindingNotes(e.target.value)}
-                      placeholder={tDental("findingNotePlaceholder")}
-                      className="w-60 rounded-md border border-input bg-background px-2.5 py-1 text-xs"
-                    />
-                  )}
-                </div>
-                {entries.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {entries.map((entry, idx) => {
-                      const cond = conditionMap.get(entry.condition_id)
-                      return (
-                        <span
-                          key={`${entry.tooth_fdi}-${entry.surface}-${entry.condition_id}-${idx}`}
-                          className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1 text-xs"
-                        >
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{
-                              backgroundColor: cond?.color_hex ?? "#ef4444",
-                            }}
-                          />
-                          <strong className="tabular-nums">
-                            {entry.tooth_fdi}
-                          </strong>
-                          <span>[{entry.surface}]</span>
-                          <span>{cond?.code ?? entry.condition_id}</span>
-                          <span className="text-[10px] text-muted-foreground">
-                            ({entry.status})
-                          </span>
-                          {canMutate && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveEntry(idx)}
-                              className="text-muted-foreground hover:text-destructive"
-                              aria-label={tDental("removeFinding")}
-                            >
-                              ×
-                            </button>
-                          )}
+                    <div className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-2xs md:grid-cols-5">
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {tDental("dentition")}
                         </span>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Session Clinical Note & Optional Billing (Write access only) */}
-              {canMutate && (
-                <>
-                  <div className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-3">
-                    <input
-                      type="text"
-                      value={diagnosisSummary}
-                      onChange={(e) => setDiagnosisSummary(e.target.value)}
-                      placeholder={tForm("diagnosisPlaceholder")}
-                      className="rounded-md border border-input bg-background px-3 py-1.5 text-xs"
-                    />
-                    <input
-                      type="text"
-                      value={sessionNotes}
-                      onChange={(e) => setSessionNotes(e.target.value)}
-                      placeholder={tForm("clinicalNotesPlaceholder")}
-                      className="rounded-md border border-input bg-background px-3 py-1.5 text-xs"
-                    />
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        value={sessionPrice}
-                        onChange={(e) =>
-                          setSessionPrice(Number(e.target.value))
-                        }
-                        placeholder={tForm("priceLabel")}
-                        className="w-24 rounded-md border border-input bg-background px-2.5 py-1.5 text-xs tabular-nums"
-                      />
-                      <select
-                        value={sessionCurrency}
-                        onChange={(e) =>
-                          setSessionCurrency(e.target.value as CurrencyCode)
-                        }
-                        className="rounded-md border border-input bg-background px-2 py-1.5 text-xs"
-                      >
-                        <option value="USD">USD</option>
-                        <option value="USDT">USDT</option>
-                        <option value="USDC">USDC</option>
-                        <option value="ARS">ARS</option>
-                        <option value="VES">VES</option>
-                        <option value="COP">COP</option>
-                      </select>
-                      <label className="flex items-center gap-1 text-xs">
-                        <input
-                          type="checkbox"
-                          checked={sessionPaid}
-                          onChange={(e) => setSessionPaid(e.target.checked)}
-                        />
-                        {tDental("paidShort")}
+                        <select
+                          value={dentitionType}
+                          onChange={(e) =>
+                            setDentitionType(e.target.value as DentitionType)
+                          }
+                          className={CONTROL_CLASS + " w-full"}
+                        >
+                          <option value="PERMANENT">
+                            {tDental("dentitionPermanent")}
+                          </option>
+                          <option value="DECIDUOUS">
+                            {tDental("dentitionDeciduous")}
+                          </option>
+                          <option value="MIXED">
+                            {tDental("dentitionMixed")}
+                          </option>
+                        </select>
                       </label>
-                    </div>
-                  </div>
 
-                  <div className="flex items-center justify-between">
-                    <div>
-                      {feedback && (
-                        <span
-                          className={`text-xs font-medium ${
-                            feedback.type === "ok"
-                              ? "text-emerald-600"
-                              : "text-destructive"
-                          }`}
-                        >
-                          {feedback.msg}
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {tDental("tooth")} / {tDental("surface")} (
+                          {selectedTooth ?? "-"} / {selectedSurface ?? "WHOLE"})
                         </span>
+                        <input
+                          type="number"
+                          value={selectedTooth ?? ""}
+                          onChange={(e) =>
+                            setSelectedTooth(Number(e.target.value) || null)
+                          }
+                          placeholder="FDI (e.g. 16)"
+                          className={CONTROL_CLASS + " w-full tabular-nums"}
+                        />
+                      </label>
+
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {tDental("condition")}
+                        </span>
+                        <select
+                          value={selectedConditionId}
+                          onChange={(e) =>
+                            setSelectedConditionId(e.target.value)
+                          }
+                          className={CONTROL_CLASS + " w-full"}
+                        >
+                          {conditions.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.code} -{" "}
+                              {locale === "es" ? c.name_es : c.name_en}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {tDental("status")}
+                        </span>
+                        <select
+                          value={findingStatus}
+                          onChange={(e) =>
+                            setFindingStatus(
+                              e.target.value as DentalFindingStatus
+                            )
+                          }
+                          className={CONTROL_CLASS + " w-full"}
+                        >
+                          <option value="DIAGNOSED">DIAGNOSED</option>
+                          <option value="IN_PROGRESS">IN_PROGRESS</option>
+                          <option value="COMPLETED">COMPLETED</option>
+                        </select>
+                      </label>
+
+                      <div className="flex items-end">
+                        <button
+                          type="button"
+                          onClick={handleApplyFinding}
+                          className="w-full rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {tDental("applyFinding")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <FdiSvgOdontogram
+                    dentitionType={dentitionType}
+                    entries={entries}
+                    conditions={conditions}
+                    selectedTooth={canMutate ? selectedTooth : null}
+                    selectedSurface={canMutate ? selectedSurface : null}
+                    locale={locale}
+                    readOnly={!canMutate}
+                    onSelectSurface={handleSelectSurface}
+                  />
+
+                  {/* Active Session Entries */}
+                  <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                        {tDental("sessionFindings")} ({entries.length})
+                      </span>
+                      {canMutate && (
+                        <input
+                          type="text"
+                          value={findingNotes}
+                          onChange={(e) => setFindingNotes(e.target.value)}
+                          placeholder={tDental("findingNotePlaceholder")}
+                          className={CONTROL_CLASS + " w-60 py-1"}
+                        />
                       )}
                     </div>
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={handleSaveSession}
-                      className="rounded-lg bg-foreground px-4 py-2 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-50"
-                    >
-                      {isPending ? tCommon("loading") : tDental("saveSession")}
-                    </button>
+                    {entries.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {entries.map((entry, idx) => {
+                          const cond = conditionMap.get(entry.condition_id)
+                          return (
+                            <span
+                              key={`${entry.tooth_fdi}-${entry.surface}-${entry.condition_id}-${idx}`}
+                              className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/60 px-3 py-1 text-xs text-foreground"
+                            >
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/15 dark:ring-white/20"
+                                style={{
+                                  backgroundColor: cond?.color_hex ?? "#ef4444",
+                                }}
+                              />
+                              <strong className="tabular-nums">
+                                {entry.tooth_fdi}
+                              </strong>
+                              <span className="text-muted-foreground">
+                                [{entry.surface}]
+                              </span>
+                              <span>{cond?.code ?? entry.condition_id}</span>
+                              <span className="text-[10px] text-muted-foreground">
+                                ({entry.status})
+                              </span>
+                              {canMutate && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveEntry(idx)}
+                                  className="rounded-full px-0.5 text-muted-foreground transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                  aria-label={tDental("removeFinding")}
+                                >
+                                  x
+                                </button>
+                              )}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
-                </>
+
+                  {/* Session Clinical Note & Optional Billing (Write access only) */}
+                  {canMutate && (
+                    <>
+                      <div className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-2xs md:grid-cols-3">
+                        <input
+                          type="text"
+                          value={diagnosisSummary}
+                          onChange={(e) => setDiagnosisSummary(e.target.value)}
+                          placeholder={tForm("diagnosisPlaceholder")}
+                          className={CONTROL_CLASS}
+                        />
+                        <input
+                          type="text"
+                          value={sessionNotes}
+                          onChange={(e) => setSessionNotes(e.target.value)}
+                          placeholder={tForm("clinicalNotesPlaceholder")}
+                          className={CONTROL_CLASS}
+                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={sessionPrice}
+                            onChange={(e) =>
+                              setSessionPrice(Number(e.target.value))
+                            }
+                            placeholder={tForm("priceLabel")}
+                            className={CONTROL_CLASS + " w-24 tabular-nums"}
+                          />
+                          <select
+                            value={sessionCurrency}
+                            onChange={(e) =>
+                              setSessionCurrency(e.target.value as CurrencyCode)
+                            }
+                            className={CONTROL_CLASS}
+                          >
+                            <option value="USD">USD</option>
+                            <option value="USDT">USDT</option>
+                            <option value="USDC">USDC</option>
+                            <option value="ARS">ARS</option>
+                            <option value="VES">VES</option>
+                            <option value="COP">COP</option>
+                          </select>
+                          <label className="flex cursor-pointer items-center gap-1.5 text-xs text-foreground">
+                            <input
+                              type="checkbox"
+                              checked={sessionPaid}
+                              onChange={(e) => setSessionPaid(e.target.checked)}
+                              className="h-3.5 w-3.5 rounded border-input accent-primary"
+                            />
+                            {tDental("paidShort")}
+                          </label>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          {feedback && (
+                            <span
+                              className={`text-xs font-medium ${
+                                feedback.type === "ok"
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-destructive dark:text-rose-400"
+                              }`}
+                            >
+                              {feedback.msg}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={handleSaveSession}
+                          className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {isPending
+                            ? tCommon("loading")
+                            : tDental("saveSession")}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               )}
-            </div>
-          )}
 
-          {activeTab === "comparator" && (
-            <SessionComparator
-              sessions={sessions}
-              conditions={conditions}
-              locale={locale}
-            />
-          )}
+              {activeTab === "comparator" && (
+                <Suspense fallback={<SubTabSkeleton />}>
+                  <SessionComparator
+                    sessions={sessions}
+                    conditions={conditions}
+                    locale={locale}
+                  />
+                </Suspense>
+              )}
 
-          {activeTab === "orthodontics" && record && (
-            <fieldset disabled={!canMutate} className="space-y-4">
-              <OrthodonticWorkupForm
-                record={record}
-                patientId={patientId}
-                locale={locale}
-                onSaved={() => void hydrateSuite()}
-              />
-            </fieldset>
-          )}
+              {activeTab === "orthodontics" && record && (
+                <Suspense fallback={<SubTabSkeleton />}>
+                  <fieldset disabled={!canMutate} className="space-y-4">
+                    <OrthodonticWorkupForm
+                      record={record}
+                      patientId={patientId}
+                      locale={locale}
+                      onSaved={() => void hydrateSuite()}
+                    />
+                  </fieldset>
+                </Suspense>
+              )}
 
-          {activeTab === "orthodontics" && !record && (
-            <div className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground">
-              {tDental("requiresRecordForOrtho")}
-            </div>
-          )}
+              {activeTab === "orthodontics" && !record && (
+                <div className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground">
+                  {tDental("requiresRecordForOrtho")}
+                </div>
+              )}
 
-          {activeTab === "consents_quotes" && record && (
-            <fieldset disabled={!canMutate} className="space-y-4">
-              <ConsentAndQuotesPanel
-                dentalRecordId={record.id}
-                patientId={patientId}
-                defaultPatientName={patientName}
-                defaultPractitionerName={practitionerName}
-                consents={record.consents ?? []}
-                quotes={quotes}
-                tariffs={tariffs}
-                locale={locale}
-                onUpdated={() => void hydrateSuite()}
-              />
-            </fieldset>
-          )}
+              {activeTab === "consents_quotes" && record && (
+                <Suspense fallback={<SubTabSkeleton />}>
+                  <fieldset disabled={!canMutate} className="space-y-4">
+                    <ConsentAndQuotesPanel
+                      dentalRecordId={record.id}
+                      patientId={patientId}
+                      defaultPatientName={patientName}
+                      defaultPractitionerName={practitionerName}
+                      consents={record.consents ?? []}
+                      quotes={quotes}
+                      tariffs={tariffs}
+                      locale={locale}
+                      onUpdated={() => void hydrateSuite()}
+                    />
+                  </fieldset>
+                </Suspense>
+              )}
 
-          {activeTab === "consents_quotes" && !record && (
-            <div className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground">
-              {tDental("requiresRecordForConsentsQuotes")}
-            </div>
+              {activeTab === "consents_quotes" && !record && (
+                <div className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground">
+                  {tDental("requiresRecordForConsentsQuotes")}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
