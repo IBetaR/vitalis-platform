@@ -6,7 +6,11 @@
 
 "use server"
 
-import { requireActiveActor } from "@/lib/auth/server-guard"
+import {
+  AUDIT_ACTIONS,
+  logAuditEvent,
+  requireActiveActor,
+} from "@/lib/auth/server-guard"
 import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import type {
   GeneratedInvoiceRecord,
@@ -60,6 +64,31 @@ export async function getInvoicesAndTransactionsLedgerAction(options?: {
     hasExecutiveClinicalAccess(actor) ||
     role === "FINANCE_ADMIN" ||
     role === "AUDITOR"
+
+  const requestedOtherPractitioner =
+    !isAdminView &&
+    Boolean(options?.practitionerId) &&
+    options?.practitionerId !== "ALL" &&
+    options?.practitionerId !== actor.id
+
+  if (requestedOtherPractitioner) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "invoices",
+        targetRecordId: options?.practitionerId ?? null,
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: "view_other_practitioner_ledger",
+          domain: "BILLING",
+          requestedPractitionerId: options?.practitionerId ?? null,
+          actorRole: actor.role,
+        },
+      },
+      actor.ip_address
+    )
+  }
 
   // Non-privileged specialists can ONLY ever see their own records
   const effectivePractitionerFilter = isAdminView

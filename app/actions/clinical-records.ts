@@ -11,7 +11,11 @@ import { createClient } from "@/lib/supabase/server"
 import { encryptClinicalData } from "@/lib/security/encryption"
 import { revalidatePath } from "next/cache"
 import { createClinicalRecordSchema } from "@/lib/schemas/clinical"
-import { requireActiveActor } from "@/lib/auth/server-guard"
+import {
+  AUDIT_ACTIONS,
+  logAuditEvent,
+  requireActiveActor,
+} from "@/lib/auth/server-guard"
 import {
   resolveCrudScope,
   hasExecutiveClinicalAccess,
@@ -148,11 +152,48 @@ export async function upsertClinicalRecordAction(input: unknown) {
       throw new Error("Clinical record not found.")
     }
     if (!crudScope.canUpdate) {
+      await logAuditEvent(
+        supabase,
+        {
+          actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+          targetTable: "clinical_records",
+          targetRecordId,
+          ipAddress: actor.ip_address,
+          metadata: {
+            deniedOperation: "update",
+            domain: "CLINICAL_RECORDS",
+            patientId: data.patient_id,
+            recordSpecialty: existingRecord.specialty ?? data.specialty,
+            actorRole: actor.role,
+            actorSpecialty: actor.specialty,
+          },
+        },
+        actor.ip_address
+      )
+
       throw new Error(
         "Forbidden: You do not have permission to update this clinical record."
       )
     }
   } else if (!crudScope.canCreate) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "clinical_records",
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: "create",
+          domain: "CLINICAL_RECORDS",
+          patientId: data.patient_id,
+          recordSpecialty: data.specialty,
+          actorRole: actor.role,
+          actorSpecialty: actor.specialty,
+        },
+      },
+      actor.ip_address
+    )
+
     throw new Error(
       "Forbidden: You do not have permissions to create clinical records."
     )

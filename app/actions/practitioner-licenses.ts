@@ -7,7 +7,11 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { requireActiveActor } from "@/lib/auth/server-guard"
+import {
+  AUDIT_ACTIONS,
+  logAuditEvent,
+  requireActiveActor,
+} from "@/lib/auth/server-guard"
 import {
   resolveCrudScope,
   hasExecutiveClinicalAccess,
@@ -36,7 +40,8 @@ function normalizeOptionalText(value?: string | null): string | null {
 
 async function authorizeLicenseOperation(
   targetPractitionerId: string,
-  operation: "view" | "create" | "update" | "delete"
+  operation: "view" | "create" | "update" | "delete",
+  targetRecordId?: string | null
 ) {
   const { supabase, actor } = await requireActiveActor()
   const isExecutive = hasExecutiveClinicalAccess(actor)
@@ -51,6 +56,24 @@ async function authorizeLicenseOperation(
     (operation === "delete" && scope.canDelete)
 
   if (!allowed) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "practitioner_licenses",
+        targetRecordId: targetRecordId ?? null,
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: operation,
+          domain: "LICENSES",
+          targetPractitionerId,
+          actorRole: actor.role,
+          actorSpecialty: actor.specialty,
+        },
+      },
+      actor.ip_address
+    )
+
     throw new Error(
       `Forbidden: You do not have ${operation} permissions for licenses of this user.`
     )
@@ -121,7 +144,11 @@ export async function updatePractitionerLicenseAction(
   practitionerId: string,
   input: Partial<CreateLicenseInput>
 ) {
-  const { supabase } = await authorizeLicenseOperation(practitionerId, "update")
+  const { supabase } = await authorizeLicenseOperation(
+    practitionerId,
+    "update",
+    licenseId
+  )
 
   const issuedDate =
     input.issued_date !== undefined
@@ -198,10 +225,29 @@ export async function verifyPractitionerLicenseStatusAction(
 ) {
   const { supabase, actor, isExecutive } = await authorizeLicenseOperation(
     practitionerId,
-    "update"
+    "update",
+    licenseId
   )
 
   if (!isExecutive) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "practitioner_licenses",
+        targetRecordId: licenseId,
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: "verify_license_status",
+          requestedStatus: status,
+          targetPractitionerId: practitionerId,
+          actorRole: actor.role,
+          actorSpecialty: actor.specialty,
+        },
+      },
+      actor.ip_address
+    )
+
     throw new Error(
       "Forbidden: Only SYSTEM_ADMIN, CLINICAL_DIRECTOR, or department heads can verify license status."
     )
@@ -225,6 +271,22 @@ export async function verifyPractitionerLicenseStatusAction(
     throw new Error(`Failed to update verification status: ${error.message}`)
   }
 
+  await logAuditEvent(
+    supabase,
+    {
+      actionType: AUDIT_ACTIONS.VERIFY_LICENSE,
+      targetTable: "practitioner_licenses",
+      targetRecordId: licenseId,
+      ipAddress: actor.ip_address,
+      metadata: {
+        practitionerId,
+        newStatus: status,
+        verifiedBy: isVerified ? actor.id : null,
+      },
+    },
+    actor.ip_address
+  )
+
   revalidatePath(`/dashboard/users/${practitionerId}`)
   revalidatePath("/dashboard/team")
   return { success: true }
@@ -234,7 +296,11 @@ export async function deletePractitionerLicenseAction(
   licenseId: string,
   practitionerId: string
 ) {
-  const { supabase } = await authorizeLicenseOperation(practitionerId, "delete")
+  const { supabase, actor } = await authorizeLicenseOperation(
+    practitionerId,
+    "delete",
+    licenseId
+  )
 
   const { error } = await supabase
     .from("practitioner_licenses")
@@ -246,6 +312,20 @@ export async function deletePractitionerLicenseAction(
     console.error("Error deleting license:", error.message)
     throw new Error(`Failed to delete credential: ${error.message}`)
   }
+
+  await logAuditEvent(
+    supabase,
+    {
+      actionType: AUDIT_ACTIONS.DELETE_LICENSE,
+      targetTable: "practitioner_licenses",
+      targetRecordId: licenseId,
+      ipAddress: actor.ip_address,
+      metadata: {
+        practitionerId,
+      },
+    },
+    actor.ip_address
+  )
 
   revalidatePath(`/dashboard/users/${practitionerId}`)
   revalidatePath("/dashboard/team")

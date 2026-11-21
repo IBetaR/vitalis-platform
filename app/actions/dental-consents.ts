@@ -9,7 +9,11 @@
 import { createHash } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { signInformedConsentSchema } from "@/lib/schemas/dental"
-import { requireDomainOperation } from "@/lib/auth/server-guard"
+import {
+  AUDIT_ACTIONS,
+  logAuditEvent,
+  requireDomainOperation,
+} from "@/lib/auth/server-guard"
 import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import type { DentalInformedConsent } from "@/lib/types/dental"
 import type { DentalActionResult } from "@/app/actions/dental-records"
@@ -41,6 +45,8 @@ export async function signDentalInformedConsentAction(
       ownerPractitionerId: null,
       isAssignedToPatient: true,
       recordSpecialty: "DENTISTRY",
+      targetRecordId: values.dentalRecordId,
+      auditDenied: true,
     })
     supabase = auth.supabase
     actor = auth.actor
@@ -54,6 +60,25 @@ export async function signDentalInformedConsentAction(
         .maybeSingle()
 
       if (!assignment) {
+        await logAuditEvent(
+          supabase,
+          {
+            actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+            targetTable: "dental_informed_consents",
+            targetRecordId: values.dentalRecordId,
+            ipAddress: actor.ip_address,
+            metadata: {
+              deniedOperation: "sign_informed_consent_unassigned_patient",
+              domain: "DENTAL_SUITE",
+              patientId: values.patientId,
+              dentalRecordId: values.dentalRecordId,
+              actorRole: actor.role,
+              actorSpecialty: actor.specialty,
+            },
+          },
+          actor.ip_address
+        )
+
         return {
           success: false,
           error:
@@ -125,6 +150,25 @@ export async function signDentalInformedConsentAction(
       error: error?.message ?? "Failed to save informed consent",
     }
   }
+
+  await logAuditEvent(
+    supabase,
+    {
+      actionType: AUDIT_ACTIONS.SIGN_CONSENT,
+      targetTable: "dental_informed_consents",
+      targetRecordId: data.id,
+      ipAddress: actor.ip_address,
+      metadata: {
+        patientId: values.patientId,
+        dentalRecordId: values.dentalRecordId,
+        giveConsent: values.giveConsent,
+        signedAt,
+        signatureHash,
+        medicalStaffLicenseCode: values.medicalStaffLicenseCode,
+      },
+    },
+    actor.ip_address
+  )
 
   revalidatePath(`/dashboard/patients/${values.patientId}`)
   return { success: true, data: data as DentalInformedConsent }

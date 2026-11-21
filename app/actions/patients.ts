@@ -1,14 +1,16 @@
 /**
  * @file patients.ts
  * @description Server actions for looking up existing patients by document, creating or
- * updating patient records, handling practitioner assignments, and sanitizing B2B
- * partner attributes with centralized RBAC.
+ * updating patient records, handling multi-specialty practitioner assignments, and
+ * sanitizing B2B partner attributes with centralized RBAC.
  */
 
 "use server"
 
 import { revalidatePath } from "next/cache"
 import {
+  AUDIT_ACTIONS,
+  logAuditEvent,
   requireDomainOperation,
   requireActiveActor,
 } from "@/lib/auth/server-guard"
@@ -96,6 +98,22 @@ export async function lookupPatientByDocumentAction(params: {
     isAssignedToPatient: true,
   })
   if (!scope.canView && !scope.canCreate) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "patients",
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: "lookup_by_document",
+          domain: "PATIENTS",
+          actorRole: actor.role,
+          actorSpecialty: actor.specialty,
+        },
+      },
+      actor.ip_address
+    )
+
     return {
       success: false,
       error: "Forbidden: Insufficient permissions to search patients.",
@@ -140,7 +158,8 @@ export async function lookupPatientByDocumentAction(params: {
 
 /**
  * Assigns an existing patient to the acting practitioner (or selected practitioners for
- * executives/department heads) for the target specialty without duplicating `patients`.
+ * executives/department heads) under `params.specialty` without duplicating `patients`
+ * or overwriting the patient's existing `specialty` column.
  */
 export async function assignExistingPatientAction(params: {
   patientId: string
@@ -170,6 +189,24 @@ export async function assignExistingPatientAction(params: {
   })
 
   if (!scope.canCreate && !scope.canUpdate && !isExecutiveOrHead) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "patient_assignments",
+        targetRecordId: params.patientId,
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: "assign_patient",
+          domain: "PATIENTS",
+          requestedSpecialty: params.specialty,
+          actorRole: actor.role,
+          actorSpecialty: actor.specialty,
+        },
+      },
+      actor.ip_address
+    )
+
     return {
       success: false,
       error: "Forbidden: Insufficient permissions to assign patient.",
@@ -218,6 +255,7 @@ export async function assignExistingPatientAction(params: {
       affiliation_code: params.affiliationCode,
     })
 
+  // Only fill empty B2B partner / affiliation fields; preserve existing patient specialty
   const patch: Record<string, unknown> = {}
   if (!existingPatient.partner_id && sanitizedPartnerId) {
     patch.partner_id = sanitizedPartnerId
@@ -240,6 +278,22 @@ export async function assignExistingPatientAction(params: {
     }
   }
 
+  await logAuditEvent(
+    supabase,
+    {
+      actionType: AUDIT_ACTIONS.ASSIGN_PATIENT_PRACTITIONER,
+      targetTable: "patient_assignments",
+      targetRecordId: existingPatient.id,
+      ipAddress: actor.ip_address,
+      metadata: {
+        patientId: existingPatient.id,
+        specialty: params.specialty,
+        practitionerIds: practitionersToAssign,
+      },
+    },
+    actor.ip_address
+  )
+
   revalidatePath("/dashboard/patients")
   revalidatePath(`/dashboard/patients/${existingPatient.id}`)
 
@@ -256,6 +310,7 @@ export async function createPatientAction(
     const auth = await requireDomainOperation("PATIENTS", "create", {
       recordSpecialty: values.specialty,
       isAssignedToPatient: true,
+      auditDenied: true,
     })
     supabase = auth.supabase
     actor = auth.actor
@@ -364,6 +419,24 @@ export async function updatePatientAction(
     })
 
     if (!scope.canUpdate) {
+      await logAuditEvent(
+        supabase,
+        {
+          actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+          targetTable: "patients",
+          targetRecordId: patientId,
+          ipAddress: actor.ip_address,
+          metadata: {
+            deniedOperation: "update",
+            domain: "PATIENTS",
+            requestedSpecialty: values.specialty,
+            actorRole: actor.role,
+            actorSpecialty: actor.specialty,
+          },
+        },
+        actor.ip_address
+      )
+
       return {
         success: false,
         error: "Forbidden: Insufficient permissions to update this patient.",

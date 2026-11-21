@@ -13,7 +13,11 @@ import {
   type SupabaseClient,
 } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
-import { requireActiveActor } from "@/lib/auth/server-guard"
+import {
+  AUDIT_ACTIONS,
+  logAuditEvent,
+  requireActiveActor,
+} from "@/lib/auth/server-guard"
 import {
   resolveCrudScope,
   hasExecutiveClinicalAccess,
@@ -91,6 +95,7 @@ function createServiceRoleClient(): SupabaseClient<any> | null {
 async function authorizeLedgerWrite(options?: {
   targetPractitionerId?: string | null
   requirePrivilegedRole?: boolean
+  targetRecordId?: string | null
 }) {
   const { supabase, actor } = await requireActiveActor()
   const normalizedRole = String(actor.role ?? "")
@@ -101,6 +106,21 @@ async function authorizeLedgerWrite(options?: {
     hasExecutiveClinicalAccess(actor) || normalizedRole === "FINANCE_ADMIN"
 
   if (options?.requirePrivilegedRole && !isExecutiveOrFinance) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "financial_transactions",
+        targetRecordId: options.targetRecordId ?? null,
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: "privileged_billing_action",
+          domain: "BILLING",
+          actorRole: actor.role,
+        },
+      },
+      actor.ip_address
+    )
     throw new Error("Forbidden: finance or admin privileges required.")
   }
 
@@ -115,6 +135,22 @@ async function authorizeLedgerWrite(options?: {
     options.targetPractitionerId !== actor.id &&
     !billingScope.canUpdate
   ) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "financial_transactions",
+        targetRecordId: options.targetRecordId ?? null,
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: "practitioner_billing_write",
+          domain: "BILLING",
+          targetPractitionerId: options.targetPractitionerId,
+          actorRole: actor.role,
+        },
+      },
+      actor.ip_address
+    )
     throw new Error("Forbidden: insufficient privileges for this practitioner.")
   }
 
@@ -125,6 +161,7 @@ async function authorizeLedgerWrite(options?: {
     userId: actor.id,
     role: actor.role,
     isPrivileged: isExecutiveOrFinance,
+    ipAddress: actor.ip_address,
     writeClient,
   }
 }
@@ -292,6 +329,7 @@ export async function processServiceCompletionAction(
 ) {
   const { userId, writeClient } = await authorizeLedgerWrite({
     targetPractitionerId: input.practitionerId,
+    targetRecordId: input.referenceId,
   })
 
   const { data: existingTx } = await writeClient
@@ -394,8 +432,9 @@ export async function recordClinicalPaymentAction(
     throw new Error("Missing practitioner ID for clinical record.")
   }
 
-  const { writeClient } = await authorizeLedgerWrite({
+  const { writeClient, ipAddress } = await authorizeLedgerWrite({
     targetPractitionerId: practitionerId,
+    targetRecordId: input.recordId,
   })
 
   const partnerId = input.partnerId ?? record.partner_id ?? null
@@ -440,6 +479,30 @@ export async function recordClinicalPaymentAction(
       .eq("id", input.recordId)
   }
 
+  if (input.isPaid) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.SETTLE_PAYMENT,
+        targetTable: "financial_transactions",
+        targetRecordId: input.recordId,
+        ipAddress,
+        metadata: {
+          recordId: input.recordId,
+          patientId: input.patientId ?? null,
+          practitionerId,
+          serviceType,
+          amount: normalizedPrice,
+          currency: ledgerResult.currency,
+          paymentMethod: input.paymentMethod,
+          paymentReference: ledgerResult.paymentReference,
+          partnerId,
+        },
+      },
+      ipAddress
+    )
+  }
+
   return {
     success: true,
     currency: ledgerResult.currency,
@@ -458,7 +521,9 @@ export async function getTransactionInvoiceAction(
   const cleanTxId = transactionId?.trim()
   if (!cleanTxId) return null
 
-  const { writeClient } = await authorizeLedgerWrite()
+  const { writeClient } = await authorizeLedgerWrite({
+    targetRecordId: cleanTxId,
+  })
 
   const { data: tx } = await writeClient
     .from("financial_transactions")
@@ -468,7 +533,10 @@ export async function getTransactionInvoiceAction(
 
   if (!tx) return null
 
-  await authorizeLedgerWrite({ targetPractitionerId: tx.practitioner_id })
+  await authorizeLedgerWrite({
+    targetPractitionerId: tx.practitioner_id,
+    targetRecordId: cleanTxId,
+  })
 
   return findExistingInvoiceForTransaction(
     writeClient,
@@ -494,7 +562,10 @@ export async function generateTransactionInvoiceAction(
     throw new Error("Missing transactionId for invoice generation.")
   }
 
-  const { userId, writeClient } = await authorizeLedgerWrite()
+  const supabase = await createClient()
+  const { userId, writeClient, ipAddress } = await authorizeLedgerWrite({
+    targetRecordId: cleanTxId,
+  })
 
   const { data: tx, error: txError } = await writeClient
     .from("financial_transactions")
@@ -526,7 +597,10 @@ export async function generateTransactionInvoiceAction(
     throw new Error("Financial transaction not found.")
   }
 
-  await authorizeLedgerWrite({ targetPractitionerId: tx.practitioner_id })
+  await authorizeLedgerWrite({
+    targetPractitionerId: tx.practitioner_id,
+    targetRecordId: cleanTxId,
+  })
 
   const isValidPayment =
     tx.status === "CONFIRMED" &&
@@ -916,6 +990,25 @@ export async function generateTransactionInvoiceAction(
     })
     .eq("id", tx.id)
 
+  await logAuditEvent(
+    supabase,
+    {
+      actionType: AUDIT_ACTIONS.SETTLE_PAYMENT,
+      targetTable: "invoices",
+      targetRecordId: createdInvoice.id,
+      ipAddress,
+      metadata: {
+        event: "GENERATE_TRANSACTION_INVOICE",
+        transactionId: tx.id,
+        invoiceNumber: createdInvoice.invoice_number,
+        totalAmount: taxCalc.totalAmount,
+        currency: tx.currency,
+        countryCode: taxCalc.countryCode,
+      },
+    },
+    ipAddress
+  )
+
   return {
     success: true,
     reused: false,
@@ -924,7 +1017,9 @@ export async function generateTransactionInvoiceAction(
 }
 
 export async function verifyPaymentReferenceAction(transactionId: string) {
-  const { writeClient } = await authorizeLedgerWrite()
+  const { writeClient } = await authorizeLedgerWrite({
+    targetRecordId: transactionId,
+  })
 
   const { data: tx, error } = await writeClient
     .from("financial_transactions")
@@ -957,7 +1052,10 @@ export async function generatePartnerInvoiceAction(
   partnerId: string,
   dueDate: string
 ) {
-  await authorizeLedgerWrite({ requirePrivilegedRole: true })
+  const { ipAddress } = await authorizeLedgerWrite({
+    requirePrivilegedRole: true,
+    targetRecordId: partnerId,
+  })
   const supabase = await createClient()
 
   const { data: invoiceNumber, error: rpcError } = await supabase.rpc(
@@ -971,6 +1069,23 @@ export async function generatePartnerInvoiceAction(
   if (rpcError) {
     throw new Error(`Atomic invoice generation failed: ${rpcError.message}`)
   }
+
+  await logAuditEvent(
+    supabase,
+    {
+      actionType: AUDIT_ACTIONS.SETTLE_PAYMENT,
+      targetTable: "partner_invoices",
+      targetRecordId: partnerId,
+      ipAddress,
+      metadata: {
+        event: "GENERATE_PARTNER_INVOICE",
+        partnerId,
+        dueDate,
+        invoiceNumber,
+      },
+    },
+    ipAddress
+  )
 
   return { success: true, invoiceNumber }
 }
@@ -987,7 +1102,7 @@ export async function createBinancePayOrderAction({
   amount: number
   currency?: CurrencyCode
 }) {
-  await authorizeLedgerWrite()
+  await authorizeLedgerWrite({ targetRecordId: transactionId })
 
   const normalizedAmount = normalizePrice(amount)
   if (!Number.isFinite(normalizedAmount) || normalizedAmount <= 0) {
@@ -1013,9 +1128,11 @@ export async function handleBinanceWebhookVerificationAction({
   binancePrepayId: string
   currency?: CurrencyCode
 }) {
-  const { writeClient } = await authorizeLedgerWrite({
+  const { writeClient, ipAddress } = await authorizeLedgerWrite({
     requirePrivilegedRole: true,
+    targetRecordId: transactionId,
   })
+  const supabase = await createClient()
 
   const cleanPrepayId = binancePrepayId.trim()
   if (!cleanPrepayId) {
@@ -1062,6 +1179,23 @@ export async function handleBinanceWebhookVerificationAction({
   if (error) {
     throw new Error(`Binance webhook reconciliation failed: ${error.message}`)
   }
+
+  await logAuditEvent(
+    supabase,
+    {
+      actionType: AUDIT_ACTIONS.SETTLE_PAYMENT,
+      targetTable: "financial_transactions",
+      targetRecordId: transactionId,
+      ipAddress,
+      metadata: {
+        event: "BINANCE_WEBHOOK_RECONCILED",
+        transactionId,
+        binancePrepayId: cleanPrepayId,
+        currency: currency ?? null,
+      },
+    },
+    ipAddress
+  )
 
   return { reconciled: true }
 }

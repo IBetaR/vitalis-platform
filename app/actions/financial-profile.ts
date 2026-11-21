@@ -7,7 +7,11 @@
 
 "use server"
 
-import { requireActiveActor } from "@/lib/auth/server-guard"
+import {
+  AUDIT_ACTIONS,
+  logAuditEvent,
+  requireActiveActor,
+} from "@/lib/auth/server-guard"
 import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import type {
   LedgerBalanceItem,
@@ -33,6 +37,33 @@ export async function getProfileFinancialDataAction(options?: {
     hasExecutiveClinicalAccess(actor) ||
     normalizedRole === "FINANCE_ADMIN" ||
     normalizedRole === "AUDITOR"
+
+  const requestedOtherProfile =
+    Boolean(options?.targetProfileId) && options?.targetProfileId !== actor.id
+  const requestedGlobalScope = Boolean(options?.scopeAll)
+
+  if (
+    !hasInstitutionalFinancialAccess &&
+    (requestedOtherProfile || requestedGlobalScope)
+  ) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "financial_ledgers",
+        targetRecordId: options?.targetProfileId ?? null,
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: "view_scoped_financial_data",
+          domain: "BILLING",
+          requestedTargetProfileId: options?.targetProfileId ?? null,
+          requestedScopeAll: requestedGlobalScope,
+          actorRole: actor.role,
+        },
+      },
+      actor.ip_address
+    )
+  }
 
   const canViewAll =
     Boolean(options?.scopeAll) && hasInstitutionalFinancialAccess
