@@ -16,13 +16,13 @@ import {
   createPractitionerLicenseSchema,
   PractitionerLicenseFormValues,
 } from "@/lib/schemas/license"
-import { createPractitionerLicense } from "@/lib/api/licenses-client"
+import { createPractitionerLicenseAction } from "@/app/actions/practitioner-licenses"
 
 interface LicenseCreateDialogProps {
   isOpen: boolean
   onClose: () => void
   practitionerId: string
-  isAdminOrCompliance?: boolean // Passed from server context based on user profile role
+  isAdminOrCompliance?: boolean
 }
 
 export function LicenseCreateDialog({
@@ -58,27 +58,27 @@ export function LicenseCreateDialog({
     setLoading(true)
     setServerError(null)
 
-    // If regular practitioner, force status to PENDING_VERIFICATION regardless of form state
-    const payload = {
-      ...values,
-      status: isAdminOrCompliance
-        ? values.status
-        : ("PENDING_VERIFICATION" as const),
-    }
+    try {
+      await createPractitionerLicenseAction({
+        ...values,
+        practitioner_id: practitionerId,
+        status: isAdminOrCompliance
+          ? values.status
+          : ("PENDING_VERIFICATION" as const),
+      })
 
-    const res = await createPractitionerLicense(practitionerId, payload)
-    setLoading(false)
-
-    if (!res.success) {
+      reset()
+      onClose()
+      router.refresh()
+    } catch (err) {
       setServerError(
-        res.error || "Failed to register professional license record."
+        err instanceof Error
+          ? err.message
+          : "Failed to register professional license record."
       )
-      return
+    } finally {
+      setLoading(false)
     }
-
-    reset()
-    onClose()
-    router.refresh()
   }
 
   return (
@@ -151,7 +151,6 @@ export function LicenseCreateDialog({
               )}
             </div>
 
-            {/* Status Field with RBAC Protection */}
             <div className="space-y-1.5 rounded-xl border bg-muted/30 p-3.5 sm:col-span-2">
               <div className="mb-1 flex items-center justify-between">
                 <label className="flex items-center gap-1.5 font-medium text-foreground">

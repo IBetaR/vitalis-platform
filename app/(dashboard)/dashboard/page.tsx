@@ -9,7 +9,7 @@ import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 
 import { getCurrentUserServer } from "@/lib/api/auth-server"
-import { getDashboardData } from "@/lib/api/dashboard"
+import { getDashboardData } from "@/lib/api/dashboard-server"
 import { AdminDashboardView } from "@/components/dashboard/admin-dashboard-view"
 import { SpecialistDashboardView } from "@/components/dashboard/specialist-dashboard-view"
 import { UnauthorizedAlert } from "@/components/dashboard/unauthorized-alert"

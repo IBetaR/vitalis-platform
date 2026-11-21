@@ -1,6 +1,6 @@
 /**
  * @file clinical-record-metadata-dispatcher.tsx
- * @description Dynamic dispatcher component that routes clinical 
+ * @description Dynamic dispatcher component that routes clinical
  * record metadata views based on specialty or service type.
  */
 
@@ -9,11 +9,11 @@
 import { Specialty } from "@/lib/types/patient"
 import { PsychologyReportView } from "./psychology-report-view"
 import { GeneralPracticeView } from "./metadata/general-practice-view"
-import { OdontologyView } from "./metadata/odontology-view"
 import { PediatricsView } from "./metadata/pediatrics-view"
 import { RecruitmentHrView } from "./metadata/recruitment-hr-view"
 import { AdvisoryMentorshipView } from "./metadata/advisory-mentorship-view"
 import { TherapiesView } from "./metadata/therapies-view"
+import { OdontologyView } from "./odontology-view"
 
 interface ClinicalRecordMetadataDispatcherProps {
   specialty: string

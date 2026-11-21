@@ -1,6 +1,7 @@
 /**
  * @file dashboard-server.ts
- * @description Server-side data fetching for dashboard and clinical records, supporting enterprise B2B partner attributes, multi-currency records, and specialized service types.
+ * @description Server-side data fetching for dashboard and clinical records, 
+ * supporting enterprise B2B partner attributes, multi-currency records, and specialized service types.
  */
 
 import "server-only"
@@ -28,6 +29,7 @@ interface RawPatientRow {
   partner_id?: string | null
   affiliation_code?: string | null
   created_at?: string | null
+  deleted_at?: string | null
 }
 
 interface RawRecordRow {
@@ -46,6 +48,7 @@ interface RawRecordRow {
   is_paid?: boolean | null
   partner_id?: string | null
   metadata?: unknown
+  deleted_at?: string | null
 }
 
 export async function getDashboardData(
@@ -57,12 +60,13 @@ export async function getDashboardData(
   const isAdminOrDirector =
     userRole === "SYSTEM_ADMIN" || userRole === "CLINICAL_DIRECTOR"
 
-  // 1. Fetch Patients based on role permissions
+  // 1. Fetch active patients based on role permissions
   let patientsData: RawPatientRow[] = []
   if (isAdminOrDirector) {
     const { data } = await supabase
       .from("patients")
       .select("*")
+      .is("deleted_at", null)
       .order("created_at", { ascending: false })
     patientsData = data || []
   } else {
@@ -78,12 +82,13 @@ export async function getDashboardData(
         .from("patients")
         .select("*")
         .in("id", patientIds)
+        .is("deleted_at", null)
         .order("created_at", { ascending: false })
       patientsData = data || []
     }
   }
 
-  // 2. Fetch Recent Clinical Records with pricing, currency, partner attribution, and service types
+  // 2. Fetch active recent clinical records
   const selectWithCurrency =
     "id, patient_id, specialty, service_type, session_number, status, date, diagnosis, clinical_notes, price, currency, is_paid, partner_id, metadata, patients(full_name)"
   const selectWithoutCurrency =
@@ -92,6 +97,7 @@ export async function getDashboardData(
   let recordsQuery = supabase
     .from("clinical_records")
     .select(selectWithCurrency)
+    .is("deleted_at", null)
     .order("date", { ascending: false })
     .limit(10)
 
@@ -106,6 +112,7 @@ export async function getDashboardData(
     let fallbackQuery = supabase
       .from("clinical_records")
       .select(selectWithoutCurrency)
+      .is("deleted_at", null)
       .order("date", { ascending: false })
       .limit(10)
 
@@ -122,7 +129,7 @@ export async function getDashboardData(
     recentRecords = (primaryRes.data || []) as unknown as RawRecordRow[]
   }
 
-  // 3. Financial Summary from real ledger / transaction rows (grouped by currency)
+  // 3. Financial Summary from real ledger / transaction rows
   const summaryCurrency: CurrencyCode = "USD"
   let totalBalance = 0
   let monthlyIncome = 0
@@ -267,6 +274,7 @@ export async function getPatientRecords(
     .from("clinical_records")
     .select("*")
     .eq("patient_id", patientId)
+    .is("deleted_at", null)
 
   const isAdminOrDirector =
     userRole === "SYSTEM_ADMIN" ||

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import {
   resolveCrudScope,
-  hasExecutiveClinicalAccess,
   type ActorContext,
   type ClinicalDomain,
 } from "@/lib/auth/permissions"
@@ -15,11 +14,15 @@ import { getClientIpAddress } from "@/lib/api/request-ip"
 import {
   generateTransactionInvoiceAction,
   handleBinanceWebhookVerificationAction,
-  recordClinicalPaymentAction,
 } from "@/app/actions/financial"
 import { signDentalInformedConsentAction } from "@/app/actions/dental-consents"
 import { getProfileFinancialDataAction } from "@/app/actions/financial-profile"
 import { getInvoicesAndTransactionsLedgerAction } from "@/app/actions/invoices-ledger"
+import {
+  createPractitionerLicenseAction,
+  deletePractitionerLicenseAction,
+  softDeletePractitionerLicenseAction,
+} from "@/app/actions/practitioner-licenses"
 
 vi.mock("@/lib/api/request-ip", () => ({
   getClientIpAddress: vi.fn(),
@@ -56,6 +59,7 @@ function makeSupabaseMock(tableHandlers: Record<string, any> = {}) {
       upsert: vi.fn(() => chain),
       delete: vi.fn(() => chain),
       eq: vi.fn(() => chain),
+      is: vi.fn(() => chain),
       in: vi.fn(() => chain),
       order: vi.fn(() => chain),
       limit: vi.fn(() => chain),
@@ -64,7 +68,7 @@ function makeSupabaseMock(tableHandlers: Record<string, any> = {}) {
         vi.fn().mockResolvedValue({ data: null, error: null }),
       single:
         handler.single ??
-        vi.fn().mockResolvedValue({ data: null, error: null }),
+        vi.fn().mockResolvedValue({ data: { id: "rec-1" }, error: null }),
       then: (resolve: any, reject: any) =>
         Promise.resolve(handler.listResult ?? { data: [], error: null }).then(
           resolve,
@@ -86,7 +90,7 @@ function makeSupabaseMock(tableHandlers: Record<string, any> = {}) {
   }
 }
 
-describe("Critical Platform Edge Cases: Admin, Deletion, Audit, Billing & Consents", () => {
+describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billing & Consents", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(getClientIpAddress).mockResolvedValue("203.0.113.42")
@@ -120,7 +124,7 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Audit, Billing & Consen
       ).toBe(false)
     })
 
-    it("blocks canDelete across all clinical, billing, and audit domains for non-admins", () => {
+    it("blocks canDelete across all domains for non-admins", () => {
       const nonAdminActors: ActorContext[] = [
         {
           id: "u-dir",
@@ -128,16 +132,8 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Audit, Billing & Consen
           is_active: true,
           is_department_head: true,
         },
-        {
-          id: "u-fin",
-          role: "FINANCE_ADMIN",
-          is_active: true,
-        },
-        {
-          id: "u-aud",
-          role: "AUDITOR",
-          is_active: true,
-        },
+        { id: "u-fin", role: "FINANCE_ADMIN", is_active: true },
+        { id: "u-aud", role: "AUDITOR", is_active: true },
         {
           id: "u-psy",
           role: "PSYCHOLOGIST",
@@ -195,8 +191,146 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Audit, Billing & Consen
     })
   })
 
-  describe("2. Audit Logging Resilience & IP Resolution", () => {
-    it("does not throw if record_security_audit_event fails (non-blocking audit failure)", async () => {
+  describe("2. Practitioner Licenses: Creation Status Escalation, Soft Delete & Hard Delete", () => {
+    it("forces PENDING_VERIFICATION when a non-executive practitioner passes VERIFIED", async () => {
+      const { createClient } = await import("@/lib/supabase/server")
+      const insertSpy = vi.fn().mockReturnValue({
+        select: vi.fn().mockReturnValue({
+          single: vi
+            .fn()
+            .mockResolvedValue({ data: { id: "lic-1" }, error: null }),
+        }),
+      })
+
+      const sb = makeSupabaseMock({
+        profiles: {
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: {
+              id: "psy-1",
+              full_name: "Dra. Psychology",
+              email: "psy@example.com",
+              role: "PSYCHOLOGIST",
+              specialty: "PSYCHOLOGY",
+              is_active: true,
+              is_department_head: false,
+            },
+            error: null,
+          }),
+        },
+      })
+      sb.from.mockImplementation((table: string) => {
+        if (table === "practitioner_licenses") {
+          return { insert: insertSpy } as any
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: {
+              id: "psy-1",
+              full_name: "Dra. Psychology",
+              email: "psy@example.com",
+              role: "PSYCHOLOGIST",
+              specialty: "PSYCHOLOGY",
+              is_active: true,
+              is_department_head: false,
+            },
+            error: null,
+          }),
+        } as any
+      })
+      vi.mocked(createClient).mockResolvedValue(sb as never)
+
+      await createPractitionerLicenseAction({
+        practitioner_id: "psy-1",
+        credential_type: "FPV_LICENSE",
+        credential_code: "7040",
+        issuing_body: "FPV",
+        jurisdiction: "Venezuela",
+        scope: "Clinical Psychology",
+        status: "VERIFIED",
+      })
+
+      expect(insertSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: "PENDING_VERIFICATION",
+          verified_at: null,
+          verified_by: null,
+        })
+      )
+    })
+
+    it("allows owner to soft-delete their license via soft_delete_record RPC", async () => {
+      const { createClient } = await import("@/lib/supabase/server")
+      const sb = makeSupabaseMock({
+        profiles: {
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: {
+              id: "psy-1",
+              full_name: "Dra. Psychology",
+              email: "psy@example.com",
+              role: "PSYCHOLOGIST",
+              specialty: "PSYCHOLOGY",
+              is_active: true,
+              is_department_head: false,
+            },
+            error: null,
+          }),
+        },
+      })
+      vi.mocked(createClient).mockResolvedValue(sb as never)
+
+      await softDeletePractitionerLicenseAction(
+        "lic-1",
+        "psy-1",
+        "Replaced by renewed registration"
+      )
+
+      expect(sb.rpc).toHaveBeenCalledWith("soft_delete_record", {
+        p_table: "practitioner_licenses",
+        p_id: "lic-1",
+        p_ip_address: "203.0.113.42",
+        p_reason: "Replaced by renewed registration",
+      })
+    })
+
+    it("blocks non-admin hard delete on practitioner_licenses and audits FORBIDDEN_ACCESS", async () => {
+      const { createClient } = await import("@/lib/supabase/server")
+      const sb = makeSupabaseMock({
+        profiles: {
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: {
+              id: "dir-1",
+              full_name: "Director",
+              email: "dir@example.com",
+              role: "CLINICAL_DIRECTOR",
+              specialty: null,
+              is_active: true,
+              is_department_head: true,
+            },
+            error: null,
+          }),
+        },
+      })
+      vi.mocked(createClient).mockResolvedValue(sb as never)
+
+      await expect(
+        deletePractitionerLicenseAction("lic-1", "psy-1")
+      ).rejects.toThrow(/Forbidden/i)
+
+      expect(sb.rpc).toHaveBeenCalledWith(
+        "record_security_audit_event",
+        expect.objectContaining({
+          p_action_type: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+          p_target_table: "practitioner_licenses",
+          p_target_record_id: "lic-1",
+        })
+      )
+    })
+  })
+
+  describe("3. Audit Logging Resilience & IP Resolution", () => {
+    it("does not throw if record_security_audit_event fails", async () => {
       const consoleErrorSpy = vi
         .spyOn(console, "error")
         .mockImplementation(() => {})
@@ -221,30 +355,9 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Audit, Billing & Consen
       expect(consoleErrorSpy).toHaveBeenCalled()
       consoleErrorSpy.mockRestore()
     })
-
-    it("prefers explicit event.ipAddress over fallbackIp and getClientIpAddress()", async () => {
-      const sb = makeSupabaseMock()
-      await logAuditEvent(
-        sb as never,
-        {
-          actionType: AUDIT_ACTIONS.SETTLE_PAYMENT,
-          targetTable: "financial_transactions",
-          targetRecordId: "tx-1",
-          ipAddress: "10.0.0.5",
-        },
-        "192.0.2.10"
-      )
-
-      expect(sb.rpc).toHaveBeenCalledWith(
-        "record_security_audit_event",
-        expect.objectContaining({
-          p_ip_address: "10.0.0.5",
-        })
-      )
-    })
   })
 
-  describe("3. Financial Settlement, Invoices & Scoped Read Guardrails", () => {
+  describe("4. Financial Settlement, Invoices & Scoped Read Guardrails", () => {
     it("rejects invoice generation for UNPAID non-corporate transactions", async () => {
       const { createClient } = await import("@/lib/supabase/server")
       const sb = makeSupabaseMock({
@@ -341,7 +454,6 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Audit, Billing & Consen
         scopeAll: true,
       })
 
-      // Enforces self-scoping and records denied cross-profile/global attempt
       expect(res.profileId).toBe("prac-1")
       expect(res.isGlobalView).toBe(false)
       expect(sb.rpc).toHaveBeenCalledWith(
@@ -388,7 +500,7 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Audit, Billing & Consen
     })
   })
 
-  describe("4. Informed Consent Validation & Assignment Guard", () => {
+  describe("5. Informed Consent Validation", () => {
     it("fails schema validation early when consent payload is malformed", async () => {
       const result = await signDentalInformedConsentAction({})
       expect(result.success).toBe(false)

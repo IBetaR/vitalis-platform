@@ -9,6 +9,7 @@
 import { revalidatePath } from "next/cache"
 import {
   AUDIT_ACTIONS,
+  isSystemAdminActor,
   logAuditEvent,
   requireActiveActor,
 } from "@/lib/auth/server-guard"
@@ -27,6 +28,7 @@ export interface CreateLicenseInput {
   issuing_body: string
   jurisdiction: string
   scope: string
+  status?: LicenseStatus
   issued_date?: string | null
   expiration_date?: string | null
   verification_url?: string | null
@@ -45,6 +47,7 @@ async function authorizeLicenseOperation(
 ) {
   const { supabase, actor } = await requireActiveActor()
   const isExecutive = hasExecutiveClinicalAccess(actor)
+  const isAdmin = isSystemAdminActor(actor)
   const scope = resolveCrudScope(actor, "LICENSES", {
     ownerPractitionerId: targetPractitionerId,
   })
@@ -53,7 +56,7 @@ async function authorizeLicenseOperation(
     (operation === "view" && scope.canView) ||
     (operation === "create" && scope.canCreate) ||
     (operation === "update" && scope.canUpdate) ||
-    (operation === "delete" && scope.canDelete)
+    (operation === "delete" && scope.canDelete && isAdmin)
 
   if (!allowed) {
     await logAuditEvent(
@@ -79,7 +82,7 @@ async function authorizeLicenseOperation(
     )
   }
 
-  return { supabase, actor, isExecutive }
+  return { supabase, actor, isExecutive, isAdmin }
 }
 
 export async function getLicensesByPractitionerServer(practitionerId: string) {
@@ -89,6 +92,7 @@ export async function getLicensesByPractitionerServer(practitionerId: string) {
     .from("practitioner_licenses")
     .select("*")
     .eq("practitioner_id", practitionerId)
+    .is("deleted_at", null)
     .order("created_at", { ascending: false })
 
   if (error) {
@@ -102,7 +106,7 @@ export async function getLicensesByPractitionerServer(practitionerId: string) {
 export async function createPractitionerLicenseAction(
   input: CreateLicenseInput
 ) {
-  const { supabase } = await authorizeLicenseOperation(
+  const { supabase, actor, isExecutive } = await authorizeLicenseOperation(
     input.practitioner_id,
     "create"
   )
@@ -114,23 +118,52 @@ export async function createPractitionerLicenseAction(
     throw new Error("Expiration date cannot be earlier than issued date.")
   }
 
-  const { error } = await supabase.from("practitioner_licenses").insert({
-    practitioner_id: input.practitioner_id,
-    credential_type: input.credential_type.trim(),
-    credential_code: input.credential_code.trim(),
-    issuing_body: input.issuing_body.trim(),
-    jurisdiction: input.jurisdiction.trim(),
-    scope: input.scope.trim(),
-    issued_date: issuedDate,
-    expiration_date: expirationDate,
-    verification_url: normalizeOptionalText(input.verification_url),
-    document_url: normalizeOptionalText(input.document_url),
-    status: "PENDING_VERIFICATION",
-  })
+  const resolvedStatus: LicenseStatus =
+    isExecutive && input.status ? input.status : "PENDING_VERIFICATION"
+  const isVerified = resolvedStatus === "VERIFIED"
+
+  const { data: created, error } = await supabase
+    .from("practitioner_licenses")
+    .insert({
+      practitioner_id: input.practitioner_id,
+      credential_type: input.credential_type.trim(),
+      credential_code: input.credential_code.trim(),
+      issuing_body: input.issuing_body.trim(),
+      jurisdiction: input.jurisdiction.trim(),
+      scope: input.scope.trim(),
+      issued_date: issuedDate,
+      expiration_date: expirationDate,
+      verification_url: normalizeOptionalText(input.verification_url),
+      document_url: normalizeOptionalText(input.document_url),
+      status: resolvedStatus,
+      verified_at: isVerified ? new Date().toISOString() : null,
+      verified_by: isVerified ? actor.id : null,
+    })
+    .select("id")
+    .single()
 
   if (error) {
     console.error("Error creating practitioner license:", error.message)
     throw new Error(`Failed to save credential: ${error.message}`)
+  }
+
+  if (isExecutive && resolvedStatus !== "PENDING_VERIFICATION" && created?.id) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.VERIFY_LICENSE,
+        targetTable: "practitioner_licenses",
+        targetRecordId: created.id,
+        ipAddress: actor.ip_address,
+        metadata: {
+          practitionerId: input.practitioner_id,
+          newStatus: resolvedStatus,
+          verifiedBy: isVerified ? actor.id : null,
+          source: "create_license",
+        },
+      },
+      actor.ip_address
+    )
   }
 
   revalidatePath(`/dashboard/users/${input.practitioner_id}`)
@@ -163,7 +196,6 @@ export async function updatePractitionerLicenseAction(
     throw new Error("Expiration date cannot be earlier than issued date.")
   }
 
-  // Build explicit update payload so empty strings normalize to null (important for PostgreSQL `date` columns)
   const updatePayload: Record<string, unknown> = {
     status: "PENDING_VERIFICATION",
     verified_at: null,
@@ -201,12 +233,12 @@ export async function updatePractitionerLicenseAction(
     updatePayload.document_url = normalizeOptionalText(input.document_url)
   }
 
-  // Reset status to PENDING_VERIFICATION whenever license metadata is edited
   const { error } = await supabase
     .from("practitioner_licenses")
     .update(updatePayload)
     .eq("id", licenseId)
     .eq("practitioner_id", practitionerId)
+    .is("deleted_at", null)
 
   if (error) {
     console.error("Error updating practitioner license:", error.message)
@@ -265,6 +297,7 @@ export async function verifyPractitionerLicenseStatusAction(
     })
     .eq("id", licenseId)
     .eq("practitioner_id", practitionerId)
+    .is("deleted_at", null)
 
   if (error) {
     console.error("Error updating license verification status:", error.message)
@@ -286,6 +319,34 @@ export async function verifyPractitionerLicenseStatusAction(
     },
     actor.ip_address
   )
+
+  revalidatePath(`/dashboard/users/${practitionerId}`)
+  revalidatePath("/dashboard/team")
+  return { success: true }
+}
+
+export async function softDeletePractitionerLicenseAction(
+  licenseId: string,
+  practitionerId: string,
+  reason?: string | null
+) {
+  const { supabase, actor } = await authorizeLicenseOperation(
+    practitionerId,
+    "update",
+    licenseId
+  )
+
+  const { error } = await supabase.rpc("soft_delete_record", {
+    p_table: "practitioner_licenses",
+    p_id: licenseId,
+    p_ip_address: actor.ip_address,
+    p_reason: reason ?? null,
+  })
+
+  if (error) {
+    console.error("Error soft-deleting license:", error.message)
+    throw new Error(`Failed to archive credential: ${error.message}`)
+  }
 
   revalidatePath(`/dashboard/users/${practitionerId}`)
   revalidatePath("/dashboard/team")
@@ -322,6 +383,7 @@ export async function deletePractitionerLicenseAction(
       ipAddress: actor.ip_address,
       metadata: {
         practitionerId,
+        permanentDelete: true,
       },
     },
     actor.ip_address
