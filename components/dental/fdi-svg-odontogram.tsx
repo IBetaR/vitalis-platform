@@ -1,12 +1,14 @@
 /**
  * @file fdi-svg-odontogram.tsx
  * @description Interactive ISO 3950 (FDI) SVG odontogram chart supporting
- * permanent and deciduous dentitions, surface-level selection, and finding overlays.
+ * permanent and deciduous dentitions, surface-level selection, finding overlays,
+ * localized strings, and full light/dark theme compatibility.
  */
 
 "use client"
 
 import React from "react"
+import { useTranslations } from "next-intl"
 import {
   FDI_QUADRANTS,
   getToothSurfaceOrientation,
@@ -42,7 +44,10 @@ interface ToothSvgCardProps {
   conditionMap: Map<string, DentalCondition>
   isSelectedTooth: boolean
   selectedSurface: ToothSurface | null
+  locale: "en" | "es"
   readOnly: boolean
+  wholeLabel: string
+  toothAriaLabel: string
   onSelectSurface?: (toothFdi: number, surface: ToothSurface) => void
 }
 
@@ -52,7 +57,10 @@ function ToothSvgCard({
   conditionMap,
   isSelectedTooth,
   selectedSurface,
+  locale,
   readOnly,
+  wholeLabel,
+  toothAriaLabel,
   onSelectSurface,
 }: ToothSvgCardProps) {
   const orientation = getToothSurfaceOrientation(fdi)
@@ -62,13 +70,37 @@ function ToothSvgCard({
     ? conditionMap.get(wholeEntry.condition_id)?.color_hex
     : undefined
 
+  const getConditionName = (conditionId: string): string => {
+    const cond = conditionMap.get(conditionId)
+    if (!cond) return conditionId
+    return locale === "es" ? cond.name_es : cond.name_en
+  }
+
+  const getSurfaceTitle = (surface: ToothSurface): string => {
+    const match =
+      toothEntries.find((e) => e.surface === surface) ??
+      (surface === "WHOLE" ? wholeEntry : undefined)
+    if (!match) return `${fdi} - ${surface}`
+    return `${fdi} - ${surface}: ${getConditionName(match.condition_id)} (${match.status})`
+  }
+
   const getSurfaceFill = (surface: ToothSurface): string => {
     const match = toothEntries.find((e) => e.surface === surface)
     if (match) {
       return conditionMap.get(match.condition_id)?.color_hex ?? "#ef4444"
     }
-    return wholeColor ?? "#ffffff"
+    return wholeColor ?? "var(--color-card, #ffffff)"
   }
+
+  const getSurfaceStroke = (surface: ToothSurface): string => {
+    if (isSelectedTooth && selectedSurface === surface) {
+      return "var(--color-primary, #2563eb)"
+    }
+    return "var(--color-border, #94a3b8)"
+  }
+
+  const getSurfaceStrokeWidth = (surface: ToothSurface): number =>
+    isSelectedTooth && selectedSurface === surface ? 2.2 : 1.1
 
   const handleClick = (surface: ToothSurface) => {
     if (!readOnly && onSelectSurface) {
@@ -76,66 +108,65 @@ function ToothSvgCard({
     }
   }
 
-  const ringClass = (surface: ToothSurface) =>
-    isSelectedTooth && selectedSurface === surface ? "#0f172a" : "#475569"
-
   return (
     <div
-      className={`flex flex-col items-center rounded-md border p-1 transition ${
+      className={`flex flex-col items-center rounded-lg border p-1.5 transition-colors ${
         isSelectedTooth
-          ? "border-slate-900 bg-slate-50 shadow-sm"
-          : "border-slate-200 bg-white"
+          ? "border-primary bg-primary/10 shadow-xs ring-1 ring-primary/40"
+          : "border-border bg-card hover:bg-muted/50"
       }`}
     >
-      <span className="mb-0.5 text-[11px] font-semibold text-slate-700 tabular-nums">
+      <span className="mb-0.5 text-[11px] font-semibold text-foreground tabular-nums">
         {fdi}
       </span>
       <svg
         viewBox="0 0 60 60"
-        className={`h-11 w-11 ${readOnly ? "cursor-default" : "cursor-pointer"}`}
+        className={`h-11 w-11 ${
+          readOnly ? "cursor-default" : "cursor-pointer"
+        }`}
         role="img"
-        aria-label={`FDI tooth ${fdi}`}
+        aria-label={toothAriaLabel}
       >
         {/* Top surface */}
         <polygon
           points="0,0 60,0 45,15 15,15"
           fill={getSurfaceFill(orientation.top)}
-          stroke={ringClass(orientation.top)}
-          strokeWidth={
-            isSelectedTooth && selectedSurface === orientation.top ? 2 : 1
-          }
+          stroke={getSurfaceStroke(orientation.top)}
+          strokeWidth={getSurfaceStrokeWidth(orientation.top)}
           onClick={() => handleClick(orientation.top)}
-        />
+        >
+          <title>{getSurfaceTitle(orientation.top)}</title>
+        </polygon>
         {/* Bottom surface */}
         <polygon
           points="15,45 45,45 60,60 0,60"
           fill={getSurfaceFill(orientation.bottom)}
-          stroke={ringClass(orientation.bottom)}
-          strokeWidth={
-            isSelectedTooth && selectedSurface === orientation.bottom ? 2 : 1
-          }
+          stroke={getSurfaceStroke(orientation.bottom)}
+          strokeWidth={getSurfaceStrokeWidth(orientation.bottom)}
           onClick={() => handleClick(orientation.bottom)}
-        />
+        >
+          <title>{getSurfaceTitle(orientation.bottom)}</title>
+        </polygon>
         {/* Left surface */}
         <polygon
           points="0,0 15,15 15,45 0,60"
           fill={getSurfaceFill(orientation.left)}
-          stroke={ringClass(orientation.left)}
-          strokeWidth={
-            isSelectedTooth && selectedSurface === orientation.left ? 2 : 1
-          }
+          stroke={getSurfaceStroke(orientation.left)}
+          strokeWidth={getSurfaceStrokeWidth(orientation.left)}
           onClick={() => handleClick(orientation.left)}
-        />
+        >
+          <title>{getSurfaceTitle(orientation.left)}</title>
+        </polygon>
         {/* Right surface */}
         <polygon
           points="45,15 60,0 60,60 45,45"
           fill={getSurfaceFill(orientation.right)}
-          stroke={ringClass(orientation.right)}
-          strokeWidth={
-            isSelectedTooth && selectedSurface === orientation.right ? 2 : 1
-          }
+          stroke={getSurfaceStroke(orientation.right)}
+          strokeWidth={getSurfaceStrokeWidth(orientation.right)}
           onClick={() => handleClick(orientation.right)}
-        />
+        >
+          <title>{getSurfaceTitle(orientation.right)}</title>
+        </polygon>
         {/* Center (Occlusal / Incisal) surface */}
         <rect
           x="15"
@@ -143,12 +174,12 @@ function ToothSvgCard({
           width="30"
           height="30"
           fill={getSurfaceFill(orientation.center)}
-          stroke={ringClass(orientation.center)}
-          strokeWidth={
-            isSelectedTooth && selectedSurface === orientation.center ? 2 : 1
-          }
+          stroke={getSurfaceStroke(orientation.center)}
+          strokeWidth={getSurfaceStrokeWidth(orientation.center)}
           onClick={() => handleClick(orientation.center)}
-        />
+        >
+          <title>{getSurfaceTitle(orientation.center)}</title>
+        </rect>
         {/* Whole-tooth status indicator badge */}
         {wholeEntry && (
           <circle
@@ -156,19 +187,25 @@ function ToothSvgCard({
             cy="30"
             r="8"
             fill={wholeColor ?? "#ef4444"}
-            stroke="#ffffff"
+            stroke="var(--color-card, #ffffff)"
             strokeWidth="1.5"
             onClick={() => handleClick("WHOLE")}
-          />
+          >
+            <title>{getSurfaceTitle("WHOLE")}</title>
+          </circle>
         )}
       </svg>
       {!readOnly && (
         <button
           type="button"
           onClick={() => handleClick("WHOLE")}
-          className="mt-0.5 text-[9px] font-medium text-slate-500 hover:text-slate-900"
+          className={`mt-0.5 rounded px-1 text-[9px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+            isSelectedTooth && selectedSurface === "WHOLE"
+              ? "bg-primary/15 text-primary"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          }`}
         >
-          WHOLE
+          {wholeLabel}
         </button>
       )}
     </div>
@@ -184,10 +221,53 @@ export function FdiSvgOdontogram({
   conditions,
   selectedTooth,
   selectedSurface,
+  locale = "en",
   readOnly = false,
   onSelectSurface,
 }: FdiSvgOdontogramProps) {
+  const tDental = useTranslations("DentalSuite")
   const conditionMap = new Map(conditions.map((c) => [c.id, c]))
+
+  const safeT = (
+    key: string,
+    fallback: string,
+    values?: Record<string, string | number>
+  ) => {
+    try {
+      const msg = values
+        ? tDental(key as never, values as never)
+        : tDental(key as never)
+      return typeof msg === "string" && msg.length > 0 ? msg : fallback
+    } catch {
+      return fallback
+    }
+  }
+
+  const permanentMaxillaLabel = safeT(
+    "permanentMaxilla",
+    locale === "es"
+      ? "Maxilar Permanente (18-11 | 21-28)"
+      : "Permanent Maxilla (18-11 | 21-28)"
+  )
+  const permanentMandibleLabel = safeT(
+    "permanentMandible",
+    locale === "es"
+      ? "Mandibula Permanente (48-41 | 31-38)"
+      : "Permanent Mandible (48-41 | 31-38)"
+  )
+  const deciduousMaxillaLabel = safeT(
+    "deciduousMaxilla",
+    locale === "es"
+      ? "Maxilar Temporal (55-51 | 61-65)"
+      : "Deciduous Maxilla (55-51 | 61-65)"
+  )
+  const deciduousMandibleLabel = safeT(
+    "deciduousMandible",
+    locale === "es"
+      ? "Mandibula Temporal (85-81 | 71-75)"
+      : "Deciduous Mandible (85-81 | 71-75)"
+  )
+  const wholeLabel = safeT("wholeTooth", locale === "es" ? "COMPLETO" : "WHOLE")
 
   const renderArchRow = (
     leftTeeth: readonly number[],
@@ -203,12 +283,19 @@ export function FdiSvgOdontogram({
             conditionMap={conditionMap}
             isSelectedTooth={selectedTooth === fdi}
             selectedSurface={selectedTooth === fdi ? selectedSurface : null}
+            locale={locale}
             readOnly={readOnly}
+            wholeLabel={wholeLabel}
+            toothAriaLabel={safeT(
+              "toothAriaLabel",
+              locale === "es" ? `Diente FDI ${fdi}` : `FDI tooth ${fdi}`,
+              { fdi }
+            )}
             onSelectSurface={onSelectSurface}
           />
         ))}
       </div>
-      <div className="h-10 w-px bg-slate-300" />
+      <div className="h-10 w-px bg-border" />
       <div className="flex flex-wrap gap-1">
         {rightTeeth.map((fdi) => (
           <ToothSvgCard
@@ -218,7 +305,14 @@ export function FdiSvgOdontogram({
             conditionMap={conditionMap}
             isSelectedTooth={selectedTooth === fdi}
             selectedSurface={selectedTooth === fdi ? selectedSurface : null}
+            locale={locale}
             readOnly={readOnly}
+            wholeLabel={wholeLabel}
+            toothAriaLabel={safeT(
+              "toothAriaLabel",
+              locale === "es" ? `Diente FDI ${fdi}` : `FDI tooth ${fdi}`,
+              { fdi }
+            )}
             onSelectSurface={onSelectSurface}
           />
         ))}
@@ -232,43 +326,43 @@ export function FdiSvgOdontogram({
     dentitionType === "DECIDUOUS" || dentitionType === "MIXED"
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+    <div className="space-y-4 rounded-xl border border-border bg-muted/40 p-4">
       {showPermanent && (
         <div className="space-y-2">
-          <div className="text-center text-xs font-semibold tracking-wider text-slate-500 uppercase">
-            Permanent Maxilla (18–11 | 21–28)
+          <div className="text-center text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            {permanentMaxillaLabel}
           </div>
           {renderArchRow(
             FDI_QUADRANTS.PERMANENT.upperRight,
             FDI_QUADRANTS.PERMANENT.upperLeft
           )}
-          <div className="my-2 border-t border-dashed border-slate-300" />
+          <div className="my-2 border-t border-dashed border-border" />
           {renderArchRow(
             FDI_QUADRANTS.PERMANENT.lowerRight,
             FDI_QUADRANTS.PERMANENT.lowerLeft
           )}
-          <div className="text-center text-xs font-semibold tracking-wider text-slate-500 uppercase">
-            Permanent Mandible (48–41 | 31–38)
+          <div className="text-center text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            {permanentMandibleLabel}
           </div>
         </div>
       )}
 
       {showDeciduous && (
         <div className="space-y-2 pt-2">
-          <div className="text-center text-xs font-semibold tracking-wider text-amber-700 uppercase">
-            Deciduous Maxilla (55–51 | 61–65)
+          <div className="text-center text-xs font-semibold tracking-wider text-amber-600 uppercase dark:text-amber-400">
+            {deciduousMaxillaLabel}
           </div>
           {renderArchRow(
             FDI_QUADRANTS.DECIDUOUS.upperRight,
             FDI_QUADRANTS.DECIDUOUS.upperLeft
           )}
-          <div className="my-2 border-t border-dashed border-amber-300" />
+          <div className="my-2 border-t border-dashed border-amber-500/30" />
           {renderArchRow(
             FDI_QUADRANTS.DECIDUOUS.lowerRight,
             FDI_QUADRANTS.DECIDUOUS.lowerLeft
           )}
-          <div className="text-center text-xs font-semibold tracking-wider text-amber-700 uppercase">
-            Deciduous Mandible (85–81 | 71–75)
+          <div className="text-center text-xs font-semibold tracking-wider text-amber-600 uppercase dark:text-amber-400">
+            {deciduousMandibleLabel}
           </div>
         </div>
       )}
