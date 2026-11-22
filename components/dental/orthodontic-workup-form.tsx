@@ -6,7 +6,13 @@
 
 "use client"
 
-import React, { useEffect, useState, useTransition } from "react"
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react"
 import { useTranslations } from "next-intl"
 import { upsertOrthodonticSubAnalysesAction } from "@/app/actions/dental-records"
 import type {
@@ -96,6 +102,107 @@ export interface OrthodonticWorkupFormProps {
   onSaved?: () => void
 }
 
+function buildInitialState(record: DentalRecord) {
+  return {
+    facial: {
+      facial_pattern: record.facial?.facial_pattern ?? "MESOFACIAL",
+      facial_profile: record.facial?.facial_profile ?? "CONVEX",
+      lips_at_rest: record.facial?.lips_at_rest ?? "COMPETENT",
+      notes: record.facial?.notes ?? "",
+    } satisfies Omit<DentalFacialAnalysis, "dental_record_id">,
+    functional: {
+      respiration: record.functional?.respiration ?? "NASAL",
+      swallowing: record.functional?.swallowing ?? "NORMAL",
+      lingual_activity: record.functional?.lingual_activity ?? "NORMAL",
+      sucking_habit: record.functional?.sucking_habit ?? "NONE",
+      notes: record.functional?.notes ?? "",
+    } satisfies Omit<DentalFunctionalAnalysis, "dental_record_id">,
+    ricketts: {
+      lj_facial_axis_norm: record.ricketts?.lj_facial_axis_norm ?? "90 +/- 3.0",
+      lj_facial_axis_actual: record.ricketts?.lj_facial_axis_actual ?? 90,
+      lj_facial_profile_norm:
+        record.ricketts?.lj_facial_profile_norm ?? "87 +/- 3.0",
+      lj_facial_profile_actual: record.ricketts?.lj_facial_profile_actual ?? 87,
+      lj_mandibular_plane_norm:
+        record.ricketts?.lj_mandibular_plane_norm ?? "26 +/- 4.0",
+      lj_mandibular_plane_actual:
+        record.ricketts?.lj_mandibular_plane_actual ?? 26,
+      lj_inferior_face_height_norm:
+        record.ricketts?.lj_inferior_face_height_norm ?? "47 +/- 4.0",
+      lj_inferior_face_height_actual:
+        record.ricketts?.lj_inferior_face_height_actual ?? 47,
+      lj_mandibular_arc_norm:
+        record.ricketts?.lj_mandibular_arc_norm ?? "26 +/- 4.0",
+      lj_mandibular_arc_actual: record.ricketts?.lj_mandibular_arc_actual ?? 26,
+      uj_facial_convexity_norm:
+        record.ricketts?.uj_facial_convexity_norm ?? "+2 mm",
+      uj_facial_convexity_actual:
+        record.ricketts?.uj_facial_convexity_actual ?? 2,
+      uj_maxillary_depth_norm:
+        record.ricketts?.uj_maxillary_depth_norm ?? "90 +/- 3.0",
+      uj_maxillary_depth_actual:
+        record.ricketts?.uj_maxillary_depth_actual ?? 90,
+      incisor_lower_a_apo_norm:
+        record.ricketts?.incisor_lower_a_apo_norm ?? "1",
+      incisor_lower_a_apo_actual:
+        record.ricketts?.incisor_lower_a_apo_actual ?? 1,
+      incisor_lower_inclination_norm:
+        record.ricketts?.incisor_lower_inclination_norm ?? "22 +/- 4.0",
+      incisor_lower_inclination_actual:
+        record.ricketts?.incisor_lower_inclination_actual ?? 22,
+      first_molar_upper_ptv_norm:
+        record.ricketts?.first_molar_upper_ptv_norm ?? "Age + 3 mm",
+      first_molar_upper_ptv_actual:
+        record.ricketts?.first_molar_upper_ptv_actual ?? 12,
+      incisor_lower_a_plo_norm:
+        record.ricketts?.incisor_lower_a_plo_norm ?? "+1.25 mm",
+      incisor_lower_a_plo_actual:
+        record.ricketts?.incisor_lower_a_plo_actual ?? 1.25,
+      angle_interincisal_norm:
+        record.ricketts?.angle_interincisal_norm ?? "130 +/- 10",
+      angle_interincisal_actual:
+        record.ricketts?.angle_interincisal_actual ?? 130,
+      lower_lip_protection_norm:
+        record.ricketts?.lower_lip_protection_norm ?? "-2 +/- 2 mm",
+      lower_lip_protection_actual:
+        record.ricketts?.lower_lip_protection_actual ?? -2,
+    } satisfies Omit<DentalRickettsCephalogram, "dental_record_id">,
+    mcnamara: {
+      vertical_a_norm: record.mcnamara?.vertical_a_norm ?? "0 mm +/- 1 mm",
+      vertical_a_actual: record.mcnamara?.vertical_a_actual ?? 0,
+      vertical_po_norm:
+        record.mcnamara?.vertical_po_norm ?? "-8 to -6 / -4 to 0",
+      vertical_po_actual: record.mcnamara?.vertical_po_actual ?? -2,
+      maxillary_length: record.mcnamara?.maxillary_length ?? 85,
+      mandibular_length: record.mcnamara?.mandibular_length ?? 112,
+      height: record.mcnamara?.height ?? 52,
+      skeletal_analysis: record.mcnamara?.skeletal_analysis ?? "",
+    } satisfies Omit<DentalMcNamaraAnalysis, "dental_record_id">,
+    facialType: {
+      facial_biotype: record.facialType?.facial_biotype ?? "VERT_MESOFACIAL",
+      vert_indicator: record.facialType?.vert_indicator ?? 0,
+      dental_discrepancy: record.facialType?.dental_discrepancy ?? 0,
+      nance_free_space: record.facialType?.nance_free_space ?? 0,
+      cephalometric_discrepancy:
+        record.facialType?.cephalometric_discrepancy ?? 0,
+    } satisfies Omit<
+      DentalFacialType,
+      "dental_record_id" | "total_discrepancy"
+    >,
+    vtoPlanning: {
+      apo_items: record.vtoPlanning?.apo_items ?? {},
+      apo_total: record.vtoPlanning?.apo_total ?? 0,
+      apo_net: record.vtoPlanning?.apo_net ?? 0,
+      apo_hemiarch: record.vtoPlanning?.apo_hemiarch ?? 0,
+      vto_facial_axis: record.vtoPlanning?.vto_facial_axis ?? "",
+      vto_facial_convexity: record.vtoPlanning?.vto_facial_convexity ?? "",
+      vto_incisor_lower_a_apo:
+        record.vtoPlanning?.vto_incisor_lower_a_apo ?? "",
+      vto_lower_lip_e_plane: record.vtoPlanning?.vto_lower_lip_e_plane ?? "",
+    } satisfies Omit<DentalVtoPlanning, "dental_record_id">,
+  }
+}
+
 /**
  * Orthodontic diagnostic workspace for 1:1 facial, functional, cephalometric,
  * biotype discrepancy, and VTO/APO planning tables.
@@ -137,112 +244,26 @@ export function OrthodonticWorkupForm({
     return () => window.clearTimeout(timer)
   }, [savePulse])
 
-  const [facial, setFacial] = useState<
-    Omit<DentalFacialAnalysis, "dental_record_id">
-  >({
-    facial_pattern: record.facial?.facial_pattern ?? "MESOFACIAL",
-    facial_profile: record.facial?.facial_profile ?? "CONVEX",
-    lips_at_rest: record.facial?.lips_at_rest ?? "COMPETENT",
-    notes: record.facial?.notes ?? "",
-  })
+  const initial = useMemo(() => buildInitialState(record), [record])
 
-  const [functional, setFunctional] = useState<
-    Omit<DentalFunctionalAnalysis, "dental_record_id">
-  >({
-    respiration: record.functional?.respiration ?? "NASAL",
-    swallowing: record.functional?.swallowing ?? "NORMAL",
-    lingual_activity: record.functional?.lingual_activity ?? "NORMAL",
-    sucking_habit: record.functional?.sucking_habit ?? "NONE",
-    notes: record.functional?.notes ?? "",
-  })
+  const [facial, setFacial] = useState(initial.facial)
+  const [functional, setFunctional] = useState(initial.functional)
+  const [ricketts, setRicketts] = useState(initial.ricketts)
+  const [mcnamara, setMcnamara] = useState(initial.mcnamara)
+  const [facialType, setFacialType] = useState(initial.facialType)
+  const [vtoPlanning, setVtoPlanning] = useState(initial.vtoPlanning)
 
-  const [ricketts, setRicketts] = useState<
-    Omit<DentalRickettsCephalogram, "dental_record_id">
-  >({
-    lj_facial_axis_norm: record.ricketts?.lj_facial_axis_norm ?? "90 +/- 3.0",
-    lj_facial_axis_actual: record.ricketts?.lj_facial_axis_actual ?? 90,
-    lj_facial_profile_norm:
-      record.ricketts?.lj_facial_profile_norm ?? "87 +/- 3.0",
-    lj_facial_profile_actual: record.ricketts?.lj_facial_profile_actual ?? 87,
-    lj_mandibular_plane_norm:
-      record.ricketts?.lj_mandibular_plane_norm ?? "26 +/- 4.0",
-    lj_mandibular_plane_actual:
-      record.ricketts?.lj_mandibular_plane_actual ?? 26,
-    lj_inferior_face_height_norm:
-      record.ricketts?.lj_inferior_face_height_norm ?? "47 +/- 4.0",
-    lj_inferior_face_height_actual:
-      record.ricketts?.lj_inferior_face_height_actual ?? 47,
-    lj_mandibular_arc_norm:
-      record.ricketts?.lj_mandibular_arc_norm ?? "26 +/- 4.0",
-    lj_mandibular_arc_actual: record.ricketts?.lj_mandibular_arc_actual ?? 26,
-    uj_facial_convexity_norm:
-      record.ricketts?.uj_facial_convexity_norm ?? "+2 mm",
-    uj_facial_convexity_actual:
-      record.ricketts?.uj_facial_convexity_actual ?? 2,
-    uj_maxillary_depth_norm:
-      record.ricketts?.uj_maxillary_depth_norm ?? "90 +/- 3.0",
-    uj_maxillary_depth_actual: record.ricketts?.uj_maxillary_depth_actual ?? 90,
-    incisor_lower_a_apo_norm: record.ricketts?.incisor_lower_a_apo_norm ?? "1",
-    incisor_lower_a_apo_actual:
-      record.ricketts?.incisor_lower_a_apo_actual ?? 1,
-    incisor_lower_inclination_norm:
-      record.ricketts?.incisor_lower_inclination_norm ?? "22 +/- 4.0",
-    incisor_lower_inclination_actual:
-      record.ricketts?.incisor_lower_inclination_actual ?? 22,
-    first_molar_upper_ptv_norm:
-      record.ricketts?.first_molar_upper_ptv_norm ?? "Age + 3 mm",
-    first_molar_upper_ptv_actual:
-      record.ricketts?.first_molar_upper_ptv_actual ?? 12,
-    incisor_lower_a_plo_norm:
-      record.ricketts?.incisor_lower_a_plo_norm ?? "+1.25 mm",
-    incisor_lower_a_plo_actual:
-      record.ricketts?.incisor_lower_a_plo_actual ?? 1.25,
-    angle_interincisal_norm:
-      record.ricketts?.angle_interincisal_norm ?? "130 +/- 10",
-    angle_interincisal_actual:
-      record.ricketts?.angle_interincisal_actual ?? 130,
-    lower_lip_protection_norm:
-      record.ricketts?.lower_lip_protection_norm ?? "-2 +/- 2 mm",
-    lower_lip_protection_actual:
-      record.ricketts?.lower_lip_protection_actual ?? -2,
-  })
-
-  const [mcnamara, setMcnamara] = useState<
-    Omit<DentalMcNamaraAnalysis, "dental_record_id">
-  >({
-    vertical_a_norm: record.mcnamara?.vertical_a_norm ?? "0 mm +/- 1 mm",
-    vertical_a_actual: record.mcnamara?.vertical_a_actual ?? 0,
-    vertical_po_norm: record.mcnamara?.vertical_po_norm ?? "-8 to -6 / -4 to 0",
-    vertical_po_actual: record.mcnamara?.vertical_po_actual ?? -2,
-    maxillary_length: record.mcnamara?.maxillary_length ?? 85,
-    mandibular_length: record.mcnamara?.mandibular_length ?? 112,
-    height: record.mcnamara?.height ?? 52,
-    skeletal_analysis: record.mcnamara?.skeletal_analysis ?? "",
-  })
-
-  const [facialType, setFacialType] = useState<
-    Omit<DentalFacialType, "dental_record_id" | "total_discrepancy">
-  >({
-    facial_biotype: record.facialType?.facial_biotype ?? "VERT_MESOFACIAL",
-    vert_indicator: record.facialType?.vert_indicator ?? 0,
-    dental_discrepancy: record.facialType?.dental_discrepancy ?? 0,
-    nance_free_space: record.facialType?.nance_free_space ?? 0,
-    cephalometric_discrepancy:
-      record.facialType?.cephalometric_discrepancy ?? 0,
-  })
-
-  const [vtoPlanning, setVtoPlanning] = useState<
-    Omit<DentalVtoPlanning, "dental_record_id">
-  >({
-    apo_items: record.vtoPlanning?.apo_items ?? {},
-    apo_total: record.vtoPlanning?.apo_total ?? 0,
-    apo_net: record.vtoPlanning?.apo_net ?? 0,
-    apo_hemiarch: record.vtoPlanning?.apo_hemiarch ?? 0,
-    vto_facial_axis: record.vtoPlanning?.vto_facial_axis ?? "",
-    vto_facial_convexity: record.vtoPlanning?.vto_facial_convexity ?? "",
-    vto_incisor_lower_a_apo: record.vtoPlanning?.vto_incisor_lower_a_apo ?? "",
-    vto_lower_lip_e_plane: record.vtoPlanning?.vto_lower_lip_e_plane ?? "",
-  })
+  const handleReset = useCallback(() => {
+    const fresh = buildInitialState(record)
+    setFacial(fresh.facial)
+    setFunctional(fresh.functional)
+    setRicketts(fresh.ricketts)
+    setMcnamara(fresh.mcnamara)
+    setFacialType(fresh.facialType)
+    setVtoPlanning(fresh.vtoPlanning)
+    setIsDirty(false)
+    setFeedback(null)
+  }, [record])
 
   const markDirty = () => {
     setIsDirty(true)
@@ -256,6 +277,40 @@ export function OrthodonticWorkupForm({
   const maxillomandibularDiff =
     Number(mcnamara.mandibular_length || 0) -
     Number(mcnamara.maxillary_length || 0)
+
+  const rickettsNormStats = useMemo(() => {
+    const pairs: Array<[number, string]> = [
+      [ricketts.lj_facial_axis_actual, ricketts.lj_facial_axis_norm],
+      [ricketts.lj_facial_profile_actual, ricketts.lj_facial_profile_norm],
+      [ricketts.lj_mandibular_plane_actual, ricketts.lj_mandibular_plane_norm],
+      [
+        ricketts.lj_inferior_face_height_actual,
+        ricketts.lj_inferior_face_height_norm,
+      ],
+      [ricketts.lj_mandibular_arc_actual, ricketts.lj_mandibular_arc_norm],
+      [ricketts.uj_facial_convexity_actual, ricketts.uj_facial_convexity_norm],
+      [ricketts.uj_maxillary_depth_actual, ricketts.uj_maxillary_depth_norm],
+      [ricketts.incisor_lower_a_apo_actual, ricketts.incisor_lower_a_apo_norm],
+      [
+        ricketts.incisor_lower_inclination_actual,
+        ricketts.incisor_lower_inclination_norm,
+      ],
+      [ricketts.incisor_lower_a_plo_actual, ricketts.incisor_lower_a_plo_norm],
+      [ricketts.angle_interincisal_actual, ricketts.angle_interincisal_norm],
+      [
+        ricketts.lower_lip_protection_actual,
+        ricketts.lower_lip_protection_norm,
+      ],
+    ]
+    let inNorm = 0
+    let outNorm = 0
+    for (const [actual, norm] of pairs) {
+      const res = evaluateTolerance(actual, norm)
+      if (res === "in-norm") inNorm += 1
+      else if (res === "out-of-norm") outNorm += 1
+    }
+    return { inNorm, outNorm }
+  }, [ricketts])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -335,6 +390,16 @@ export function OrthodonticWorkupForm({
               {maxillomandibularDiff.toFixed(1)} mm
             </strong>
           </span>
+          <span className="rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground tabular-nums">
+            Ricketts:{" "}
+            <strong className="text-emerald-700 dark:text-emerald-300">
+              {rickettsNormStats.inNorm}
+            </strong>{" "}
+            /{" "}
+            <strong className="text-amber-700 dark:text-amber-300">
+              {rickettsNormStats.outNorm}
+            </strong>
+          </span>
           {isDirty && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
@@ -360,7 +425,7 @@ export function OrthodonticWorkupForm({
 
       {/* Row 1: Facial & Functional + Discrepancy & VTO/APO */}
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
+        <div className="space-y-3 rounded-lg border border-t-2 border-border border-t-indigo-500 bg-background/50 p-4">
           <h4 className="text-sm font-semibold text-foreground">
             {safeT(
               "facialFunctionalTitle",
@@ -508,7 +573,7 @@ export function OrthodonticWorkupForm({
           )}
         </div>
 
-        <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
+        <div className="space-y-3 rounded-lg border border-t-2 border-border border-t-amber-500 bg-background/50 p-4">
           <h4 className="text-sm font-semibold text-foreground">
             {safeT(
               "discrepancyVtoTitle",
@@ -730,7 +795,7 @@ export function OrthodonticWorkupForm({
 
       {/* Row 2: Ricketts & McNamara */}
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
+        <div className="space-y-3 rounded-lg border border-t-2 border-border border-t-sky-500 bg-background/50 p-4">
           <h4 className="text-sm font-semibold text-foreground">
             {safeT(
               "rickettsTitle",
@@ -961,7 +1026,7 @@ export function OrthodonticWorkupForm({
           )}
         </div>
 
-        <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
+        <div className="space-y-3 rounded-lg border border-t-2 border-border border-t-teal-500 bg-background/50 p-4">
           <h4 className="text-sm font-semibold text-foreground">
             {safeT(
               "mcnamaraTitle",
@@ -1123,7 +1188,17 @@ export function OrthodonticWorkupForm({
         </p>
       )}
 
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-2">
+        {isDirty && (
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={handleReset}
+            className="rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {locale === "es" ? "Descartar" : "Reset"}
+          </button>
+        )}
         <button
           type="submit"
           disabled={isPending}

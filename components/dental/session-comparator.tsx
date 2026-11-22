@@ -415,7 +415,7 @@ export function SessionComparator({
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  <th className="py-2 pr-3">FDI</th>
+                  <th className="py-2 pr-3 pl-3">FDI</th>
                   <th className="py-2 pr-3">{surfaceHeader}</th>
                   <th className="py-2 pr-3">{conditionHeader}</th>
                   <th className="py-2 pr-3">{changeHeader}</th>
@@ -434,6 +434,13 @@ export function SessionComparator({
                   const shouldBlink =
                     blinkActive &&
                     (highlightedTooth === null || isRowHighlighted)
+
+                  const rowBorderClass =
+                    d.change_type === "ADDED"
+                      ? "border-l-4 border-l-emerald-500"
+                      : d.change_type === "REMOVED"
+                        ? "border-l-4 border-l-rose-500"
+                        : "border-l-4 border-l-amber-500"
 
                   const badgeStyle =
                     d.change_type === "ADDED"
@@ -460,9 +467,9 @@ export function SessionComparator({
                           highlightedTooth === d.tooth_fdi ? null : d.tooth_fdi
                         )
                       }
-                      className={`cursor-pointer transition-colors ${rowHighlightClass}`}
+                      className={`cursor-pointer transition-colors ${rowBorderClass} ${rowHighlightClass}`}
                     >
-                      <td className="py-2 pr-3 font-semibold text-foreground tabular-nums">
+                      <td className="py-2 pr-3 pl-3 font-semibold text-foreground tabular-nums">
                         <span className="inline-flex items-center gap-1.5">
                           {cond?.color_hex && (
                             <span

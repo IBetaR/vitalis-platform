@@ -145,6 +145,7 @@ export function ConsentAndQuotesPanel({
 }: ConsentAndQuotesPanelProps) {
   const tDental = useTranslations("DentalSuite")
   const [isPending, startTransition] = useTransition()
+  const [copiedHashId, setCopiedHashId] = useState<string | null>(null)
   const [statusMessage, setStatusMessage] = useState<{
     type: "info" | "err"
     text: string
@@ -314,6 +315,15 @@ export function ConsentAndQuotesPanel({
     [selectableTariffs, selectedTariffId]
   )
 
+  const clampedCoveragePct = Math.min(
+    100,
+    Math.max(0, Number(coveragePct) || 0)
+  )
+  const grossPreview = selectedTariff ? Number(selectedTariff.unit_price) : 100
+  const effectiveCoveragePct = isCorporateBilling ? clampedCoveragePct : 0
+  const partnerPreview = (grossPreview * effectiveCoveragePct) / 100
+  const copayPreview = grossPreview - partnerPreview
+
   const isAutofilled = Boolean(
     resolvedPatientName ||
     resolvedIdentificationNumber ||
@@ -327,6 +337,18 @@ export function ConsentAndQuotesPanel({
       locale === "es" ? `Error: ${err ?? ""}` : `Error: ${err ?? ""}`,
       { error: err ?? "" }
     )
+
+  const handleCopyHash = async (key: string, hash: string) => {
+    try {
+      await navigator.clipboard.writeText(hash)
+      setCopiedHashId(key)
+      window.setTimeout(() => {
+        setCopiedHashId((prev) => (prev === key ? null : prev))
+      }, 1500)
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  }
 
   const handleSignConsent = (e: React.FormEvent) => {
     e.preventDefault()
@@ -397,7 +419,7 @@ export function ConsentAndQuotesPanel({
             quantity: 1,
             unitPrice,
             unitCost,
-            coveragePct: isCorporateBilling ? coveragePct : 0,
+            coveragePct: effectiveCoveragePct,
           },
         ],
       })
@@ -446,7 +468,7 @@ export function ConsentAndQuotesPanel({
   return (
     <div className="grid gap-6 text-foreground lg:grid-cols-2">
       {/* Informed Consent Card */}
-      <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-2xs">
+      <div className="space-y-4 rounded-xl border border-t-2 border-border border-t-sky-500 bg-card p-5 shadow-2xs">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-semibold text-foreground">
             {safeT(
@@ -590,44 +612,64 @@ export function ConsentAndQuotesPanel({
                   : "Recorded Consents"
               )}
             </span>
-            {consents.map((c, idx) => (
-              <div
-                key={c.id ?? idx}
-                className="rounded-lg border border-border/70 bg-muted/50 p-2.5 text-xs text-foreground"
-              >
-                <div className="font-semibold">
-                  {c.patient_name} -{" "}
-                  <span
-                    className={
-                      c.give_consent
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-destructive dark:text-rose-400"
-                    }
-                  >
-                    {c.give_consent
-                      ? safeT(
-                          "consentSignedStatus",
-                          locale === "es" ? "FIRMADO" : "SIGNED"
-                        )
-                      : safeT(
-                          "consentDeclinedStatus",
-                          locale === "es" ? "RECHAZADO" : "DECLINED"
-                        )}
-                  </span>
-                </div>
-                {c.signature_hash && (
-                  <div className="mt-0.5 font-mono text-[10px] break-all text-muted-foreground">
-                    SHA-256: {c.signature_hash}
+            {consents.map((c, idx) => {
+              const rowKey = c.id ?? String(idx)
+              return (
+                <div
+                  key={rowKey}
+                  className="rounded-lg border border-border/70 bg-muted/50 p-2.5 text-xs text-foreground"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-semibold">
+                      {c.patient_name} -{" "}
+                      <span
+                        className={
+                          c.give_consent
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-destructive dark:text-rose-400"
+                        }
+                      >
+                        {c.give_consent
+                          ? safeT(
+                              "consentSignedStatus",
+                              locale === "es" ? "FIRMADO" : "SIGNED"
+                            )
+                          : safeT(
+                              "consentDeclinedStatus",
+                              locale === "es" ? "RECHAZADO" : "DECLINED"
+                            )}
+                      </span>
+                    </div>
+                    {c.signature_hash && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopyHash(rowKey, c.signature_hash!)
+                        }
+                        className="rounded border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      >
+                        {copiedHashId === rowKey
+                          ? locale === "es"
+                            ? "Copiado"
+                            : "Copied"
+                          : "Copy SHA-256"}
+                      </button>
+                    )}
                   </div>
-                )}
-              </div>
-            ))}
+                  {c.signature_hash && (
+                    <div className="mt-1 font-mono text-[10px] break-all text-muted-foreground">
+                      SHA-256: {c.signature_hash}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
         )}
       </div>
 
       {/* Treatment Quotes Card */}
-      <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-2xs">
+      <div className="space-y-4 rounded-xl border border-t-2 border-border border-t-emerald-500 bg-card p-5 shadow-2xs">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-semibold text-foreground">
             {safeT(
@@ -661,16 +703,40 @@ export function ConsentAndQuotesPanel({
           </select>
 
           {selectedTariff && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground tabular-nums">
-              <span className="font-medium text-foreground">
-                {selectedTariff.internal_code} -{" "}
-                {locale === "es"
-                  ? selectedTariff.name_es
-                  : selectedTariff.name_en}
-              </span>
-              <span>
-                {selectedTariff.unit_price.toFixed(2)} {selectedTariff.currency}
-              </span>
+            <div className="space-y-1.5 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium text-foreground">
+                  {selectedTariff.internal_code} -{" "}
+                  {locale === "es"
+                    ? selectedTariff.name_es
+                    : selectedTariff.name_en}
+                </span>
+                <span className="font-semibold text-foreground">
+                  {grossPreview.toFixed(2)} {currency}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                <span>
+                  {safeT(
+                    "partnerCoverageLabel",
+                    locale === "es" ? "Convenio" : "Partner"
+                  )}{" "}
+                  ({effectiveCoveragePct}%):{" "}
+                  <strong className="text-foreground">
+                    {partnerPreview.toFixed(2)} {currency}
+                  </strong>
+                </span>
+                <span>
+                  {safeT(
+                    "patientCopayLabel",
+                    locale === "es" ? "Coseguro" : "Copay"
+                  )}
+                  :{" "}
+                  <strong className="text-foreground">
+                    {copayPreview.toFixed(2)} {currency}
+                  </strong>
+                </span>
+              </div>
             </div>
           )}
 
@@ -774,7 +840,7 @@ export function ConsentAndQuotesPanel({
                         )}
                       </button>
                     ) : (
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                         {item.status}
                       </span>
                     )}
