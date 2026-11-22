@@ -6,7 +6,17 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 
-export function MobileNav({ userRole }: { userRole?: string }) {
+interface MobileNavProps {
+  userRole?: string
+  userId?: string
+  isDepartmentHead?: boolean
+}
+
+export function MobileNav({
+  userRole,
+  userId,
+  isDepartmentHead,
+}: MobileNavProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -18,7 +28,12 @@ export function MobileNav({ userRole }: { userRole?: string }) {
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="w-64 p-0">
-        <AppSidebar userRole={userRole} onNavigate={() => setOpen(false)} />
+        <AppSidebar
+          userRole={userRole}
+          userId={userId}
+          isDepartmentHead={isDepartmentHead}
+          onNavigate={() => setOpen(false)}
+        />
       </SheetContent>
     </Sheet>
   )

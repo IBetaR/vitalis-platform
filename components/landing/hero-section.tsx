@@ -34,7 +34,7 @@ export async function HeroSection({
   badgeIcon: BadgeIcon = Activity,
   badgeLabel,
   primaryCtaLabel,
-  primaryCtaHref = "/login",
+  primaryCtaHref = "/profile-selector",
   secondaryCtaLabel,
   secondaryCtaHref = "#features",
 }: HeroSectionProps) {

@@ -1,4 +1,3 @@
-// components/layout/site-header.tsx
 "use client"
 
 import Link from "next/link"
@@ -45,7 +44,7 @@ export function SiteHeader({ className, actions }: SiteHeaderProps) {
                 {t("signIn")}
               </Link>
               <Link
-                href="/login"
+                href="/profile-selector"
                 className={cn(
                   buttonVariants({ size: "sm" }),
                   "gap-1 bg-emerald-600 text-white hover:bg-emerald-700"

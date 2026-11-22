@@ -1,33 +1,35 @@
 /**
  * @file middleware.ts
  * @description Refreshes Supabase auth session cookies and enforces route protection
- * while keeping public routes ("/", "/login", "/auth", "/consulting") accessible.
+ * while keeping public routes ("/", "/profile-selector", "/login", "/forgot-password",
+ * "/auth", "/consulting") accessible.
  */
 
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
+function matchesPublicRoute(path: string): boolean {
+  return (
+    path === "/" ||
+    path === "/profile-selector" ||
+    path.startsWith("/profile-selector/") ||
+    path.startsWith("/login") ||
+    path.startsWith("/forgot-password") ||
+    path.startsWith("/auth") ||
+    path === "/consulting" ||
+    path.startsWith("/consulting/")
+  )
+}
+
 function isPublicPath(pathname: string): boolean {
-  if (
-    pathname === "/" ||
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/auth") ||
-    pathname === "/consulting" ||
-    pathname.startsWith("/consulting/")
-  ) {
+  if (matchesPublicRoute(pathname)) {
     return true
   }
 
   // Support optional locale prefixes (/es, /en) if present in URL
   if (/^\/(es|en)(\/|$)/.test(pathname)) {
     const withoutLocale = pathname.replace(/^\/(es|en)/, "") || "/"
-    return (
-      withoutLocale === "/" ||
-      withoutLocale.startsWith("/login") ||
-      withoutLocale.startsWith("/auth") ||
-      withoutLocale === "/consulting" ||
-      withoutLocale.startsWith("/consulting/")
-    )
+    return matchesPublicRoute(withoutLocale)
   }
 
   return false

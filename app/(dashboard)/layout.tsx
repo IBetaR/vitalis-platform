@@ -19,22 +19,20 @@ export default async function DashboardLayout({
 
   // 2. Fetch the complete database profile using the session ID
   const fullUser = await getUserById(sessionUser.id)
-  if (!fullUser) {
-    // Edge case: session exists but database profile was deleted
+  if (!fullUser || fullUser.is_active === false) {
     redirect("/login")
   }
 
   return (
     <div className="flex h-svh overflow-hidden bg-background">
-      {/* Pasamos userRole y userId para que la barra lateral resuelva rutas dinámicas */}
       <AppSidebar
         className="hidden lg:flex"
         userRole={fullUser.role}
         userId={fullUser.id}
+        isDepartmentHead={Boolean(fullUser.is_department_head)}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Pass the complete, fully-typed user profile to the header */}
         <AppHeader user={fullUser} />
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-8xl mx-auto px-4 py-6 md:px-6 md:py-8">

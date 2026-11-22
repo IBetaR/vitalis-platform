@@ -1,13 +1,13 @@
 /**
  * @file page.tsx
- * @description Enterprise B2B Partners and Corporate Clients management page with role-based access control and unauthorized notification handling.
+ * @description Enterprise B2B Partners and Corporate Clients management page with role-based access control and localized headers.
  */
 
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { getPartnerOrganizationsServer } from "@/lib/api/partners-server"
 import { PartnersDataTable } from "@/components/partners/partners-data-table"
-import { UnauthorizedAlert } from "@/components/dashboard/unauthorized-alert"
 import { Building2 } from "lucide-react"
 
 export default async function PartnersManagementPage() {
@@ -35,11 +35,13 @@ export default async function PartnersManagementPage() {
     profile?.role === "CLINICAL_ASSISTANT"
 
   if (!isAuthorized) {
-    // Redirect non-authorized users to the dashboard with an error flag for alert notifications
     redirect("/dashboard?error=unauthorized")
   }
 
-  const partners = await getPartnerOrganizationsServer()
+  const [t, partners] = await Promise.all([
+    getTranslations("Partners"),
+    getPartnerOrganizationsServer(),
+  ])
 
   return (
     <div className="space-y-6 p-6">
@@ -47,12 +49,9 @@ export default async function PartnersManagementPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
             <Building2 className="h-6 w-6 text-primary" />
-            Corporate Partners & Institutional Clients
+            {t("title")}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Manage B2B organizations, track affiliated patient networks, and
-            execute atomic monthly batch invoicing.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
       </div>
 

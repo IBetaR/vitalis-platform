@@ -4,7 +4,7 @@
  * @file invoices-transactions-view.tsx
  * @description Role-aware invoices and transactions details table supporting
  * global inspection for admins/directors/auditors and self-scoped inspection for
- * specialists/practitioners, complete with detail drawer/modal and inline invoice issuance.
+ * specialists/practitioners, complete with detail dialog and inline invoice issuance.
  */
 
 import { Fragment, useMemo, useState, useTransition } from "react"
@@ -22,7 +22,6 @@ import {
   Search,
   ShieldCheck,
   User,
-  X,
 } from "lucide-react"
 import {
   getInvoicesAndTransactionsLedgerAction,
@@ -30,6 +29,30 @@ import {
   type PractitionerOption,
 } from "@/app/actions/invoices-ledger"
 import { FiscalInvoicePanel } from "@/components/dashboard/fiscal-invoice-panel"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import type { CurrencyCode } from "@/lib/types/clinical"
 import type {
   GeneratedInvoiceRecord,
@@ -321,20 +344,25 @@ export function InvoicesTransactionsView({
                 </>
               )}
             </span>
+            <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+              {viewerRole}
+            </span>
           </div>
           <p className="text-xs text-muted-foreground">
             {isAdminView ? t("subtitleAdmin") : t("subtitleSpecialist")}
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={handleExportCsv}
-          className="inline-flex items-center gap-1.5 self-start rounded-lg border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:self-auto"
+          className="gap-1.5 self-start rounded-lg text-xs font-medium sm:self-auto"
         >
           <Download className="h-3.5 w-3.5" aria-hidden />
           {t("exportCsv")}
-        </button>
+        </Button>
       </div>
 
       {/* KPI Summary Cards */}
@@ -383,51 +411,79 @@ export function InvoicesTransactionsView({
         <div className="flex flex-wrap items-center gap-2">
           <Filter className="h-4 w-4 text-muted-foreground" aria-hidden />
 
-          <select
+          <Select
             value={invoiceFilter}
-            onChange={(e) =>
-              setInvoiceFilter(
-                e.target.value as "ALL" | "INVOICED" | "UNINVOICED"
-              )
+            onValueChange={(val) =>
+              setInvoiceFilter(val as "ALL" | "INVOICED" | "UNINVOICED")
             }
-            aria-label={t("filters.invoiceStatus")}
-            className="rounded-md border bg-background px-2.5 py-1.5 text-xs"
           >
-            <option value="ALL">{t("filters.allInvoices")}</option>
-            <option value="INVOICED">{t("filters.invoicedOnly")}</option>
-            <option value="UNINVOICED">{t("filters.uninvoicedOnly")}</option>
-          </select>
+            <SelectTrigger
+              aria-label={t("filters.invoiceStatus")}
+              className="h-8 w-auto min-w-[140px] rounded-md bg-background text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              <SelectGroup>
+                <SelectItem value="ALL">{t("filters.allInvoices")}</SelectItem>
+                <SelectItem value="INVOICED">
+                  {t("filters.invoicedOnly")}
+                </SelectItem>
+                <SelectItem value="UNINVOICED">
+                  {t("filters.uninvoicedOnly")}
+                </SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
 
-          <select
+          <Select
             value={paymentStatusFilter}
-            onChange={(e) =>
-              setPaymentStatusFilter(
-                e.target.value as "ALL" | "PAID" | "PENDING"
-              )
+            onValueChange={(val) =>
+              setPaymentStatusFilter(val as "ALL" | "PAID" | "PENDING")
             }
-            aria-label={t("filters.paymentStatus")}
-            className="rounded-md border bg-background px-2.5 py-1.5 text-xs"
           >
-            <option value="ALL">{t("filters.allPayments")}</option>
-            <option value="PAID">{t("filters.paidOnly")}</option>
-            <option value="PENDING">{t("filters.pendingOnly")}</option>
-          </select>
+            <SelectTrigger
+              aria-label={t("filters.paymentStatus")}
+              className="h-8 w-auto min-w-[140px] rounded-md bg-background text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              <SelectGroup>
+                <SelectItem value="ALL">{t("filters.allPayments")}</SelectItem>
+                <SelectItem value="PAID">{t("filters.paidOnly")}</SelectItem>
+                <SelectItem value="PENDING">
+                  {t("filters.pendingOnly")}
+                </SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
 
           {isAdminView && (
-            <select
+            <Select
               value={selectedPractitionerId}
               disabled={isPendingFilter}
-              onChange={(e) => handlePractitionerChange(e.target.value)}
-              aria-label={t("filters.practitioner")}
-              className="rounded-md border bg-background px-2.5 py-1.5 text-xs"
+              onValueChange={handlePractitionerChange}
             >
-              <option value="ALL">{t("filters.allPractitioners")}</option>
-              {practitioners.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.fullName}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                aria-label={t("filters.practitioner")}
+                className="h-8 w-auto min-w-[170px] rounded-md bg-background text-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectGroup>
+                  <SelectItem value="ALL">
+                    {t("filters.allPractitioners")}
+                  </SelectItem>
+                  {practitioners.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.fullName}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           )}
         </div>
 
@@ -436,60 +492,70 @@ export function InvoicesTransactionsView({
             className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-muted-foreground"
             aria-hidden
           />
-          <input
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t("filters.searchPlaceholder")}
-            className="w-full rounded-md border bg-background py-1.5 pr-2.5 pl-8 text-xs"
+            className="h-8 rounded-md bg-background pl-8 text-xs"
           />
         </div>
       </div>
 
       {/* Main Invoices & Transactions Details Table */}
-      <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b bg-muted/50 text-muted-foreground">
-            <tr>
-              <th className="w-8 px-2 py-3 font-medium" aria-label="Expand" />
-              <th className="px-3 py-3 font-medium">{t("columns.invoice")}</th>
-              <th className="px-3 py-3 font-medium">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+        <Table className="text-xs">
+          <TableHeader className="bg-muted/50">
+            <TableRow className="hover:bg-transparent">
+              <TableHead
+                className="w-8 px-2 py-3 font-medium text-muted-foreground"
+                aria-label={t("columns.expand")}
+              />
+              <TableHead className="px-3 py-3 font-medium text-muted-foreground">
+                {t("columns.invoice")}
+              </TableHead>
+              <TableHead className="px-3 py-3 font-medium text-muted-foreground">
                 {t("columns.conceptAndTx")}
-              </th>
+              </TableHead>
               {isAdminView && (
-                <th className="px-3 py-3 font-medium">
+                <TableHead className="px-3 py-3 font-medium text-muted-foreground">
                   {t("columns.practitioner")}
-                </th>
+                </TableHead>
               )}
-              <th className="px-3 py-3 font-medium">{t("columns.payment")}</th>
-              <th className="px-3 py-3 font-medium">{t("columns.tax")}</th>
-              <th className="px-3 py-3 text-right font-medium">
+              <TableHead className="px-3 py-3 font-medium text-muted-foreground">
+                {t("columns.payment")}
+              </TableHead>
+              <TableHead className="px-3 py-3 font-medium text-muted-foreground">
+                {t("columns.tax")}
+              </TableHead>
+              <TableHead className="px-3 py-3 text-right font-medium text-muted-foreground">
                 {t("columns.total")}
-              </th>
-              <th className="px-3 py-3 text-right font-medium">
+              </TableHead>
+              <TableHead className="px-3 py-3 text-right font-medium text-muted-foreground">
                 {t("columns.actions")}
-              </th>
-            </tr>
-          </thead>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
 
-          <tbody className="divide-y">
+          <TableBody className="divide-y">
             {filteredRows.length === 0 ? (
-              <tr>
-                <td
+              <TableRow className="hover:bg-transparent">
+                <TableCell
                   colSpan={isAdminView ? 8 : 7}
                   className="px-4 py-8 text-center text-muted-foreground"
                 >
                   {t("emptyState")}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               filteredRows.map((row) => {
                 const isExpanded = expandedRowKey === row.key
                 const hasInvoice = Boolean(row.invoiceNumber || row.invoiceId)
+                const isPaid = row.transaction.payment_status === "PAID"
 
                 return (
                   <Fragment key={row.key}>
-                    <tr
+                    <TableRow
                       onClick={() =>
                         setExpandedRowKey((prev) =>
                           prev === row.key ? null : row.key
@@ -497,15 +563,15 @@ export function InvoicesTransactionsView({
                       }
                       className="cursor-pointer transition-colors hover:bg-muted/25"
                     >
-                      <td className="px-2 py-3 text-muted-foreground">
+                      <TableCell className="px-2 py-3 text-muted-foreground">
                         {isExpanded ? (
                           <ChevronUp className="h-3.5 w-3.5" aria-hidden />
                         ) : (
                           <ChevronDown className="h-3.5 w-3.5" aria-hidden />
                         )}
-                      </td>
+                      </TableCell>
 
-                      <td className="px-3 py-3 whitespace-nowrap">
+                      <TableCell className="px-3 py-3 whitespace-nowrap">
                         {hasInvoice ? (
                           <div className="space-y-0.5">
                             <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
@@ -513,7 +579,7 @@ export function InvoicesTransactionsView({
                             </span>
                             <div>
                               <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                                {row.invoiceStatus || "ISSUED"}
+                                {row.invoiceStatus || t("statuses.issued")}
                               </span>
                             </div>
                           </div>
@@ -522,23 +588,23 @@ export function InvoicesTransactionsView({
                             {t("noInvoiceBadge")}
                           </span>
                         )}
-                      </td>
+                      </TableCell>
 
-                      <td className="px-3 py-3">
+                      <TableCell className="px-3 py-3">
                         <div className="font-medium text-foreground">
                           {row.concept}
                         </div>
                         <div className="font-mono text-[10px] text-muted-foreground">
-                          TX {row.transaction.id.slice(0, 8)} ·{" "}
+                          {t("txPrefix")} {row.transaction.id.slice(0, 8)} ·{" "}
                           {row.transaction.service_type}
                         </div>
                         <div className="text-[10px] text-muted-foreground">
                           {new Date(row.createdAt).toLocaleString()}
                         </div>
-                      </td>
+                      </TableCell>
 
                       {isAdminView && (
-                        <td className="px-3 py-3">
+                        <TableCell className="px-3 py-3">
                           <div className="font-medium text-foreground">
                             {row.practitionerName}
                           </div>
@@ -548,62 +614,65 @@ export function InvoicesTransactionsView({
                               {row.partnerName}
                             </div>
                           )}
-                        </td>
+                        </TableCell>
                       )}
 
-                      <td className="px-3 py-3">
+                      <TableCell className="px-3 py-3">
                         <span
                           className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                            row.transaction.payment_status === "PAID"
+                            isPaid
                               ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                               : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                           }`}
                         >
-                          {row.transaction.payment_status}
+                          {isPaid ? t("statuses.paid") : t("statuses.pending")}
                         </span>
                         <div className="mt-0.5 text-[10px] text-muted-foreground">
-                          {row.transaction.payment_method ?? "—"}
+                          {row.transaction.payment_method ?? t("missingValue")}
                         </div>
-                      </td>
+                      </TableCell>
 
-                      <td className="px-3 py-3 whitespace-nowrap">
+                      <TableCell className="px-3 py-3 whitespace-nowrap">
                         {row.countryCode || row.taxRate != null ? (
                           <div className="font-mono text-[11px] text-foreground">
-                            {row.countryCode ?? "—"} · {row.taxName ?? "TAX"}{" "}
+                            {row.countryCode ?? t("missingValue")} ·{" "}
+                            {row.taxName ?? t("defaultTaxLabel")}{" "}
                             {row.taxRate != null ? `${row.taxRate}%` : ""}
                           </div>
                         ) : (
                           <span className="text-[10px] text-muted-foreground">
-                            —
+                            {t("missingValue")}
                           </span>
                         )}
                         <div className="text-[10px] text-muted-foreground tabular-nums">
                           {formatMoney(row.taxAmount, row.currency)}
                         </div>
-                      </td>
+                      </TableCell>
 
-                      <td className="px-3 py-3 text-right font-semibold whitespace-nowrap text-foreground tabular-nums">
+                      <TableCell className="px-3 py-3 text-right font-semibold whitespace-nowrap text-foreground tabular-nums">
                         {formatMoney(row.totalAmount, row.currency)}
-                      </td>
+                      </TableCell>
 
-                      <td
+                      <TableCell
                         onClick={(e) => e.stopPropagation()}
                         className="px-3 py-3 text-right whitespace-nowrap"
                       >
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() => setInspectedRowKey(row.key)}
-                          className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                          className="h-7 gap-1 rounded-md px-2.5 text-[11px] font-medium"
                         >
                           <Eye className="h-3 w-3" aria-hidden />
                           {t("inspectAction")}
-                        </button>
-                      </td>
-                    </tr>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
 
                     {isExpanded && (
-                      <tr className="bg-muted/15">
-                        <td
+                      <TableRow className="bg-muted/15 hover:bg-muted/15">
+                        <TableCell
                           colSpan={isAdminView ? 8 : 7}
                           className="space-y-3 px-4 py-3.5"
                         >
@@ -613,172 +682,187 @@ export function InvoicesTransactionsView({
                               handleInvoiceGenerated(txId, createdInv)
                             }
                           />
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     )}
                   </Fragment>
                 )
               })
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
-      {/* Full Invoice & Transaction Detail Modal */}
-      {inspectedRow && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
-          onClick={() => setInspectedRowKey(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-xl border bg-card p-6 text-xs shadow-xl"
-          >
-            <div className="flex items-start justify-between gap-3 border-b pb-3">
-              <div className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-emerald-600" aria-hidden />
-                <div>
-                  <h2 className="text-base font-semibold text-foreground">
-                    {inspectedRow.invoiceNumber || t("modal.untitledRecord")}
-                  </h2>
-                  <p className="font-mono text-[11px] text-muted-foreground">
-                    {inspectedRow.transaction.id}
-                  </p>
+      {/* Full Invoice & Transaction Detail Dialog */}
+      <Dialog
+        open={Boolean(inspectedRow)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setInspectedRowKey(null)
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto text-xs sm:max-w-2xl">
+          {inspectedRow && (
+            <>
+              <DialogHeader className="border-b pb-3 text-left">
+                <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+                  <div className="flex items-center gap-2">
+                    <FileText
+                      className="h-5 w-5 text-emerald-600"
+                      aria-hidden
+                    />
+                    <div>
+                      <DialogTitle className="text-base font-semibold text-foreground">
+                        {inspectedRow.invoiceNumber ||
+                          t("modal.untitledRecord")}
+                      </DialogTitle>
+                      <p className="font-mono text-[11px] text-muted-foreground">
+                        {inspectedRow.transaction.id}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => window.print()}
+                    className="h-7 gap-1 rounded-md px-2.5 text-[11px] font-medium"
+                  >
+                    <Printer className="h-3 w-3" aria-hidden />
+                    {t("modal.print")}
+                  </Button>
                 </div>
-              </div>
+              </DialogHeader>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium hover:bg-muted"
-                >
-                  <Printer className="h-3 w-3" aria-hidden />
-                  {t("modal.print")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInspectedRowKey(null)}
-                  aria-label={t("modal.close")}
-                  className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  <X className="h-4 w-4" aria-hidden />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border bg-muted/25 p-3">
-                <span className="text-[10px] text-muted-foreground uppercase">
-                  {t("modal.concept")}
-                </span>
-                <p className="mt-1 font-medium text-foreground">
-                  {inspectedRow.concept}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-muted/25 p-3">
-                <span className="text-[10px] text-muted-foreground uppercase">
-                  {t("modal.practitioner")}
-                </span>
-                <p className="mt-1 font-medium text-foreground">
-                  {inspectedRow.practitionerName}
-                </p>
-                <p className="font-mono text-[10px] text-muted-foreground">
-                  {inspectedRow.practitionerId}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-muted/25 p-3">
-                <span className="text-[10px] text-muted-foreground uppercase">
-                  {t("modal.amounts")}
-                </span>
-                <p className="mt-1 text-foreground tabular-nums">
-                  {t("modal.subtotal")}:{" "}
-                  <strong>
-                    {formatMoney(
-                      inspectedRow.subtotalAmount,
-                      inspectedRow.currency
-                    )}
-                  </strong>
-                </p>
-                <p className="text-foreground tabular-nums">
-                  {t("modal.tax")}:{" "}
-                  <strong>
-                    {formatMoney(inspectedRow.taxAmount, inspectedRow.currency)}
-                  </strong>
-                </p>
-                <p className="text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
-                  {t("modal.total")}:{" "}
-                  {formatMoney(inspectedRow.totalAmount, inspectedRow.currency)}
-                </p>
-              </div>
-              <div className="rounded-lg border bg-muted/25 p-3">
-                <span className="text-[10px] text-muted-foreground uppercase">
-                  {t("modal.paymentAndFiscal")}
-                </span>
-                <p className="mt-1 text-foreground">
-                  {inspectedRow.transaction.payment_status} ·{" "}
-                  {inspectedRow.transaction.payment_method ?? "—"}
-                </p>
-                <p className="font-mono text-[10px] text-muted-foreground">
-                  {t("modal.ref")}:{" "}
-                  {inspectedRow.transaction.payment_reference ||
-                    inspectedRow.transaction.external_gateway_id ||
-                    "—"}
-                </p>
-                <p className="font-mono text-[10px] text-muted-foreground">
-                  {t("modal.jurisdiction")}: {inspectedRow.countryCode || "—"} (
-                  {inspectedRow.taxRate ?? 0}% {inspectedRow.taxName || "TAX"})
-                </p>
-              </div>
-            </div>
-
-            {Array.isArray(inspectedRow.invoice?.line_items) &&
-              inspectedRow.invoice.line_items.length > 0 && (
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    {t("modal.lineItems")}
-                  </span>
-                  <div className="divide-y rounded-lg border">
-                    {(
-                      inspectedRow.invoice.line_items as InvoiceLineItemRecord[]
-                    ).map((line, i) => (
-                      <div
-                        key={`${line.description}-${i}`}
-                        className="flex items-center justify-between px-3 py-2"
-                      >
-                        <div>
-                          <p className="font-medium text-foreground">
-                            {line.description}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground">
-                            {line.quantity} ×{" "}
-                            {formatMoney(
-                              line.unit_subtotal,
-                              inspectedRow.currency
-                            )}{" "}
-                            + {line.tax_rate}%
-                          </p>
-                        </div>
-                        <span className="font-semibold tabular-nums">
-                          {formatMoney(line.line_total, inspectedRow.currency)}
-                        </span>
-                      </div>
-                    ))}
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg border bg-muted/25 p-3">
+                    <span className="text-[10px] text-muted-foreground uppercase">
+                      {t("modal.concept")}
+                    </span>
+                    <p className="mt-1 font-medium text-foreground">
+                      {inspectedRow.concept}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border bg-muted/25 p-3">
+                    <span className="text-[10px] text-muted-foreground uppercase">
+                      {t("modal.practitioner")}
+                    </span>
+                    <p className="mt-1 font-medium text-foreground">
+                      {inspectedRow.practitionerName}
+                    </p>
+                    <p className="font-mono text-[10px] text-muted-foreground">
+                      {inspectedRow.practitionerId}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border bg-muted/25 p-3">
+                    <span className="text-[10px] text-muted-foreground uppercase">
+                      {t("modal.amounts")}
+                    </span>
+                    <p className="mt-1 text-foreground tabular-nums">
+                      {t("modal.subtotal")}:{" "}
+                      <strong>
+                        {formatMoney(
+                          inspectedRow.subtotalAmount,
+                          inspectedRow.currency
+                        )}
+                      </strong>
+                    </p>
+                    <p className="text-foreground tabular-nums">
+                      {t("modal.tax")}:{" "}
+                      <strong>
+                        {formatMoney(
+                          inspectedRow.taxAmount,
+                          inspectedRow.currency
+                        )}
+                      </strong>
+                    </p>
+                    <p className="text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+                      {t("modal.total")}:{" "}
+                      {formatMoney(
+                        inspectedRow.totalAmount,
+                        inspectedRow.currency
+                      )}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border bg-muted/25 p-3">
+                    <span className="text-[10px] text-muted-foreground uppercase">
+                      {t("modal.paymentAndFiscal")}
+                    </span>
+                    <p className="mt-1 text-foreground">
+                      {inspectedRow.transaction.payment_status === "PAID"
+                        ? t("statuses.paid")
+                        : t("statuses.pending")}{" "}
+                      ·{" "}
+                      {inspectedRow.transaction.payment_method ??
+                        t("missingValue")}
+                    </p>
+                    <p className="font-mono text-[10px] text-muted-foreground">
+                      {t("modal.ref")}:{" "}
+                      {inspectedRow.transaction.payment_reference ||
+                        inspectedRow.transaction.external_gateway_id ||
+                        t("missingValue")}
+                    </p>
+                    <p className="font-mono text-[10px] text-muted-foreground">
+                      {t("modal.jurisdiction")}:{" "}
+                      {inspectedRow.countryCode || t("missingValue")} (
+                      {inspectedRow.taxRate ?? 0}%{" "}
+                      {inspectedRow.taxName || t("defaultTaxLabel")})
+                    </p>
                   </div>
                 </div>
-              )}
 
-            <FiscalInvoicePanel
-              transaction={inspectedRow.transaction}
-              onInvoiceGenerated={(txId, createdInv) =>
-                handleInvoiceGenerated(txId, createdInv)
-              }
-            />
-          </div>
-        </div>
-      )}
+                {Array.isArray(inspectedRow.invoice?.line_items) &&
+                  inspectedRow.invoice.line_items.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-medium text-muted-foreground">
+                        {t("modal.lineItems")}
+                      </span>
+                      <div className="divide-y rounded-lg border">
+                        {(
+                          inspectedRow.invoice
+                            .line_items as InvoiceLineItemRecord[]
+                        ).map((line, i) => (
+                          <div
+                            key={`${line.description}-${i}`}
+                            className="flex items-center justify-between px-3 py-2"
+                          >
+                            <div>
+                              <p className="font-medium text-foreground">
+                                {line.description}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground">
+                                {line.quantity} ×{" "}
+                                {formatMoney(
+                                  line.unit_subtotal,
+                                  inspectedRow.currency
+                                )}{" "}
+                                + {line.tax_rate}%
+                              </p>
+                            </div>
+                            <span className="font-semibold tabular-nums">
+                              {formatMoney(
+                                line.line_total,
+                                inspectedRow.currency
+                              )}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                <FiscalInvoicePanel
+                  transaction={inspectedRow.transaction}
+                  onInvoiceGenerated={(txId, createdInv) =>
+                    handleInvoiceGenerated(txId, createdInv)
+                  }
+                />
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

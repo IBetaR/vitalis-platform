@@ -51,6 +51,7 @@ export type NavRole =
   | "CLINICAL_ASSISTANT"
   | "AUDITOR"
   | "CLIENT_VIEWER"
+  | "PATIENT"
 
 export interface NavItem {
   titleKey: NavTitleKey
@@ -82,6 +83,20 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/dashboard",
         icon: LayoutDashboard,
         color: "text-teal-600 dark:text-teal-400",
+        roles: [
+          "SYSTEM_ADMIN",
+          "CLINICAL_DIRECTOR",
+          "FINANCE_ADMIN",
+          "PSYCHOLOGIST",
+          "PHYSICIAN",
+          "DENTIST",
+          "ORTHODONTIST",
+          "ODONTOLOGIST",
+          "CLINICAL_ASSISTANT",
+          "AUDITOR",
+          "CLIENT_VIEWER",
+          "PATIENT",
+        ],
       },
     ],
   },
@@ -246,11 +261,18 @@ export function canViewNavItem(
   actor: ActorContext | null | undefined
 ): boolean {
   if (!actor || actor.is_active === false) return false
-  if (!item.roles || item.roles.length === 0) return true
 
   const normalizedRole = String(actor.role ?? "")
     .trim()
     .toUpperCase()
+
+  // PATIENT only accesses their own portal on /dashboard
+  if (normalizedRole === "PATIENT") {
+    return item.titleKey === "dashboard"
+  }
+
+  if (!item.roles || item.roles.length === 0) return true
+
   const isExecutive = hasExecutiveClinicalAccess(actor)
 
   if (item.titleKey === "users") {

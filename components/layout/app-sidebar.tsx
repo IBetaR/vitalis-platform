@@ -1,7 +1,7 @@
 /**
  * @file app-sidebar.tsx
  * @description Sidebar navigation component supporting role-based filtering,
- *  dynamic paths, localized labels, and hydration-safe rendering.
+ * dynamic paths, localized labels, and hydration-safe rendering.
  */
 
 "use client"
@@ -13,7 +13,11 @@ import { useTranslations } from "next-intl"
 
 import { BrandLogo } from "@/components/layout/brand-logo"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { NAV_SECTIONS, type NavItem } from "@/lib/constants/navigation"
+import {
+  NAV_SECTIONS,
+  canViewNavItem,
+  type NavItem,
+} from "@/lib/constants/navigation"
 import { cn } from "@/lib/utils"
 
 interface AppSidebarProps {
@@ -21,6 +25,7 @@ interface AppSidebarProps {
   onNavigate?: () => void
   userRole?: string
   userId?: string
+  isDepartmentHead?: boolean
 }
 
 function isActive(pathname: string, resolvedHref: string) {
@@ -30,11 +35,20 @@ function isActive(pathname: string, resolvedHref: string) {
   return pathname === resolvedHref || pathname.startsWith(`${resolvedHref}/`)
 }
 
-function filterByRole(items: NavItem[], userRole?: string) {
+function filterVisibleItems(
+  items: NavItem[],
+  userRole?: string,
+  userId?: string,
+  isDepartmentHead?: boolean
+) {
   if (!userRole) return items
-  return items.filter(
-    (item) => !item.roles || item.roles.includes(userRole as never)
-  )
+  const actor = {
+    id: userId ?? "",
+    role: userRole,
+    is_active: true,
+    is_department_head: Boolean(isDepartmentHead),
+  }
+  return items.filter((item) => canViewNavItem(item, actor))
 }
 
 export function AppSidebar({
@@ -42,6 +56,7 @@ export function AppSidebar({
   onNavigate,
   userRole,
   userId,
+  isDepartmentHead,
 }: AppSidebarProps) {
   const pathname = usePathname()
   const t = useTranslations("Navigation")
@@ -78,10 +93,15 @@ export function AppSidebar({
         <BrandLogo size="md" href="/dashboard" />
       </div>
 
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-h-0 flex-1">
         <nav className="flex flex-col gap-6 p-3">
           {NAV_SECTIONS.map((section, idx) => {
-            const visibleItems = filterByRole(section.items, userRole)
+            const visibleItems = filterVisibleItems(
+              section.items,
+              userRole,
+              userId,
+              isDepartmentHead
+            )
             if (visibleItems.length === 0) return null
 
             return (
@@ -93,7 +113,6 @@ export function AppSidebar({
                 )}
 
                 {visibleItems.map((item) => {
-                  // Resolver href si es una función que requiere userId
                   const resolvedHref =
                     typeof item.href === "function"
                       ? userId

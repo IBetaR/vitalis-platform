@@ -1,3 +1,4 @@
+// vitalis-platform/app/(auth)/login/page.tsx
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import type { Metadata } from "next"

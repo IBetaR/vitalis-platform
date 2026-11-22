@@ -1,8 +1,8 @@
 /**
  * @file patient-create-dialog.tsx
- * @description Dialog component for creating or updating patient records with existing-patient
- * document lookup & auto-fill, multi-specialty practitioner assignment, corporate partner
- * assignment, operational status toggle, confirmation alert, and full i18n integration.
+ * @description shadcn/ui Dialog component for creating or updating patient records with
+ * existing-patient document lookup & auto-fill, multi-specialty practitioner assignment,
+ * corporate partner assignment, operational status toggle, confirmation alert, and i18n.
  */
 
 "use client"
@@ -12,11 +12,11 @@ import { useForm, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
+import { format, parseISO, isValid } from "date-fns"
 import {
   UserPlus,
   UserCog,
   Loader2,
-  X,
   Stethoscope,
   ShieldAlert,
   UserCheck,
@@ -25,6 +25,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Search,
+  Calendar as CalendarIcon,
 } from "lucide-react"
 
 import {
@@ -41,6 +42,30 @@ import {
 import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import { createServerClient } from "@/lib/supabase/client"
 import { PatientItem, Specialty } from "@/lib/types/patient"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -71,6 +96,8 @@ interface PatientCreateDialogProps {
   patientToEdit?: PatientItem | null
 }
 
+const PRIVATE_PARTNER_VALUE = "__PRIVATE__"
+
 function mapProfileSpecialtyToFormSpecialty(
   rawSpecialty?: string | null
 ): Specialty {
@@ -97,6 +124,12 @@ function mapProfileSpecialtyToFormSpecialty(
   return Specialty.PSYCHOLOGY
 }
 
+function parseDobDate(value?: string | null): Date | undefined {
+  if (!value) return undefined
+  const parsed = parseISO(value)
+  return isValid(parsed) ? parsed : undefined
+}
+
 export function PatientCreateDialog({
   isOpen,
   onClose,
@@ -108,6 +141,7 @@ export function PatientCreateDialog({
   const [isAdminOrHead, setIsAdminOrHead] = useState(false)
   const [practitioners, setPractitioners] = useState<PractitionerOption[]>([])
   const [partners, setPartners] = useState<PartnerOption[]>([])
+  const [dobPopoverOpen, setDobPopoverOpen] = useState(false)
 
   // Practitioner / specialty default state
   const [userDefaultSpecialty, setUserDefaultSpecialty] = useState<Specialty>(
@@ -170,12 +204,15 @@ export function PatientCreateDialog({
     },
   })
 
-  // Watch status & document fields
   const patientStatus = watch("status") || "ACTIVE"
-  const watchedDocType = watch("document_type")
+  const watchedDocType = watch("document_type") || "DNI"
   const watchedDocNumber = watch("document_number")
+  const watchedSpecialty = watch("specialty") || Specialty.PSYCHOLOGY
+  const watchedPartnerId = watch("partner_id") || ""
+  const watchedDob = watch("date_of_birth") || ""
+  const selectedDobDate = parseDobDate(watchedDob)
 
-  // Synchronize form and fetch supporting options (practitioners and partner organizations)
+  // Synchronize form and fetch supporting options
   useEffect(() => {
     if (!isOpen) return
 
@@ -311,8 +348,6 @@ export function PatientCreateDialog({
     selectedExistingPatientId,
   ])
 
-  if (!isOpen) return null
-
   const handleSelectMatchedPatient = (match: ExistingPatientMatch) => {
     setSelectedExistingPatientId(match.id)
     setValue("full_name", match.full_name, { shouldValidate: true })
@@ -332,11 +367,8 @@ export function PatientCreateDialog({
     setValue("partner_id", match.partner_id || null)
     setValue("affiliation_code", match.affiliation_code || "")
 
-    // Keep the active/selected specialty (e.g., Odontology) so multi-specialty
-    // care assigns the existing patient to the current specialty without overwriting
-    // their primary specialty on `patients`.
     const activeSpecialty = specialtyTouched
-      ? watch("specialty")
+      ? watchedSpecialty
       : userDefaultSpecialty
     setValue("specialty", activeSpecialty as Specialty, {
       shouldValidate: true,
@@ -369,7 +401,9 @@ export function PatientCreateDialog({
     const sanitizedValues = {
       ...values,
       partner_id:
-        values.partner_id && values.partner_id !== ""
+        values.partner_id &&
+        values.partner_id !== "" &&
+        values.partner_id !== PRIVATE_PARTNER_VALUE
           ? values.partner_id
           : null,
       affiliation_code:
@@ -405,406 +439,505 @@ export function PatientCreateDialog({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-        <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border bg-card shadow-xl">
-          <div className="flex items-center justify-between border-b px-6 py-4">
+      <Dialog
+        open={isOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && !loading) onClose()
+        }}
+      >
+        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+          <DialogHeader className="border-b px-6 py-4 text-left">
             <div className="flex items-center gap-2">
               {isEditMode ? (
                 <UserCog className="h-5 w-5 text-primary" />
               ) : (
                 <UserPlus className="h-5 w-5 text-primary" />
               )}
-              <h3 className="text-lg font-bold text-foreground">
-                {isEditMode ? "Edit Patient Record" : t("Patients.title")}
-              </h3>
+              <DialogTitle className="text-lg font-bold text-foreground">
+                {isEditMode ? t("Patients.editPatient") : t("Patients.title")}
+              </DialogTitle>
             </div>
-            <button
-              onClick={onClose}
-              className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {t("Patients.subtitle")}
+            </DialogDescription>
+          </DialogHeader>
 
           <form
             onSubmit={handleSubmit(onSubmit)}
-            className="space-y-4 overflow-y-auto p-6 text-xs sm:text-sm"
+            className="flex flex-1 flex-col overflow-hidden"
           >
-            {serverError && (
-              <div className="rounded-xl bg-destructive/10 p-3 text-xs font-semibold text-destructive">
-                {serverError}
-              </div>
-            )}
+            <div className="space-y-4 overflow-y-auto p-6 text-xs sm:text-sm">
+              {serverError && (
+                <div className="rounded-xl bg-destructive/10 p-3 text-xs font-semibold text-destructive">
+                  {serverError}
+                </div>
+              )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {/* Document Type */}
-              <div className="space-y-1.5">
-                <label className="font-medium text-foreground">
-                  Document Type *
-                </label>
-                <select
-                  {...register("document_type")}
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                >
-                  <option value="DNI">DNI</option>
-                  <option value="CI">Identity Card (CI)</option>
-                  <option value="PASAPORTE">Passport</option>
-                </select>
-              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {/* Document Type */}
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    Document Type *
+                  </label>
+                  <Select
+                    value={watchedDocType}
+                    onValueChange={(val) =>
+                      setValue("document_type", val, { shouldValidate: true })
+                    }
+                  >
+                    <SelectTrigger className="h-10 w-full rounded-xl bg-background text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      <SelectGroup>
+                        <SelectItem value="DNI">DNI</SelectItem>
+                        <SelectItem value="CI">Identity Card (CI)</SelectItem>
+                        <SelectItem value="PASAPORTE">Passport</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
 
-              {/* Document Number */}
-              <div className="space-y-1.5">
-                <label className="flex items-center justify-between font-medium text-foreground">
-                  <span>Document Number *</span>
-                  {!isEditMode && lookingUpDoc && (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                      <Search className="h-3 w-3 animate-pulse" />
-                      Checking...
+                {/* Document Number */}
+                <div className="space-y-1.5">
+                  <label className="flex items-center justify-between font-medium text-foreground">
+                    <span>Document Number *</span>
+                    {!isEditMode && lookingUpDoc && (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                        <Search className="h-3 w-3 animate-pulse" />
+                        Checking...
+                      </span>
+                    )}
+                  </label>
+                  <Input
+                    {...register("document_number")}
+                    aria-invalid={Boolean(errors.document_number)}
+                    placeholder="e.g. 19278573"
+                    className="h-10 rounded-xl bg-background text-sm"
+                  />
+                  {errors.document_number && (
+                    <span className="text-xs text-destructive">
+                      {errors.document_number.message}
                     </span>
                   )}
-                </label>
-                <input
-                  {...register("document_number")}
-                  placeholder="e.g. 19278573"
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                />
-                {errors.document_number && (
-                  <span className="text-xs text-destructive">
-                    {errors.document_number.message}
-                  </span>
-                )}
-              </div>
-
-              {/* Existing Patient Match Banner (Create Mode) */}
-              {!isEditMode && matchedPatient && (
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 sm:col-span-2">
-                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div className="space-y-0.5 text-xs">
-                      <div className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        Existing Patient Found: {matchedPatient.full_name} (
-                        {matchedPatient.document_type}{" "}
-                        {matchedPatient.document_number})
-                      </div>
-                      <p className="text-muted-foreground">
-                        Status:{" "}
-                        <span className="font-semibold text-foreground">
-                          {matchedPatient.status}
-                        </span>
-                        {matchedPatient.specialty
-                          ? ` · Primary Specialty: ${matchedPatient.specialty}`
-                          : ""}
-                        . Select to auto-fill and assign to practitioner for the
-                        selected specialty.
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {selectedExistingPatientId === matchedPatient.id ? (
-                        <>
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Selected &
-                            Filled
-                          </span>
-                          <button
-                            type="button"
-                            onClick={handleClearExistingSelection}
-                            className="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
-                          >
-                            Unlink
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleSelectMatchedPatient(matchedPatient)
-                          }
-                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
-                        >
-                          Select & Auto-Fill
-                        </button>
-                      )}
-                    </div>
-                  </div>
                 </div>
-              )}
 
-              {/* Full Name */}
-              <div className="space-y-1.5 sm:col-span-2">
-                <label className="font-medium text-foreground">
-                  {t("Patients.table.name")} *
-                </label>
-                <input
-                  {...register("full_name")}
-                  placeholder="e.g. Javier Benítez Rangel"
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                />
-                {errors.full_name && (
-                  <span className="text-xs text-destructive">
-                    {errors.full_name.message}
-                  </span>
-                )}
-              </div>
-
-              {/* Tax ID */}
-              <div className="space-y-1.5">
-                <label className="font-medium text-foreground">
-                  {t("Patients.legalData")} / CUIT
-                </label>
-                <input
-                  {...register("tax_id")}
-                  placeholder="e.g. 20-35123456-3"
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                />
-              </div>
-
-              {/* Date of Birth */}
-              <div className="space-y-1.5">
-                <label className="font-medium text-foreground">
-                  Date of Birth
-                </label>
-                <input
-                  type="date"
-                  {...register("date_of_birth")}
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                />
-              </div>
-
-              {/* Email */}
-              <div className="space-y-1.5">
-                <label className="font-medium text-foreground">
-                  Email Address
-                </label>
-                <input
-                  {...register("email")}
-                  type="email"
-                  placeholder="email@example.com"
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                />
-              </div>
-
-              {/* Phone */}
-              <div className="space-y-1.5">
-                <label className="font-medium text-foreground">
-                  Phone Number
-                </label>
-                <input
-                  {...register("phone")}
-                  placeholder="+54 9 362..."
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                />
-              </div>
-
-              {/* Address */}
-              <div className="space-y-1.5 sm:col-span-2">
-                <label className="font-medium text-foreground">
-                  Home Address
-                </label>
-                <input
-                  {...register("address")}
-                  placeholder="Av. 9 de Julio 1234"
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                />
-              </div>
-
-              {/* Corporate Partner Organization & Affiliation Code */}
-              <div className="space-y-3 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 sm:col-span-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400">
-                  <Building2 className="h-4 w-4" />
-                  Corporate Partner & Institutional Affiliation
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-muted-foreground">
-                      Partner Organization (B2B Billing)
-                    </label>
-                    <select
-                      {...register("partner_id")}
-                      className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
-                    >
-                      <option value="">-- Private (B2C Patient) --</option>
-                      {partners.map((partner) => (
-                        <option key={partner.id} value={partner.id}>
-                          {partner.name} ({partner.entity_type})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-muted-foreground">
-                      Affiliation / Policy Code
-                    </label>
-                    <input
-                      {...register("affiliation_code")}
-                      placeholder="e.g. CORP-POLICY-8841"
-                      className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Specialty & Operational Status Toggle */}
-              <div className="space-y-1.5">
-                <label className="font-medium text-foreground">
-                  {t("Patients.table.specialty")} *
-                </label>
-                <select
-                  {...register("specialty", {
-                    onChange: () => setSpecialtyTouched(true),
-                  })}
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                >
-                  <option value={Specialty.PSYCHOLOGY}>Psychology</option>
-                  <option value={Specialty.GENERAL_PRACTICE}>
-                    General Practice
-                  </option>
-                  <option value={Specialty.ODONTOLOGY}>Odontology</option>
-                  <option value={Specialty.PEDIATRICS}>Pediatrics</option>
-                  <option value={Specialty.PSYCHIATRY}>Psychiatry</option>
-                  <option value={Specialty.CONSULTANCY}>Consultancy</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="font-medium text-foreground">
-                  {t("Patients.table.status")}
-                </label>
-                {isEditMode ? (
-                  <div className="flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleStatusToggleRequest(
-                          patientStatus === "ACTIVE" ? "INACTIVE" : "ACTIVE"
-                        )
-                      }
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
-                        patientStatus === "ACTIVE"
-                          ? "border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20"
-                          : "border border-destructive/20 bg-destructive/10 text-destructive hover:bg-destructive/20"
-                      }`}
-                    >
-                      {patientStatus === "ACTIVE" ? (
-                        <>
-                          <UserCheck className="h-4 w-4" /> Active Patient
-                        </>
-                      ) : (
-                        <>
-                          <UserX className="h-4 w-4" /> Inactive / Suspended
-                        </>
-                      )}
-                    </button>
-                  </div>
-                ) : (
-                  <select
-                    {...register("status")}
-                    disabled={Boolean(selectedExistingPatientId)}
-                    className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none disabled:opacity-60"
-                  >
-                    <option value="ACTIVE">Active</option>
-                    <option value="INACTIVE">Inactive</option>
-                  </select>
-                )}
-              </div>
-
-              {/* Emergency Contact Section */}
-              <div className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 sm:col-span-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-destructive">
-                  <ShieldAlert className="h-4 w-4" />
-                  {t("Patients.emergencyContact")} Details
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-muted-foreground">
-                      Contact Name
-                    </label>
-                    <input
-                      {...register("emergency_contact_name")}
-                      placeholder="e.g. María Rangel"
-                      className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-muted-foreground">
-                      Relation
-                    </label>
-                    <input
-                      {...register("emergency_contact_relation")}
-                      placeholder="e.g. Mother / Spouse"
-                      className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-muted-foreground">
-                      Contact Phone
-                    </label>
-                    <input
-                      {...register("emergency_contact_phone")}
-                      placeholder="+54 9 362..."
-                      className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:ring-2 focus:ring-primary focus:outline-none"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Practitioner Assignment (Admin/Head on Create) */}
-              {isAdminOrHead && !isEditMode && (
-                <div className="space-y-2 rounded-xl border bg-muted/30 p-4 sm:col-span-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-primary">
-                    <Stethoscope className="h-4 w-4" />
-                    Assign Practitioners (Optional)
-                  </div>
-                  <div className="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto p-1 sm:grid-cols-2">
-                    {practitioners.map((prac) => (
-                      <label
-                        key={prac.id}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-card p-2.5 text-xs font-medium transition-colors hover:bg-muted/50"
-                      >
-                        <input
-                          type="checkbox"
-                          value={prac.id}
-                          {...register("practitioner_ids")}
-                          className="rounded border-input text-primary focus:ring-primary"
-                        />
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-foreground">
-                            {prac.full_name}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground uppercase">
-                            {prac.role}
-                          </span>
+                {/* Existing Patient Match Banner (Create Mode) */}
+                {!isEditMode && matchedPatient && (
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 sm:col-span-2">
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                      <div className="space-y-0.5 text-xs">
+                        <div className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          Existing Patient Found: {matchedPatient.full_name} (
+                          {matchedPatient.document_type}{" "}
+                          {matchedPatient.document_number})
                         </div>
+                        <p className="text-muted-foreground">
+                          Status:{" "}
+                          <span className="font-semibold text-foreground">
+                            {matchedPatient.status}
+                          </span>
+                          {matchedPatient.specialty
+                            ? ` · Primary Specialty: ${matchedPatient.specialty}`
+                            : ""}
+                          . Select to auto-fill and assign to practitioner for
+                          the selected specialty.
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {selectedExistingPatientId === matchedPatient.id ? (
+                          <>
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Selected
+                              &amp; Filled
+                            </span>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={handleClearExistingSelection}
+                            >
+                              Unlink
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() =>
+                              handleSelectMatchedPatient(matchedPatient)
+                            }
+                            className="bg-emerald-600 text-white hover:bg-emerald-700"
+                          >
+                            Select &amp; Auto-Fill
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Full Name */}
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="font-medium text-foreground">
+                    {t("Patients.table.name")} *
+                  </label>
+                  <Input
+                    {...register("full_name")}
+                    aria-invalid={Boolean(errors.full_name)}
+                    placeholder="e.g. Javier Benítez Rangel"
+                    className="h-10 rounded-xl bg-background text-sm"
+                  />
+                  {errors.full_name && (
+                    <span className="text-xs text-destructive">
+                      {errors.full_name.message}
+                    </span>
+                  )}
+                </div>
+
+                {/* Tax ID */}
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    {t("Patients.legalData")} / CUIT
+                  </label>
+                  <Input
+                    {...register("tax_id")}
+                    placeholder="e.g. 20-35123456-3"
+                    className="h-10 rounded-xl bg-background text-sm"
+                  />
+                </div>
+
+                {/* Date of Birth (Popover + Calendar) */}
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    Date of Birth
+                  </label>
+                  <Popover
+                    open={dobPopoverOpen}
+                    onOpenChange={setDobPopoverOpen}
+                  >
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        data-empty={!selectedDobDate}
+                        className="h-10 w-full justify-start rounded-xl bg-background text-left text-sm font-normal data-[empty=true]:text-muted-foreground"
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />
+                        {selectedDobDate ? (
+                          format(selectedDobDate, "PPP")
+                        ) : (
+                          <span>Pick date of birth</span>
+                        )}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={selectedDobDate}
+                        captionLayout="dropdown"
+                        onSelect={(date) => {
+                          setValue(
+                            "date_of_birth",
+                            date ? format(date, "yyyy-MM-dd") : "",
+                            { shouldValidate: true }
+                          )
+                          setDobPopoverOpen(false)
+                        }}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+
+                {/* Email */}
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    {t("Patients.emailLabel")}
+                  </label>
+                  <Input
+                    {...register("email")}
+                    type="email"
+                    placeholder="email@example.com"
+                    className="h-10 rounded-xl bg-background text-sm"
+                  />
+                </div>
+
+                {/* Phone */}
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    {t("Patients.phoneLabel")}
+                  </label>
+                  <Input
+                    {...register("phone")}
+                    placeholder="+54 9 362..."
+                    className="h-10 rounded-xl bg-background text-sm"
+                  />
+                </div>
+
+                {/* Address */}
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="font-medium text-foreground">
+                    {t("Patients.addressLabel")}
+                  </label>
+                  <Input
+                    {...register("address")}
+                    placeholder="Av. 9 de Julio 1234"
+                    className="h-10 rounded-xl bg-background text-sm"
+                  />
+                </div>
+
+                {/* Corporate Partner Organization & Affiliation Code */}
+                <div className="space-y-3 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 sm:col-span-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400">
+                    <Building2 className="h-4 w-4" />
+                    {t("Patients.corporatePartner")}
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-muted-foreground">
+                        {t("Patients.partnerOrganization")}
                       </label>
-                    ))}
+                      <Select
+                        value={
+                          watchedPartnerId
+                            ? watchedPartnerId
+                            : PRIVATE_PARTNER_VALUE
+                        }
+                        onValueChange={(val) =>
+                          setValue(
+                            "partner_id",
+                            val === PRIVATE_PARTNER_VALUE ? null : val,
+                            { shouldValidate: true }
+                          )
+                        }
+                      >
+                        <SelectTrigger className="h-9 w-full rounded-lg bg-background text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent position="popper">
+                          <SelectGroup>
+                            <SelectItem value={PRIVATE_PARTNER_VALUE}>
+                              {t("Patients.privatePatient")}
+                            </SelectItem>
+                            {partners.map((partner) => (
+                              <SelectItem key={partner.id} value={partner.id}>
+                                {partner.name} ({partner.entity_type})
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-muted-foreground">
+                        {t("Patients.affiliationCode")}
+                      </label>
+                      <Input
+                        {...register("affiliation_code")}
+                        placeholder="e.g. CORP-POLICY-8841"
+                        className="h-9 rounded-lg bg-background text-xs"
+                      />
+                    </div>
                   </div>
                 </div>
-              )}
+
+                {/* Specialty & Operational Status Toggle */}
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    {t("Patients.table.specialty")} *
+                  </label>
+                  <Select
+                    value={watchedSpecialty}
+                    onValueChange={(val) => {
+                      setSpecialtyTouched(true)
+                      setValue("specialty", val as Specialty, {
+                        shouldValidate: true,
+                      })
+                    }}
+                  >
+                    <SelectTrigger className="h-10 w-full rounded-xl bg-background text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      <SelectGroup>
+                        <SelectItem value={Specialty.PSYCHOLOGY}>
+                          Psychology
+                        </SelectItem>
+                        <SelectItem value={Specialty.GENERAL_PRACTICE}>
+                          General Practice
+                        </SelectItem>
+                        <SelectItem value={Specialty.ODONTOLOGY}>
+                          Odontology
+                        </SelectItem>
+                        <SelectItem value={Specialty.PEDIATRICS}>
+                          Pediatrics
+                        </SelectItem>
+                        <SelectItem value={Specialty.PSYCHIATRY}>
+                          Psychiatry
+                        </SelectItem>
+                        <SelectItem value={Specialty.CONSULTANCY}>
+                          Consultancy
+                        </SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="font-medium text-foreground">
+                    {t("Patients.table.status")}
+                  </label>
+                  {isEditMode ? (
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleStatusToggleRequest(
+                            patientStatus === "ACTIVE" ? "INACTIVE" : "ACTIVE"
+                          )
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
+                          patientStatus === "ACTIVE"
+                            ? "border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20"
+                            : "border border-destructive/20 bg-destructive/10 text-destructive hover:bg-destructive/20"
+                        }`}
+                      >
+                        {patientStatus === "ACTIVE" ? (
+                          <>
+                            <UserCheck className="h-4 w-4" /> Active Patient
+                          </>
+                        ) : (
+                          <>
+                            <UserX className="h-4 w-4" /> Inactive / Suspended
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  ) : (
+                    <Select
+                      value={patientStatus}
+                      disabled={Boolean(selectedExistingPatientId)}
+                      onValueChange={(val) =>
+                        setValue("status", val as "ACTIVE" | "INACTIVE", {
+                          shouldValidate: true,
+                        })
+                      }
+                    >
+                      <SelectTrigger className="h-10 w-full rounded-xl bg-background text-sm">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent position="popper">
+                        <SelectGroup>
+                          <SelectItem value="ACTIVE">Active</SelectItem>
+                          <SelectItem value="INACTIVE">Inactive</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+
+                {/* Emergency Contact Section */}
+                <div className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 sm:col-span-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-destructive">
+                    <ShieldAlert className="h-4 w-4" />
+                    {t("Patients.emergencyContact")} Details
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-muted-foreground">
+                        Contact Name
+                      </label>
+                      <Input
+                        {...register("emergency_contact_name")}
+                        placeholder="e.g. María Rangel"
+                        className="h-9 rounded-lg bg-background text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-muted-foreground">
+                        Relation
+                      </label>
+                      <Input
+                        {...register("emergency_contact_relation")}
+                        placeholder="e.g. Mother / Spouse"
+                        className="h-9 rounded-lg bg-background text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-muted-foreground">
+                        Contact Phone
+                      </label>
+                      <Input
+                        {...register("emergency_contact_phone")}
+                        placeholder="+54 9 362..."
+                        className="h-9 rounded-lg bg-background text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Practitioner Assignment (Admin/Head on Create) */}
+                {isAdminOrHead && !isEditMode && (
+                  <div className="space-y-2 rounded-xl border bg-muted/30 p-4 sm:col-span-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                      <Stethoscope className="h-4 w-4" />
+                      {t("Patients.assignSpecialists")}
+                    </div>
+                    <div className="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto p-1 sm:grid-cols-2">
+                      {practitioners.map((prac) => (
+                        <label
+                          key={prac.id}
+                          className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-card p-2.5 text-xs font-medium transition-colors hover:bg-muted/50"
+                        >
+                          <input
+                            type="checkbox"
+                            value={prac.id}
+                            {...register("practitioner_ids")}
+                            className="rounded border-input text-primary focus:ring-primary"
+                          />
+                          <div className="flex flex-col">
+                            <span className="font-semibold text-foreground">
+                              {prac.full_name}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground uppercase">
+                              {prac.role}
+                            </span>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-end gap-3 border-t pt-4">
-              <button
+            <DialogFooter className="border-t px-6 py-4 sm:justify-end">
+              <Button
                 type="button"
+                variant="outline"
+                disabled={loading}
                 onClick={onClose}
-                className="rounded-xl border px-4 py-2.5 text-xs font-semibold transition-colors hover:bg-muted"
+                className="rounded-xl px-4 py-2.5 text-xs font-semibold"
               >
                 {t("Common.cancel")}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="rounded-xl px-5 py-2.5 text-xs font-semibold shadow"
               >
-                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {isEditMode
                   ? "Save Changes"
                   : selectedExistingPatientId
                     ? "Assign Existing Patient"
                     : t("Common.save")}
-              </button>
-            </div>
+              </Button>
+            </DialogFooter>
           </form>
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Confirmation Alert Dialog for Patient Status Change */}
       <AlertDialog open={showStatusAlert} onOpenChange={setShowStatusAlert}>
@@ -818,8 +951,8 @@ export function PatientCreateDialog({
             </div>
             <AlertDialogDescription className="text-xs text-muted-foreground">
               {pendingStatus === "ACTIVE"
-                ? `Are you sure you want to reactivate this patient? They will be restored to active clinical tracking.`
-                : `Are you sure you want to set this patient as inactive? Clinical records will be archived from active daily monitoring.`}
+                ? "Are you sure you want to reactivate this patient? They will be restored to active clinical tracking."
+                : "Are you sure you want to set this patient as inactive? Clinical records will be archived from active daily monitoring."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

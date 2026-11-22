@@ -5,8 +5,10 @@ import { redirect } from "next/navigation"
 
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getDashboardData } from "@/lib/api/dashboard-server"
+import { getPatientPortalData } from "@/lib/api/patient-portal-server"
 import { AdminDashboardView } from "@/components/dashboard/admin-dashboard-view"
 import { SpecialistDashboardView } from "@/components/dashboard/specialist-dashboard-view"
+import { PatientPortalView } from "@/components/dashboard/patient-portal-view"
 import { SpecialistDashboardSkeleton } from "@/components/dashboard/specialist-dashboard-skeleton"
 import { UnauthorizedAlert } from "@/components/dashboard/unauthorized-alert"
 import type { User } from "@/lib/types/user"
@@ -17,6 +19,11 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t("title"),
     description: t("subtitle"),
   }
+}
+
+async function PatientWorkspaceStream({ currentUser }: { currentUser: User }) {
+  const portalData = await getPatientPortalData(currentUser.id)
+  return <PatientPortalView user={currentUser} portal={portalData} />
 }
 
 async function DashboardWorkspaceStream({
@@ -49,8 +56,18 @@ export default async function DashboardPage() {
     .trim()
     .toUpperCase()
 
-  if (normalizedRole === "PATIENT") {
-    redirect("/dashboard/portal")
+  const isPatientOrClient =
+    normalizedRole === "PATIENT" || normalizedRole === "CLIENT_VIEWER"
+
+  if (isPatientOrClient) {
+    return (
+      <div className="flex flex-col pb-10">
+        <UnauthorizedAlert />
+        <Suspense fallback={<SpecialistDashboardSkeleton />}>
+          <PatientWorkspaceStream currentUser={currentUser} />
+        </Suspense>
+      </div>
+    )
   }
 
   const isDepartmentHead = Boolean(currentUser.is_department_head)

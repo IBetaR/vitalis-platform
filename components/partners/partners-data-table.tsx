@@ -1,11 +1,13 @@
 /**
  * @file partners-data-table.tsx
- * @description Table directory for partner organizations with search and atomic invoicing trigger.
+ * @description shadcn/ui Table directory for partner organizations with localized strings, search, and atomic invoicing trigger.
  */
 
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { useTranslations } from "next-intl"
 import {
   Search,
   Building2,
@@ -13,17 +15,28 @@ import {
   FileText,
   CheckCircle2,
   Loader2,
+  AlertCircle,
 } from "lucide-react"
 import { PartnerOrganizationItem } from "@/lib/types/partner"
 import { PartnerDialog } from "./partner-dialog"
 import { generateBatchInvoiceAction } from "@/app/actions/partners"
-import { useRouter } from "next/navigation"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 
 interface PartnersDataTableProps {
   partners: PartnerOrganizationItem[]
 }
 
 export function PartnersDataTable({ partners }: PartnersDataTableProps) {
+  const t = useTranslations("Partners")
   const [searchQuery, setSearchQuery] = useState("")
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [editingPartner, setEditingPartner] =
@@ -32,6 +45,7 @@ export function PartnersDataTable({ partners }: PartnersDataTableProps) {
     null
   )
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const router = useRouter()
 
   const filteredPartners = partners.filter(
@@ -44,6 +58,7 @@ export function PartnersDataTable({ partners }: PartnersDataTableProps) {
   const handleGenerateInvoice = async (partnerId: string) => {
     setInvoicingPartnerId(partnerId)
     setSuccessMsg(null)
+    setErrorMsg(null)
 
     try {
       // Default due date: 30 days from now
@@ -53,12 +68,14 @@ export function PartnersDataTable({ partners }: PartnersDataTableProps) {
       const res = await generateBatchInvoiceAction(partnerId, dueDate)
       if (res.success) {
         setSuccessMsg(
-          `Successfully generated corporate batch invoice: ${res.invoiceNumber}`
+          t("invoiceSuccess", { invoiceNumber: res.invoiceNumber ?? "" })
         )
         router.refresh()
+      } else {
+        setErrorMsg(t("invoiceError"))
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to generate invoice.")
+      setErrorMsg(err instanceof Error ? err.message : t("invoiceError"))
     } finally {
       setInvoicingPartnerId(null)
     }
@@ -67,121 +84,148 @@ export function PartnersDataTable({ partners }: PartnersDataTableProps) {
   return (
     <div className="space-y-4">
       {successMsg && (
-        <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 p-4 text-sm font-medium text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="h-5 w-5" />
-          {successMsg}
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm font-medium text-destructive">
+          <AlertCircle className="h-5 w-5 shrink-0" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
       {/* Toolbar */}
       <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
         <div className="relative w-full sm:w-96">
-          <Search className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
-          <input
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
+          <Input
             type="text"
-            placeholder="Search partners by name, type, or tax ID..."
+            placeholder={t("searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-lg border bg-background py-2 pr-4 pl-9 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+            className="h-9 rounded-lg bg-background pl-9 text-sm"
           />
         </div>
 
-        <button
+        <Button
+          type="button"
           onClick={() => setIsCreateOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow transition-colors hover:bg-primary/90"
+          className="w-full gap-2 rounded-xl px-4 py-2 text-xs font-semibold shadow sm:w-auto"
         >
           <Plus className="h-4 w-4" />
-          Register Partner
-        </button>
+          {t("registerPartner")}
+        </Button>
       </div>
 
       {/* Table */}
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b bg-muted/50 text-xs text-muted-foreground uppercase">
-              <tr>
-                <th className="p-4 font-semibold">Organization</th>
-                <th className="p-4 font-semibold">Entity Type</th>
-                <th className="p-4 font-semibold">Tax ID / CUIT</th>
-                <th className="p-4 font-semibold">Active Patients</th>
-                <th className="p-4 font-semibold">Pending Unbilled</th>
-                <th className="p-4 text-right font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filteredPartners.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="p-8 text-center text-muted-foreground"
-                  >
-                    No partner organizations registered.
-                  </td>
-                </tr>
-              ) : (
-                filteredPartners.map((partner) => (
-                  <tr
+        <Table className="text-sm">
+          <TableHeader className="bg-muted/50">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="p-4 text-xs font-semibold text-muted-foreground uppercase">
+                {t("table.organization")}
+              </TableHead>
+              <TableHead className="p-4 text-xs font-semibold text-muted-foreground uppercase">
+                {t("table.entityType")}
+              </TableHead>
+              <TableHead className="p-4 text-xs font-semibold text-muted-foreground uppercase">
+                {t("table.taxId")}
+              </TableHead>
+              <TableHead className="p-4 text-xs font-semibold text-muted-foreground uppercase">
+                {t("table.activePatients")}
+              </TableHead>
+              <TableHead className="p-4 text-xs font-semibold text-muted-foreground uppercase">
+                {t("table.pendingUnbilled")}
+              </TableHead>
+              <TableHead className="p-4 text-right text-xs font-semibold text-muted-foreground uppercase">
+                {t("table.actions")}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y divide-border">
+            {filteredPartners.length === 0 ? (
+              <TableRow className="hover:bg-transparent">
+                <TableCell
+                  colSpan={6}
+                  className="p-8 text-center text-muted-foreground"
+                >
+                  {t("emptyState")}
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredPartners.map((partner) => {
+                const pendingAmount = partner.pending_invoice_amount || 0
+                const patientCount = partner.active_patients_count || 0
+                const isInvoicing = invoicingPartnerId === partner.id
+
+                return (
+                  <TableRow
                     key={partner.id}
                     className="transition-colors hover:bg-muted/30"
                   >
-                    <td className="p-4">
+                    <TableCell className="p-4">
                       <div className="flex items-center gap-2 font-medium text-foreground">
-                        <Building2 className="h-4 w-4 text-blue-600" />
-                        {partner.name}
+                        <Building2 className="h-4 w-4 shrink-0 text-blue-600" />
+                        <span>{partner.name}</span>
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {partner.contact_email || "No contact email"}
+                        {partner.contact_email || t("noContactEmail")}
                       </div>
-                    </td>
-                    <td className="p-4">
-                      <span className="rounded-md bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-600 uppercase">
+                    </TableCell>
+                    <TableCell className="p-4">
+                      <span className="rounded-md bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-600 uppercase dark:text-blue-400">
                         {partner.entity_type}
                       </span>
-                    </td>
-                    <td className="p-4 text-muted-foreground">
-                      {partner.tax_id || "N/A"}
-                    </td>
-                    <td className="p-4 font-medium text-foreground">
-                      {partner.active_patients_count || 0} patients
-                    </td>
-                    <td className="p-4 font-bold text-foreground">
+                    </TableCell>
+                    <TableCell className="p-4 text-muted-foreground tabular-nums">
+                      {partner.tax_id || t("notAvailable")}
+                    </TableCell>
+                    <TableCell className="p-4 font-medium text-foreground tabular-nums">
+                      {t("patientsCount", { count: patientCount })}
+                    </TableCell>
+                    <TableCell className="p-4 font-bold text-foreground tabular-nums">
                       $
-                      {(partner.pending_invoice_amount || 0).toLocaleString(
-                        "en-US",
-                        { minimumFractionDigits: 2 }
-                      )}{" "}
+                      {pendingAmount.toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                      })}{" "}
                       USD
-                    </td>
-                    <td className="space-x-2 p-4 text-right">
-                      <button
-                        onClick={() => handleGenerateInvoice(partner.id)}
-                        disabled={
-                          invoicingPartnerId === partner.id ||
-                          (partner.pending_invoice_amount || 0) <= 0
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-teal-800 disabled:opacity-40"
-                      >
-                        {invoicingPartnerId === partner.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <FileText className="h-3.5 w-3.5" />
-                        )}
-                        Batch Invoice
-                      </button>
-                      <button
-                        onClick={() => setEditingPartner(partner)}
-                        className="inline-flex items-center gap-1 rounded-lg border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                      >
-                        Edit
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </TableCell>
+                    <TableCell className="p-4 text-right">
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleGenerateInvoice(partner.id)}
+                          disabled={isInvoicing || pendingAmount <= 0}
+                          className="gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-teal-800 disabled:opacity-40"
+                        >
+                          {isInvoicing ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <FileText className="h-3.5 w-3.5" />
+                          )}
+                          {t("batchInvoice")}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditingPartner(partner)}
+                          className="rounded-lg px-3 py-1.5 text-xs font-medium"
+                        >
+                          {t("edit")}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )
+              })
+            )}
+          </TableBody>
+        </Table>
       </div>
 
       {/* Create Dialog */}

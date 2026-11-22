@@ -5,6 +5,132 @@
     "loading": "Cargando...",
     "noRecords": "No se encontraron registros"
   },
+  "Partners": {
+    "title": "Convenios Corporativos y Clientes Institucionales",
+    "subtitle": "Administra organizaciones B2B, sigue redes de pacientes afiliados y ejecuta facturación masiva mensual atómica.",
+    "searchPlaceholder": "Buscar convenios por nombre, tipo o CUIT...",
+    "registerPartner": "Registrar Convenio",
+    "registerPartnerTitle": "Registrar Organización en Convenio",
+    "editPartnerTitle": "Editar Organización en Convenio",
+    "dialogDescription": "Configura datos de facturación institucional, clasificación de entidad y estado activo.",
+    "batchInvoice": "Facturar Lote",
+    "edit": "Editar",
+    "cancel": "Cancelar",
+    "saveChanges": "Guardar Cambios",
+    "emptyState": "No hay organizaciones en convenio registradas.",
+    "noContactEmail": "Sin correo de contacto",
+    "notAvailable": "N/A",
+    "patientsCount": "{count, plural, one {# paciente} other {# pacientes}}",
+    "invoiceSuccess": "Factura de lote corporativo generada con éxito: {invoiceNumber}",
+    "invoiceError": "Error al generar la factura.",
+    "saveError": "Error al guardar el convenio.",
+    "table": {
+      "organization": "Organización",
+      "entityType": "Tipo de Entidad",
+      "taxId": "CUIT / Identificación Fiscal",
+      "activePatients": "Pacientes Activos",
+      "pendingUnbilled": "Pendiente de Facturar",
+      "actions": "Acciones"
+    },
+    "form": {
+      "name": "Nombre de la Organización",
+      "namePlaceholder": "ej. Clínicas Salud Acme SRL",
+      "entityType": "Tipo de Entidad",
+      "taxId": "CUIT / Identificación Fiscal",
+      "taxIdPlaceholder": "ej. 30-71234567-9",
+      "contactEmail": "Correo de Contacto",
+      "contactEmailPlaceholder": "facturacion@saludacme.com",
+      "contactPhone": "Teléfono de Contacto",
+      "contactPhonePlaceholder": "+54 11 4567-8900",
+      "billingAddress": "Dirección de Facturación",
+      "billingAddressPlaceholder": "Av. Corrientes 1500, CABA, Argentina",
+      "isActive": "Organización en Convenio Activa"
+    },
+    "entityTypes": {
+      "COMPANY": "Empresa",
+      "CLINIC": "Clínica",
+      "HOSPITAL": "Hospital",
+      "SCHOOL": "Institución Educativa",
+      "GOVERNMENT": "Organismo Público",
+      "CONSULTANCY": "Consultora",
+      "INDIVIDUAL": "Particular"
+    }
+  },
+  "PatientPortal": {
+    "defaultTitle": "Portal del Paciente",
+    "partner": {
+      "title": "Organización Convenio",
+      "organization": "Organización",
+      "entityType": "Tipo de Entidad",
+      "affiliationCode": "Código de Afiliación",
+      "contact": "Contacto"
+    },
+    "specialists": {
+      "title": "Especialistas Asignados ({count})",
+      "empty": "Aún no tienes profesionales asignados.",
+      "licensePrefix": "Mat. {licenses}"
+    },
+    "profile": {
+      "title": "Mis Datos de Perfil",
+      "fullNameLabel": "Nombre Completo",
+      "phoneLabel": "Teléfono",
+      "phonePlaceholder": "+54 ...",
+      "emailLabel": "Correo Electrónico",
+      "saveButton": "Guardar Perfil",
+      "savingButton": "Guardando...",
+      "updatedSuccess": "Perfil actualizado.",
+      "updateError": "No se pudo actualizar el perfil."
+    },
+    "appointments": {
+      "title": "Turnos ({count})",
+      "empty": "No se encontraron turnos.",
+      "meta": "{serviceType} · Estado: {status}",
+      "partnerSuffix": " · {partnerName}",
+      "paid": "Pagado",
+      "unpaid": "Pendiente de pago"
+    },
+    "invoices": {
+      "title": "Facturas ({count})",
+      "empty": "Aún no se emitieron facturas.",
+      "defaultConcept": "Prestación clínica",
+      "subtitle": "{concept} · {practitionerName}"
+    }
+  },
+  "ProfileSelector": {
+    "eyebrow": "Acceso a la Plataforma",
+    "heading": "Ingreso a Vitalis como...",
+    "subheading": "Selecciona el perfil de trabajo que mejor se adapte a tu rol para explorar sus herramientas clínicas y operativas antes de iniciar sesión.",
+    "selectedPreviewLabel": "Vista previa seleccionada:",
+    "unifiedSignInNote": "(inicio de sesión unificado)",
+    "continueButton": "Continuar como {role}",
+    "backToHome": "Volver al inicio",
+    "roles": {
+      "patient": {
+        "label": "Paciente",
+        "badge": "Portal de Atención",
+        "tagline": "Historial personal de salud, turnos y registros compartidos.",
+        "highlight1": "Consultar próximas visitas y resúmenes clínicos",
+        "highlight2": "Revisar y firmar consentimientos informados digitales",
+        "highlight3": "Seguir presupuestos de tratamiento y coseguros"
+      },
+      "specialist": {
+        "label": "Especialista",
+        "badge": "Espacio Clínico",
+        "tagline": "Historia clínica multiespecialidad, comparativas y diagnósticos.",
+        "highlight1": "Odontogramas FDI interactivos y comparativa de sesiones",
+        "highlight2": "Estudios ortodónticos (Ricketts, McNamara, VTO)",
+        "highlight3": "Presupuestos con tarifario y sello digital SHA-256"
+      },
+      "admin": {
+        "label": "Administrador",
+        "badge": "Operaciones y Gobernanza",
+        "tagline": "Configuración clínica, convenios y supervisión financiera.",
+        "highlight1": "Configurar aranceles de prestaciones y convenios",
+        "highlight2": "Auditar liquidaciones multimoneda y libros contables",
+        "highlight3": "Gestionar roles del equipo y seguridad por fila (RLS)"
+      }
+    }
+  },
   "ClinicalRecordForm": {
     "titleNew": "Nuevo Registro Clínico",
     "titleEdit": "Editar Registro de Sesión Clínica",
@@ -174,59 +300,68 @@
     },
     "invoicesLedger": {
       "title": "Libro de Facturas y Transacciones",
-      "subtitleAdmin": "Vista administrativa de todos los especialistas, transacciones y facturas fiscales emitidas.",
-      "subtitleSpecialist": "Vista personal de tus transacciones clínicas y facturas fiscales emitidas.",
+      "subtitleAdmin": "Vista institucional global de transacciones clínicas y convenios B2B, facturas fiscales y desglose impositivo.",
+      "subtitleSpecialist": "Libro personal de tus sesiones, pagos y facturas fiscales emitidas.",
       "exportCsv": "Exportar CSV",
+      "inspectAction": "Inspeccionar",
+      "noInvoiceBadge": "Sin factura",
+      "txPrefix": "TX",
+      "missingValue": "—",
+      "defaultTaxLabel": "IMP",
+      "emptyState": "No hay facturas ni transacciones que coincidan con los filtros actuales.",
       "scopeBadges": {
-        "adminAll": "Todos los Registros (Admin)",
-        "specialistOwn": "Solo Mis Registros"
+        "adminAll": "Alcance Global",
+        "specialistOwn": "Alcance Personal"
+      },
+      "statuses": {
+        "issued": "EMITIDA",
+        "paid": "PAGADA",
+        "pending": "PENDIENTE"
       },
       "kpis": {
-        "totalRecords": "Transacciones / Registros",
+        "totalRecords": "Registros Totales",
         "invoicedCount": "{count} facturadas",
         "paidCount": "{count} pagadas",
-        "volumeLabel": "Total del Listado",
-        "subAndTax": "Sub {subtotal} · Imp. {tax}"
+        "volumeLabel": "Volumen",
+        "subAndTax": "Sub {subtotal} · Imp {tax}"
       },
       "filters": {
         "invoiceStatus": "Estado de factura",
-        "allInvoices": "Todos los estados de factura",
-        "invoicedOnly": "Solo facturadas",
-        "uninvoicedOnly": "Sin factura",
+        "allInvoices": "Todas las Facturas",
+        "invoicedOnly": "Solo Facturadas",
+        "uninvoicedOnly": "Solo Sin Facturar",
         "paymentStatus": "Estado de pago",
-        "allPayments": "Todos los estados de pago",
-        "paidOnly": "Solo pagadas",
-        "pendingOnly": "Solo pendientes",
+        "allPayments": "Todos los Pagos",
+        "paidOnly": "Solo Pagadas",
+        "pendingOnly": "Solo Pendientes",
         "practitioner": "Especialista",
-        "allPractitioners": "Todos los especialistas",
-        "searchPlaceholder": "Buscar N° factura, ID TX, concepto, especialista..."
+        "allPractitioners": "Todos los Especialistas",
+        "searchPlaceholder": "Buscar n.º factura, TX, concepto, convenio..."
       },
       "columns": {
+        "expand": "Expandir fila",
         "invoice": "Factura",
         "conceptAndTx": "Concepto y Transacción",
-        "practitioner": "Especialista",
+        "practitioner": "Especialista / Convenio",
         "payment": "Pago",
-        "tax": "Jurisdicción / Impuesto",
+        "tax": "Impuesto",
         "total": "Total",
-        "actions": "Detalles"
+        "actions": "Acciones"
       },
-      "noInvoiceBadge": "Sin factura",
-      "inspectAction": "Detalles",
-      "emptyState": "No hay facturas ni transacciones que coincidan con los filtros.",
       "modal": {
         "untitledRecord": "Registro de Transacción",
-        "print": "Imprimir / PDF",
+        "print": "Imprimir",
         "close": "Cerrar",
         "concept": "Concepto",
         "practitioner": "Especialista",
-        "amounts": "Montos",
+        "amounts": "Importes",
         "subtotal": "Subtotal",
-        "tax": "IVA / Impuesto",
+        "tax": "Impuesto",
         "total": "Total",
-        "paymentAndFiscal": "Pago y Fiscal",
-        "ref": "Referencia",
+        "paymentAndFiscal": "Pago y Datos Fiscales",
+        "ref": "Ref",
         "jurisdiction": "Jurisdicción",
-        "lineItems": "Ítems Facturados"
+        "lineItems": "Ítems de Factura"
       }
     },
     "financialAnalytics": {
@@ -451,41 +586,46 @@
   },
   "Patients": {
     "title": "Gestión de Pacientes",
-    "subtitle": "Directorio institucional de pacientes, registros de identificación legal, asignación de equipos tratantes y expedientes clínicos.",
+    "subtitle": "Directorio institucional de pacientes, registros de identificación legal, asignación de equipo médico y fichas clínicas.",
     "searchPlaceholder": "Buscar por nombre, documento o correo...",
     "filterSpecialty": "Todas las Especialidades",
-    "partnerAffiliated": "Código Afiliado: {code}",
+    "partnerAffiliated": "Afiliado a Convenio: {code}",
     "newRecord": "Nuevo Registro",
+    "newPatient": "Nuevo Paciente",
     "editPatient": "Editar Paciente",
-    "assignSpecialists": "Asignar Equipo Tratante",
+    "assignSpecialists": "Asignar Equipo Médico",
     "assignedSpecialists": "Especialistas Asignados",
-    "noSpecialistsAssigned": "Sin especialistas asignados aún",
+    "noSpecialistsAssigned": "Aún no hay especialistas asignados",
     "portalAccess": "Acceso al Portal del Paciente",
     "portalLinked": "Cuenta de Portal Vinculada",
     "portalNotLinked": "Sin Cuenta de Portal",
-    "partnerLabel": "Afiliado: {name} {code}",
+    "partnerLabel": "Convenio: {name} {code}",
     "corporateDefault": "Corporativo",
     "emailLabel": "Correo",
     "phoneLabel": "Teléfono",
     "addressLabel": "Dirección",
-    "totalRecords": "Registros Totales",
+    "totalRecords": "Total de Registros",
+    "totalPatientsCount": "Total: <strong>{count}</strong> {count, plural, one {paciente} other {pacientes}}",
+    "noFilteredPatients": "No se encontraron pacientes que coincidan con tus criterios.",
+    "noEmailRegistered": "Sin correo registrado",
     "table": {
       "name": "Paciente",
       "document": "Documento",
       "specialty": "Especialidad",
+      "partnerAffiliation": "Convenio / Afiliación",
       "status": "Estado",
-      "created": "Registrado",
+      "created": "Registro",
       "actions": "Acciones"
     },
-    "viewRecord": "Ver Expediente Clínico",
+    "viewRecord": "Ver Ficha Clínica",
     "emergencyContact": "Contacto de Emergencia",
     "legalData": "Datos Legales / Fiscales",
     "clinicalHistory": "Historial de Registros Clínicos",
     "noRecords": "No se encontraron registros clínicos para este paciente.",
     "backToList": "Volver al Directorio",
-    "corporatePartner": "Afiliado Corporativo y Afiliación Institucional",
-    "partnerOrganization": "Organización Aliada (Facturación B2B)",
-    "privatePatient": "-- Privado (Paciente B2C) --",
+    "corporatePartner": "Convenio Corporativo y Afiliación Institucional",
+    "partnerOrganization": "Organización en Convenio (Facturación B2B)",
+    "privatePatient": "-- Particular (Paciente B2C) --",
     "affiliationCode": "Código de Afiliación / Póliza"
   },
   "Licenses": {
@@ -879,15 +1019,92 @@
   },
   "Appointments": {
     "title": "Citas y Agenda",
-    "subtitle": "Gestione horarios de sesiones clínicas, consultas de pacientes y asignaciones de calendario.",
-    "activeSchedule": "Calendario en Vivo",
+    "subtitle": "Gestiona horarios de sesiones clínicas, consultas de pacientes y asignaciones en agenda.",
+    "activeSchedule": "Agenda Activa",
     "newAppointment": "Nueva Cita",
-    "searchPlaceholder": "Buscar por paciente o especialista...",
+    "searchPlaceholder": "Buscar paciente, profesional, convenio...",
+    "showingCount": "Mostrando {filtered} de {total} citas",
+    "filters": {
+      "allPractitioners": "Todos los profesionales",
+      "allPatients": "Todos los pacientes",
+      "allStatuses": "Todos los estados",
+      "allPayments": "Todos los pagos",
+      "paid": "Pagadas",
+      "unpaid": "Pendientes de pago",
+      "fromDate": "Desde",
+      "toDate": "Hasta"
+    },
+    "integrations": {
+      "buttonLabel": "Sincronizar y Solicitudes",
+      "menuTitle": "Canales Externos y Sincronización",
+      "comingSoon": "Próximamente",
+      "previewNotice": "Los conectores están preparados para próximas versiones; aún no se sincronizan datos externos.",
+      "stagedFeedback": "La integración con {channel} estará disponible próximamente.",
+      "googleCalendar": "Sincronizar Google Calendar",
+      "googleCalendarDesc": "Sincronización bidireccional de sesiones y disponibilidad",
+      "gmail": "Importar desde Gmail",
+      "gmailDesc": "Detectar solicitudes de cita desde correos entrantes",
+      "messaging": "Solicitudes WhatsApp y Telegram",
+      "messagingDesc": "Revisar pedidos de turno entrantes desde mensajería"
+    },
+    "table": {
+      "dateTime": "Fecha y Hora",
+      "patient": "Paciente",
+      "practitioner": "Profesional",
+      "servicePartner": "Servicio / Convenio",
+      "status": "Estado",
+      "feePayment": "Arancel y Pago",
+      "details": "Detalle",
+      "inspect": "Ver",
+      "paid": "Pagado",
+      "unpaid": "Pendiente"
+    },
+    "detailModal": {
+      "title": "Detalle de la Cita",
+      "patient": "Paciente",
+      "openPatientRecord": "Abrir ficha del paciente",
+      "practitioner": "Profesional",
+      "defaultSpecialist": "Especialista",
+      "servicePartner": "Servicio y Convenio",
+      "directPrivate": "Particular / Directo",
+      "feeSettlement": "Arancel y Liquidación",
+      "paidOn": "Pagado · {date}",
+      "pendingSettlement": "Liquidación pendiente",
+      "statusLabel": "Estado:",
+      "markPaid": "Marcar Pagado",
+      "markUnpaid": "Marcar Pendiente",
+      "remove": "Eliminar"
+    },
+    "newModal": {
+      "patient": "Paciente",
+      "practitioner": "Profesional",
+      "dateTime": "Fecha y Hora",
+      "status": "Estado",
+      "serviceType": "Tipo de Servicio",
+      "price": "Arancel",
+      "currency": "Moneda",
+      "markAsPaid": "Marcar como pagada",
+      "cancel": "Cancelar",
+      "save": "Guardar Cita",
+      "saving": "Guardando..."
+    },
+    "feedback": {
+      "selectPatientAndDate": "Selecciona un paciente y la fecha/hora de la cita.",
+      "createError": "No se pudo programar la cita.",
+      "created": "Cita programada.",
+      "updateError": "No se pudo actualizar el estado de la cita.",
+      "statusUpdated": "Estado de la cita actualizado.",
+      "paymentError": "No se pudo actualizar el estado de pago.",
+      "markedPaid": "Marcada como pagada.",
+      "markedUnpaid": "Marcada como pendiente de pago.",
+      "deleteError": "No se pudo eliminar la cita.",
+      "removed": "Cita eliminada."
+    },
     "emptyState": {
       "title": "No hay citas programadas",
-      "description": "Aún no hay sesiones clínicas registradas en el calendario. Comience agendando una nueva cita.",
-      "filteredTitle": "No hay citas coincidentes",
-      "filteredDescription": "Ninguna sesión coincide con sus criterios de búsqueda actuales o filtro de estado.",
+      "description": "Aún no hay sesiones clínicas registradas en la agenda. Comienza programando una nueva cita.",
+      "filteredTitle": "No hay citas que coincidan",
+      "filteredDescription": "Ninguna sesión coincide con los criterios de búsqueda o filtros actuales.",
       "clearFilters": "Limpiar Filtros",
       "scheduleAction": "Programar Primera Cita"
     }

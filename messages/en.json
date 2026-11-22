@@ -5,6 +5,132 @@
     "loading": "Loading...",
     "noRecords": "No records found"
   },
+  "Partners": {
+    "title": "Corporate Partners & Institutional Clients",
+    "subtitle": "Manage B2B organizations, track affiliated patient networks, and execute atomic monthly batch invoicing.",
+    "searchPlaceholder": "Search partners by name, type, or tax ID...",
+    "registerPartner": "Register Partner",
+    "registerPartnerTitle": "Register Partner Organization",
+    "editPartnerTitle": "Edit Partner Organization",
+    "dialogDescription": "Configure institutional billing details, entity classification, and active status.",
+    "batchInvoice": "Batch Invoice",
+    "edit": "Edit",
+    "cancel": "Cancel",
+    "saveChanges": "Save Changes",
+    "emptyState": "No partner organizations registered.",
+    "noContactEmail": "No contact email",
+    "notAvailable": "N/A",
+    "patientsCount": "{count, plural, one {# patient} other {# patients}}",
+    "invoiceSuccess": "Successfully generated corporate batch invoice: {invoiceNumber}",
+    "invoiceError": "Failed to generate invoice.",
+    "saveError": "Failed to save partner.",
+    "table": {
+      "organization": "Organization",
+      "entityType": "Entity Type",
+      "taxId": "Tax ID / CUIT",
+      "activePatients": "Active Patients",
+      "pendingUnbilled": "Pending Unbilled",
+      "actions": "Actions"
+    },
+    "form": {
+      "name": "Organization Name",
+      "namePlaceholder": "e.g. Acme Health Clinics SRL",
+      "entityType": "Entity Type",
+      "taxId": "Tax ID / CUIT",
+      "taxIdPlaceholder": "e.g. 30-71234567-9",
+      "contactEmail": "Contact Email",
+      "contactEmailPlaceholder": "billing@acmehealth.com",
+      "contactPhone": "Contact Phone",
+      "contactPhonePlaceholder": "+54 11 4567-8900",
+      "billingAddress": "Billing Address",
+      "billingAddressPlaceholder": "Av. Corrientes 1500, CABA, Argentina",
+      "isActive": "Active Partner Organization"
+    },
+    "entityTypes": {
+      "COMPANY": "Company",
+      "CLINIC": "Clinic",
+      "HOSPITAL": "Hospital",
+      "SCHOOL": "School",
+      "GOVERNMENT": "Government Body",
+      "CONSULTANCY": "Consultancy",
+      "INDIVIDUAL": "Individual"
+    }
+  },
+  "PatientPortal": {
+    "defaultTitle": "Patient Portal",
+    "partner": {
+      "title": "Partner Organization",
+      "organization": "Organization",
+      "entityType": "Entity Type",
+      "affiliationCode": "Affiliation Code",
+      "contact": "Contact"
+    },
+    "specialists": {
+      "title": "Assigned Specialists ({count})",
+      "empty": "No assigned practitioners yet.",
+      "licensePrefix": "Lic. {licenses}"
+    },
+    "profile": {
+      "title": "My Profile Data",
+      "fullNameLabel": "Full Name",
+      "phoneLabel": "Phone",
+      "phonePlaceholder": "+54 ...",
+      "emailLabel": "Email",
+      "saveButton": "Save Profile",
+      "savingButton": "Saving...",
+      "updatedSuccess": "Profile updated.",
+      "updateError": "Could not update profile."
+    },
+    "appointments": {
+      "title": "Appointments ({count})",
+      "empty": "No appointments found.",
+      "meta": "{serviceType} · Status: {status}",
+      "partnerSuffix": " · {partnerName}",
+      "paid": "Paid",
+      "unpaid": "Unpaid"
+    },
+    "invoices": {
+      "title": "Invoices ({count})",
+      "empty": "No invoices issued yet.",
+      "defaultConcept": "Clinical service",
+      "subtitle": "{concept} · {practitionerName}"
+    }
+  },
+  "ProfileSelector": {
+    "eyebrow": "Platform Access",
+    "heading": "I am entering Vitalis as a...",
+    "subheading": "Select the workspace profile that best matches your role to preview its clinical and operational capabilities before signing in.",
+    "selectedPreviewLabel": "Selected workspace preview:",
+    "unifiedSignInNote": "(unified sign-in)",
+    "continueButton": "Continue as {role}",
+    "backToHome": "Back to home",
+    "roles": {
+      "patient": {
+        "label": "Patient",
+        "badge": "Care Portal",
+        "tagline": "Personal health timeline, appointments, and shared records.",
+        "highlight1": "View upcoming visits & clinical summaries",
+        "highlight2": "Review & sign digital informed consents",
+        "highlight3": "Track treatment quotes and copay balances"
+      },
+      "specialist": {
+        "label": "Specialist",
+        "badge": "Clinical Workspace",
+        "tagline": "Multi-specialty charting, longitudinal diffs, and diagnostics.",
+        "highlight1": "Interactive FDI odontograms & session diffs",
+        "highlight2": "Orthodontic workups (Ricketts, McNamara, VTO)",
+        "highlight3": "Instant tariff quotes & SHA-256 consent sealing"
+      },
+      "admin": {
+        "label": "Admin",
+        "badge": "Operations & Governance",
+        "tagline": "Clinic configuration, partner coverage, and ledger oversight.",
+        "highlight1": "Configure procedure tariffs & partner agreements",
+        "highlight2": "Audit multi-currency settlements & ledgers",
+        "highlight3": "Manage team roles & Row-Level Security policies"
+      }
+    }
+  },
   "ClinicalRecordForm": {
     "titleNew": "New Clinical Record",
     "titleEdit": "Edit Clinical Session Record",
@@ -174,57 +300,66 @@
     },
     "invoicesLedger": {
       "title": "Invoices & Transactions Ledger",
-      "subtitleAdmin": "Administrative view across all practitioners, transactions, and issued fiscal invoices.",
-      "subtitleSpecialist": "Personal view of your clinical transactions and issued fiscal invoices.",
+      "subtitleAdmin": "Global institutional view of clinical and B2B partner transactions, fiscal invoices, and tax breakdowns.",
+      "subtitleSpecialist": "Personal ledger of your sessions, payments, and generated fiscal invoices.",
       "exportCsv": "Export CSV",
+      "inspectAction": "Inspect",
+      "noInvoiceBadge": "Uninvoiced",
+      "txPrefix": "TX",
+      "missingValue": "—",
+      "defaultTaxLabel": "TAX",
+      "emptyState": "No invoices or transactions match the current filters.",
       "scopeBadges": {
-        "adminAll": "All Records (Admin Scope)",
-        "specialistOwn": "My Records Only"
+        "adminAll": "Global Scope",
+        "specialistOwn": "Personal Scope"
+      },
+      "statuses": {
+        "issued": "ISSUED",
+        "paid": "PAID",
+        "pending": "PENDING"
       },
       "kpis": {
-        "totalRecords": "Transactions / Records",
+        "totalRecords": "Total Records",
         "invoicedCount": "{count} invoiced",
         "paidCount": "{count} paid",
-        "volumeLabel": "Period / Ledger Total",
+        "volumeLabel": "Volume",
         "subAndTax": "Sub {subtotal} · Tax {tax}"
       },
       "filters": {
         "invoiceStatus": "Invoice status",
-        "allInvoices": "All invoice states",
-        "invoicedOnly": "Invoiced only",
-        "uninvoicedOnly": "Uninvoiced only",
+        "allInvoices": "All Invoices",
+        "invoicedOnly": "Invoiced Only",
+        "uninvoicedOnly": "Uninvoiced Only",
         "paymentStatus": "Payment status",
-        "allPayments": "All payment states",
-        "paidOnly": "Paid only",
-        "pendingOnly": "Pending only",
+        "allPayments": "All Payments",
+        "paidOnly": "Paid Only",
+        "pendingOnly": "Pending Only",
         "practitioner": "Practitioner",
-        "allPractitioners": "All practitioners",
-        "searchPlaceholder": "Search invoice #, TX ID, concept, practitioner..."
+        "allPractitioners": "All Practitioners",
+        "searchPlaceholder": "Search invoice #, TX, concept, partner..."
       },
       "columns": {
+        "expand": "Expand row",
         "invoice": "Invoice",
         "conceptAndTx": "Concept & Transaction",
-        "practitioner": "Practitioner",
+        "practitioner": "Practitioner / Partner",
         "payment": "Payment",
-        "tax": "Jurisdiction / Tax",
+        "tax": "Tax",
         "total": "Total",
-        "actions": "Details"
+        "actions": "Actions"
       },
-      "noInvoiceBadge": "No invoice",
-      "inspectAction": "Details",
-      "emptyState": "No invoices or transactions match the selected filters.",
       "modal": {
         "untitledRecord": "Transaction Record",
-        "print": "Print / PDF",
+        "print": "Print",
         "close": "Close",
         "concept": "Concept",
         "practitioner": "Practitioner",
         "amounts": "Amounts",
         "subtotal": "Subtotal",
-        "tax": "Tax / IVA",
+        "tax": "Tax",
         "total": "Total",
         "paymentAndFiscal": "Payment & Fiscal",
-        "ref": "Reference",
+        "ref": "Ref",
         "jurisdiction": "Jurisdiction",
         "lineItems": "Line Items"
       }
@@ -456,6 +591,7 @@
     "filterSpecialty": "All Specialties",
     "partnerAffiliated": "Partner Affiliated: {code}",
     "newRecord": "New Record",
+    "newPatient": "New Patient",
     "editPatient": "Edit Patient",
     "assignSpecialists": "Assign Care Team",
     "assignedSpecialists": "Assigned Specialists",
@@ -469,10 +605,14 @@
     "phoneLabel": "Phone",
     "addressLabel": "Address",
     "totalRecords": "Total Records",
+    "totalPatientsCount": "Total: <strong>{count}</strong> {count, plural, one {patient} other {patients}}",
+    "noFilteredPatients": "No patients found matching your criteria.",
+    "noEmailRegistered": "No email registered",
     "table": {
       "name": "Patient",
       "document": "Document",
       "specialty": "Specialty",
+      "partnerAffiliation": "Partner / Affiliation",
       "status": "Status",
       "created": "Registered",
       "actions": "Actions"
@@ -882,7 +1022,84 @@
     "subtitle": "Manage clinical session schedules, patient consultations, and calendar allocations.",
     "activeSchedule": "Live Calendar",
     "newAppointment": "New Appointment",
-    "searchPlaceholder": "Search by patient or specialist...",
+    "searchPlaceholder": "Search patient, practitioner, partner...",
+    "showingCount": "Showing {filtered} of {total} appointments",
+    "filters": {
+      "allPractitioners": "All Practitioners",
+      "allPatients": "All Patients",
+      "allStatuses": "All Statuses",
+      "allPayments": "All Payments",
+      "paid": "Paid",
+      "unpaid": "Unpaid",
+      "fromDate": "From date",
+      "toDate": "To date"
+    },
+    "integrations": {
+      "buttonLabel": "Sync & Requests",
+      "menuTitle": "External Channels & Sync",
+      "comingSoon": "Coming soon",
+      "previewNotice": "Channel connectors are staged for upcoming release; no external data is synced yet.",
+      "stagedFeedback": "{channel} integration is coming soon and is not active yet.",
+      "googleCalendar": "Sync Google Calendar",
+      "googleCalendarDesc": "Two-way session schedule & availability sync",
+      "gmail": "Import Gmail Requests",
+      "gmailDesc": "Parse incoming booking emails into draft slots",
+      "messaging": "WhatsApp & Telegram Requests",
+      "messagingDesc": "Review patient appointment requests from chat bots"
+    },
+    "table": {
+      "dateTime": "Date & Time",
+      "patient": "Patient",
+      "practitioner": "Practitioner",
+      "servicePartner": "Service / Partner",
+      "status": "Status",
+      "feePayment": "Fee & Payment",
+      "details": "Details",
+      "inspect": "Inspect",
+      "paid": "Paid",
+      "unpaid": "Unpaid"
+    },
+    "detailModal": {
+      "title": "Appointment Details",
+      "patient": "Patient",
+      "openPatientRecord": "Open Patient Record",
+      "practitioner": "Practitioner",
+      "defaultSpecialist": "Specialist",
+      "servicePartner": "Service & Partner",
+      "directPrivate": "Direct / Private",
+      "feeSettlement": "Fee & Settlement",
+      "paidOn": "Paid · {date}",
+      "pendingSettlement": "Pending settlement",
+      "statusLabel": "Status:",
+      "markPaid": "Mark Paid",
+      "markUnpaid": "Mark Unpaid",
+      "remove": "Remove"
+    },
+    "newModal": {
+      "patient": "Patient",
+      "practitioner": "Practitioner",
+      "dateTime": "Date & Time",
+      "status": "Status",
+      "serviceType": "Service Type",
+      "price": "Price",
+      "currency": "Currency",
+      "markAsPaid": "Mark as paid",
+      "cancel": "Cancel",
+      "save": "Save Appointment",
+      "saving": "Saving..."
+    },
+    "feedback": {
+      "selectPatientAndDate": "Select a patient and scheduled date/time.",
+      "createError": "Failed to schedule appointment.",
+      "created": "Appointment scheduled.",
+      "updateError": "Failed to update appointment status.",
+      "statusUpdated": "Appointment status updated.",
+      "paymentError": "Failed to update payment state.",
+      "markedPaid": "Marked as paid.",
+      "markedUnpaid": "Marked as unpaid.",
+      "deleteError": "Failed to remove appointment.",
+      "removed": "Appointment removed."
+    },
     "emptyState": {
       "title": "No appointments scheduled",
       "description": "There are no clinical sessions registered in the calendar yet. Get started by booking a new appointment.",
