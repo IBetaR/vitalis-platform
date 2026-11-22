@@ -60,6 +60,7 @@ const ConsentAndQuotesPanel = lazy(() =>
 )
 
 type SuiteTab = "odontogram" | "comparator" | "orthodontics" | "consents_quotes"
+type SavePulseState = "saving" | "saved" | "error" | null
 
 const CONTROL_CLASS =
   "rounded-md border border-input bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
@@ -155,6 +156,7 @@ export function OdontologyView({
   const [activeTab, setActiveTab] = useState<SuiteTab>("odontogram")
   const [isPending, startTransition] = useTransition()
   const [loadingSuite, setLoadingSuite] = useState(false)
+  const [savePulse, setSavePulse] = useState<SavePulseState>(null)
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err"
     msg: string
@@ -198,6 +200,14 @@ export function OdontologyView({
       setResolvedLicenseCode(practitionerLicenseCode)
     }
   }, [practitionerLicenseCode])
+
+  useEffect(() => {
+    if (savePulse !== "saved" && savePulse !== "error") return
+    const timer = window.setTimeout(() => {
+      setSavePulse(null)
+    }, 1400)
+    return () => window.clearTimeout(timer)
+  }, [savePulse])
 
   // Active odontogram editing state
   const [dentitionType, setDentitionType] = useState<DentitionType>("PERMANENT")
@@ -425,9 +435,13 @@ export function OdontologyView({
   const handleSaveSession = () => {
     if (!patientId || !canMutate) return
     setFeedback(null)
+    setSavePulse("saving")
     startTransition(async () => {
       const dentalRecordId = await handleEnsureRecord()
-      if (!dentalRecordId) return
+      if (!dentalRecordId) {
+        setSavePulse("error")
+        return
+      }
 
       const res = await saveDentalSessionAction({
         dentalRecordId,
@@ -450,9 +464,11 @@ export function OdontologyView({
 
       if (!res.success) {
         setFeedback({ type: "err", msg: res.error ?? tForm("toastError") })
+        setSavePulse("error")
       } else {
         setFeedback({ type: "ok", msg: tDental("sessionSaved") })
         await hydrateSuite({ replaceEntries: true })
+        setSavePulse("saved")
       }
     })
   }
@@ -460,6 +476,16 @@ export function OdontologyView({
   const conditionMap = new Map(conditions.map((c) => [c.id, c]))
   const isInitialLoading =
     loadingSuite && sessions.length === 0 && conditions.length === 0
+
+  const isSavingOdontogram =
+    savePulse === "saving" || (isPending && savePulse !== null)
+  const odontogramBorderClass = isSavingOdontogram
+    ? "rounded-xl border-2 border-primary/80 ring-2 ring-primary/25 animate-pulse transition-all duration-300"
+    : savePulse === "saved"
+      ? "rounded-xl border-2 border-emerald-500 ring-2 ring-emerald-500/20 transition-all duration-300"
+      : savePulse === "error"
+        ? "rounded-xl border-2 border-destructive ring-2 ring-destructive/20 transition-all duration-300"
+        : "rounded-xl border border-transparent transition-all duration-300"
 
   return (
     <div className="space-y-5 text-sm text-foreground">
@@ -652,16 +678,18 @@ export function OdontologyView({
                     </div>
                   )}
 
-                  <FdiSvgOdontogram
-                    dentitionType={dentitionType}
-                    entries={entries}
-                    conditions={conditions}
-                    selectedTooth={canMutate ? selectedTooth : null}
-                    selectedSurface={canMutate ? selectedSurface : null}
-                    locale={locale}
-                    readOnly={!canMutate}
-                    onSelectSurface={handleSelectSurface}
-                  />
+                  <div className={odontogramBorderClass}>
+                    <FdiSvgOdontogram
+                      dentitionType={dentitionType}
+                      entries={entries}
+                      conditions={conditions}
+                      selectedTooth={canMutate ? selectedTooth : null}
+                      selectedSurface={canMutate ? selectedSurface : null}
+                      locale={locale}
+                      readOnly={!canMutate}
+                      onSelectSurface={handleSelectSurface}
+                    />
+                  </div>
 
                   {/* Active Session Entries */}
                   <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
