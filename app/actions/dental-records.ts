@@ -34,6 +34,11 @@ export interface DentalActionResult<T = unknown> {
   error?: string
 }
 
+export interface PatientIdentitySummary {
+  fullName: string | null
+  identificationNumber: string | null
+}
+
 /**
  * Fetches a master dental/orthodontic record along with its 1:1 sub-analyses
  * and informed consents for a patient.
@@ -62,6 +67,7 @@ export async function getDentalRecordByPatientAction(
     .from("dental_records")
     .select("*")
     .eq("patient_id", patientId)
+    .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle()
@@ -208,6 +214,7 @@ export async function upsertDentalRecordAction(
         .from("dental_records")
         .select("practitioner_id")
         .eq("id", values.id)
+        .is("deleted_at", null)
         .maybeSingle()
 
       if (!existingRow) {
@@ -280,6 +287,7 @@ export async function upsertDentalRecordAction(
         .from("dental_records")
         .update(payload)
         .eq("id", values.id)
+        .is("deleted_at", null)
         .select("*")
         .single()
     : supabase.from("dental_records").insert(payload).select("*").single()
@@ -338,6 +346,7 @@ export async function upsertOrthodonticSubAnalysesAction(
     .from("dental_records")
     .select("id, practitioner_id, specialty")
     .eq("id", dentalRecordId)
+    .is("deleted_at", null)
     .single()
 
   if (parentError || !parent) {
@@ -457,4 +466,72 @@ export async function upsertOrthodonticSubAnalysesAction(
 
   revalidatePath(`/dashboard/patients/${patientId}`)
   return { success: true }
+}
+
+/**
+ * Fetches basic patient identity fields (name and DNI/document/tax ID)
+ * for consent and clinical autofill when authorized by RBAC/RLS.
+ */
+export async function getPatientIdentificationAction(
+  patientId: string
+): Promise<DentalActionResult<PatientIdentitySummary | null>> {
+  let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
+
+  try {
+    const auth = await requireActiveActor()
+    supabase = auth.supabase
+    actor = auth.actor
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
+  }
+
+  const isExecutive = hasExecutiveClinicalAccess(actor)
+  let isAssignedToPatient = isExecutive
+  if (!isExecutive) {
+    const { data: assignment } = await supabase
+      .from("patient_assignments")
+      .select("id")
+      .eq("patient_id", patientId)
+      .eq("practitioner_id", actor.id)
+      .maybeSingle()
+    isAssignedToPatient = Boolean(assignment)
+  }
+
+  const scope = resolveCrudScope(actor, "PATIENTS", {
+    isAssignedToPatient,
+  })
+
+  if (!scope.canView) {
+    return {
+      success: false,
+      error: "Forbidden: insufficient access to patient identity",
+    }
+  }
+
+  const { data: patient, error } = await supabase
+    .from("patients")
+    .select("full_name, document_number, tax_id")
+    .eq("id", patientId)
+    .is("deleted_at", null)
+    .maybeSingle()
+
+  if (error) {
+    return { success: false, error: error.message }
+  }
+
+  if (!patient) {
+    return { success: true, data: null }
+  }
+
+  return {
+    success: true,
+    data: {
+      fullName: patient.full_name ?? null,
+      identificationNumber: patient.document_number || patient.tax_id || null,
+    },
+  }
 }

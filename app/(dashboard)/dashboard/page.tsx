@@ -1,10 +1,5 @@
-/**
- * @file page.tsx
- * @description Role-aware clinical dashboard entry point routing administrators,
- * department heads, specialists, and portal patients to their corresponding workspaces.
- */
-
 import type { Metadata } from "next"
+import { Suspense } from "react"
 import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 
@@ -12,7 +7,9 @@ import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getDashboardData } from "@/lib/api/dashboard-server"
 import { AdminDashboardView } from "@/components/dashboard/admin-dashboard-view"
 import { SpecialistDashboardView } from "@/components/dashboard/specialist-dashboard-view"
+import { SpecialistDashboardSkeleton } from "@/components/dashboard/specialist-dashboard-skeleton"
 import { UnauthorizedAlert } from "@/components/dashboard/unauthorized-alert"
+import type { User } from "@/lib/types/user"
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Dashboard")
@@ -20,6 +17,26 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t("title"),
     description: t("subtitle"),
   }
+}
+
+async function DashboardWorkspaceStream({
+  currentUser,
+  hasExecutiveAccess,
+  isDepartmentHead,
+}: {
+  currentUser: User
+  hasExecutiveAccess: boolean
+  isDepartmentHead: boolean
+}) {
+  const data = await getDashboardData(currentUser.id, currentUser.role, {
+    isDepartmentHead,
+  })
+
+  return hasExecutiveAccess ? (
+    <AdminDashboardView data={data} user={currentUser} />
+  ) : (
+    <SpecialistDashboardView data={data} user={currentUser} />
+  )
 }
 
 export default async function DashboardPage() {
@@ -32,7 +49,6 @@ export default async function DashboardPage() {
     .trim()
     .toUpperCase()
 
-  // Route patient portal accounts away from clinical practitioner views
   if (normalizedRole === "PATIENT") {
     redirect("/dashboard/portal")
   }
@@ -44,18 +60,16 @@ export default async function DashboardPage() {
     normalizedRole === "AUDITOR" ||
     isDepartmentHead
 
-  const data = await getDashboardData(currentUser.id, currentUser.role, {
-    isDepartmentHead,
-  })
-
   return (
     <div className="flex flex-col pb-10">
       <UnauthorizedAlert />
-      {hasExecutiveAccess ? (
-        <AdminDashboardView data={data} user={currentUser} />
-      ) : (
-        <SpecialistDashboardView data={data} user={currentUser} />
-      )}
+      <Suspense fallback={<SpecialistDashboardSkeleton />}>
+        <DashboardWorkspaceStream
+          currentUser={currentUser}
+          hasExecutiveAccess={hasExecutiveAccess}
+          isDepartmentHead={isDepartmentHead}
+        />
+      </Suspense>
     </div>
   )
 }
