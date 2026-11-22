@@ -6,7 +6,7 @@
 
 "use client"
 
-import React, { useState, useTransition } from "react"
+import React, { useEffect, useState, useTransition } from "react"
 import { useTranslations } from "next-intl"
 import { upsertOrthodonticSubAnalysesAction } from "@/app/actions/dental-records"
 import type {
@@ -21,6 +21,68 @@ import type {
 
 const FIELD_CLASS =
   "w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+
+function evaluateTolerance(
+  actual: number,
+  normText: string
+): "in-norm" | "out-of-norm" | "unknown" {
+  const cleaned = normText.replace(/,/g, ".")
+  const plusMinusMatch = cleaned.match(
+    /([+-]?\d+(?:\.\d+)?)\s*(?:\+\/-|±)\s*(\d+(?:\.\d+)?)/
+  )
+  if (plusMinusMatch) {
+    const center = Number(plusMinusMatch[1])
+    const tol = Number(plusMinusMatch[2])
+    if (Number.isFinite(center) && Number.isFinite(tol)) {
+      return Math.abs(actual - center) <= tol + 1e-6 ? "in-norm" : "out-of-norm"
+    }
+  }
+  const rangeMatch = cleaned.match(
+    /([+-]?\d+(?:\.\d+)?)\s*(?:to|-)\s*([+-]?\d+(?:\.\d+)?)/i
+  )
+  if (rangeMatch) {
+    const low = Math.min(Number(rangeMatch[1]), Number(rangeMatch[2]))
+    const high = Math.max(Number(rangeMatch[1]), Number(rangeMatch[2]))
+    if (Number.isFinite(low) && Number.isFinite(high)) {
+      return actual >= low - 1e-6 && actual <= high + 1e-6
+        ? "in-norm"
+        : "out-of-norm"
+    }
+  }
+  const singleMatch = cleaned.match(/([+-]?\d+(?:\.\d+)?)/)
+  if (singleMatch) {
+    const target = Number(singleMatch[1])
+    if (Number.isFinite(target)) {
+      return Math.abs(actual - target) <= 1.5 + 1e-6 ? "in-norm" : "out-of-norm"
+    }
+  }
+  return "unknown"
+}
+
+function NormStatusPill({
+  actual,
+  norm,
+  locale,
+}: {
+  actual: number
+  norm: string
+  locale: "en" | "es"
+}) {
+  const status = evaluateTolerance(actual, norm)
+  if (status === "unknown") return null
+  if (status === "in-norm") {
+    return (
+      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+        {locale === "es" ? "En norma" : "In norm"}
+      </span>
+    )
+  }
+  return (
+    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+      {locale === "es" ? "Fuera de norma" : "Outside norm"}
+    </span>
+  )
+}
 
 /** Props for the orthodontic workup form. */
 export interface OrthodonticWorkupFormProps {
@@ -46,6 +108,9 @@ export function OrthodonticWorkupForm({
 }: OrthodonticWorkupFormProps) {
   const tDental = useTranslations("DentalSuite")
   const [isPending, startTransition] = useTransition()
+  const [showExtendedCephs, setShowExtendedCephs] = useState(false)
+  const [isDirty, setIsDirty] = useState(false)
+  const [savePulse, setSavePulse] = useState<"saving" | "saved" | null>(null)
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err"
     msg: string
@@ -65,6 +130,12 @@ export function OrthodonticWorkupForm({
       return fallback
     }
   }
+
+  useEffect(() => {
+    if (savePulse !== "saved") return
+    const timer = window.setTimeout(() => setSavePulse(null), 1400)
+    return () => window.clearTimeout(timer)
+  }, [savePulse])
 
   const [facial, setFacial] = useState<
     Omit<DentalFacialAnalysis, "dental_record_id">
@@ -173,14 +244,23 @@ export function OrthodonticWorkupForm({
     vto_lower_lip_e_plane: record.vtoPlanning?.vto_lower_lip_e_plane ?? "",
   })
 
+  const markDirty = () => {
+    setIsDirty(true)
+  }
+
   const computedTotalDiscrepancy =
     Number(facialType.dental_discrepancy || 0) +
     Number(facialType.nance_free_space || 0) +
     Number(facialType.cephalometric_discrepancy || 0)
 
+  const maxillomandibularDiff =
+    Number(mcnamara.mandibular_length || 0) -
+    Number(mcnamara.maxillary_length || 0)
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setFeedback(null)
+    setSavePulse("saving")
     startTransition(async () => {
       const res = await upsertOrthodonticSubAnalysesAction(
         record.id,
@@ -195,6 +275,7 @@ export function OrthodonticWorkupForm({
         }
       )
       if (!res.success) {
+        setSavePulse(null)
         setFeedback({
           type: "err",
           msg:
@@ -205,6 +286,8 @@ export function OrthodonticWorkupForm({
             ),
         })
       } else {
+        setIsDirty(false)
+        setSavePulse("saved")
         setFeedback({
           type: "ok",
           msg: safeT(
@@ -219,11 +302,63 @@ export function OrthodonticWorkupForm({
     })
   }
 
+  const formBorderClass =
+    savePulse === "saving"
+      ? "border-2 border-primary/80 ring-2 ring-primary/20 animate-pulse"
+      : savePulse === "saved"
+        ? "border-2 border-emerald-500 ring-2 ring-emerald-500/20"
+        : isDirty
+          ? "border-amber-500/50"
+          : "border-border"
+
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-6 rounded-xl border border-border bg-card p-5 text-foreground shadow-2xs"
+      className={`space-y-6 rounded-xl border bg-card p-5 text-foreground shadow-2xs transition-all duration-300 ${formBorderClass}`}
     >
+      {/* Top Toolbar: Biotype Summary + Expand Toggle + Unsaved Badge */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+            {facialType.facial_biotype}
+          </span>
+          <span className="rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground tabular-nums">
+            VERT:{" "}
+            <strong className="text-foreground">
+              {Number(facialType.vert_indicator || 0).toFixed(2)}
+            </strong>
+          </span>
+          <span className="rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground tabular-nums">
+            {locale === "es" ? "Dif. Max-Mand" : "Max-Mand Diff"}:{" "}
+            <strong className="text-foreground">
+              {maxillomandibularDiff >= 0 ? "+" : ""}
+              {maxillomandibularDiff.toFixed(1)} mm
+            </strong>
+          </span>
+          {isDirty && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+              {locale === "es" ? "Cambios sin guardar" : "Unsaved changes"}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowExtendedCephs((prev) => !prev)}
+          className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {showExtendedCephs
+            ? locale === "es"
+              ? "Ocultar medidas extendidas"
+              : "Hide extended measures"
+            : locale === "es"
+              ? "Mostrar todas las medidas (Ricketts / McNamara / Funcional)"
+              : "Show all measures (Ricketts / McNamara / Functional)"}
+        </button>
+      </div>
+
+      {/* Row 1: Facial & Functional + Discrepancy & VTO/APO */}
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
           <h4 className="text-sm font-semibold text-foreground">
@@ -245,9 +380,10 @@ export function OrthodonticWorkupForm({
               <input
                 type="text"
                 value={facial.facial_pattern ?? ""}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setFacial({ ...facial, facial_pattern: e.target.value })
-                }
+                }}
                 className={FIELD_CLASS}
               />
             </label>
@@ -261,9 +397,10 @@ export function OrthodonticWorkupForm({
               <input
                 type="text"
                 value={facial.facial_profile ?? ""}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setFacial({ ...facial, facial_profile: e.target.value })
-                }
+                }}
                 className={FIELD_CLASS}
               />
             </label>
@@ -277,9 +414,10 @@ export function OrthodonticWorkupForm({
               <input
                 type="text"
                 value={functional.respiration ?? ""}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setFunctional({ ...functional, respiration: e.target.value })
-                }
+                }}
                 className={FIELD_CLASS}
               />
             </label>
@@ -293,13 +431,81 @@ export function OrthodonticWorkupForm({
               <input
                 type="text"
                 value={functional.swallowing ?? ""}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setFunctional({ ...functional, swallowing: e.target.value })
-                }
+                }}
                 className={FIELD_CLASS}
               />
             </label>
           </div>
+
+          {showExtendedCephs && (
+            <div className="grid grid-cols-2 gap-3 border-t border-border/60 pt-3 text-sm">
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {locale === "es" ? "Labios en reposo" : "Lips at Rest"}
+                </span>
+                <input
+                  type="text"
+                  value={facial.lips_at_rest ?? ""}
+                  onChange={(e) => {
+                    markDirty()
+                    setFacial({ ...facial, lips_at_rest: e.target.value })
+                  }}
+                  className={FIELD_CLASS}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {locale === "es" ? "Actividad lingual" : "Lingual Activity"}
+                </span>
+                <input
+                  type="text"
+                  value={functional.lingual_activity ?? ""}
+                  onChange={(e) => {
+                    markDirty()
+                    setFunctional({
+                      ...functional,
+                      lingual_activity: e.target.value,
+                    })
+                  }}
+                  className={FIELD_CLASS}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {locale === "es" ? "Habito de succion" : "Sucking Habit"}
+                </span>
+                <input
+                  type="text"
+                  value={functional.sucking_habit ?? ""}
+                  onChange={(e) => {
+                    markDirty()
+                    setFunctional({
+                      ...functional,
+                      sucking_habit: e.target.value,
+                    })
+                  }}
+                  className={FIELD_CLASS}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {locale === "es" ? "Notas funcionales" : "Functional Notes"}
+                </span>
+                <input
+                  type="text"
+                  value={functional.notes ?? ""}
+                  onChange={(e) => {
+                    markDirty()
+                    setFunctional({ ...functional, notes: e.target.value })
+                  }}
+                  className={FIELD_CLASS}
+                />
+              </label>
+            </div>
+          )}
         </div>
 
         <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
@@ -325,12 +531,13 @@ export function OrthodonticWorkupForm({
                 type="number"
                 step="0.1"
                 value={facialType.dental_discrepancy}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setFacialType({
                     ...facialType,
                     dental_discrepancy: Number(e.target.value),
                   })
-                }
+                }}
                 className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
@@ -347,12 +554,13 @@ export function OrthodonticWorkupForm({
                 type="number"
                 step="0.1"
                 value={facialType.nance_free_space}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setFacialType({
                     ...facialType,
                     nance_free_space: Number(e.target.value),
                   })
-                }
+                }}
                 className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
@@ -369,12 +577,13 @@ export function OrthodonticWorkupForm({
                 type="number"
                 step="0.1"
                 value={facialType.cephalometric_discrepancy}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setFacialType({
                     ...facialType,
                     cephalometric_discrepancy: Number(e.target.value),
                   })
-                }
+                }}
                 className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
@@ -385,11 +594,18 @@ export function OrthodonticWorkupForm({
                   locale === "es" ? "Discrepancia Total" : "Total Discrepancy"
                 )}
               </span>
-              <span className="text-sm font-bold text-foreground tabular-nums">
+              <span
+                className={`text-sm font-bold tabular-nums ${
+                  computedTotalDiscrepancy < 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-emerald-700 dark:text-emerald-300"
+                }`}
+              >
                 {computedTotalDiscrepancy.toFixed(2)} mm
               </span>
             </div>
           </div>
+
           <div className="grid grid-cols-2 gap-3 text-sm">
             <label className="space-y-1">
               <span className="text-xs font-medium text-muted-foreground">
@@ -401,12 +617,13 @@ export function OrthodonticWorkupForm({
               <input
                 type="text"
                 value={vtoPlanning.vto_facial_axis ?? ""}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setVtoPlanning({
                     ...vtoPlanning,
                     vto_facial_axis: e.target.value,
                   })
-                }
+                }}
                 className={FIELD_CLASS}
               />
             </label>
@@ -421,19 +638,97 @@ export function OrthodonticWorkupForm({
                 type="number"
                 step="0.1"
                 value={vtoPlanning.apo_net}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setVtoPlanning({
                     ...vtoPlanning,
                     apo_net: Number(e.target.value),
                   })
-                }
+                }}
                 className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
           </div>
+
+          {showExtendedCephs && (
+            <div className="grid grid-cols-2 gap-3 border-t border-border/60 pt-3 text-sm">
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {locale === "es" ? "Biotipo facial" : "Facial Biotype"}
+                </span>
+                <input
+                  type="text"
+                  value={facialType.facial_biotype ?? ""}
+                  onChange={(e) => {
+                    markDirty()
+                    setFacialType({
+                      ...facialType,
+                      facial_biotype: e.target.value,
+                    })
+                  }}
+                  className={FIELD_CLASS}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {locale === "es" ? "Indicador VERT" : "VERT Indicator"}
+                </span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={facialType.vert_indicator}
+                  onChange={(e) => {
+                    markDirty()
+                    setFacialType({
+                      ...facialType,
+                      vert_indicator: Number(e.target.value),
+                    })
+                  }}
+                  className={FIELD_CLASS + " tabular-nums"}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {locale === "es" ? "Convexidad VTO" : "VTO Convexity"}
+                </span>
+                <input
+                  type="text"
+                  value={vtoPlanning.vto_facial_convexity ?? ""}
+                  onChange={(e) => {
+                    markDirty()
+                    setVtoPlanning({
+                      ...vtoPlanning,
+                      vto_facial_convexity: e.target.value,
+                    })
+                  }}
+                  className={FIELD_CLASS}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {locale === "es"
+                    ? "Labio inf. plano E VTO"
+                    : "VTO Lower Lip E-Plane"}
+                </span>
+                <input
+                  type="text"
+                  value={vtoPlanning.vto_lower_lip_e_plane ?? ""}
+                  onChange={(e) => {
+                    markDirty()
+                    setVtoPlanning({
+                      ...vtoPlanning,
+                      vto_lower_lip_e_plane: e.target.value,
+                    })
+                  }}
+                  className={FIELD_CLASS}
+                />
+              </label>
+            </div>
+          )}
         </div>
       </div>
 
+      {/* Row 2: Ricketts & McNamara */}
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
           <h4 className="text-sm font-semibold text-foreground">
@@ -446,52 +741,224 @@ export function OrthodonticWorkupForm({
           </h4>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "rickettsFacialAxisLabel",
-                  locale === "es"
-                    ? `Eje Facial (${ricketts.lj_facial_axis_norm})`
-                    : `Facial Axis (${ricketts.lj_facial_axis_norm})`,
-                  { norm: ricketts.lj_facial_axis_norm }
-                )}
-              </span>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "rickettsFacialAxisLabel",
+                    locale === "es"
+                      ? `Eje Facial (${ricketts.lj_facial_axis_norm})`
+                      : `Facial Axis (${ricketts.lj_facial_axis_norm})`,
+                    { norm: ricketts.lj_facial_axis_norm }
+                  )}
+                </span>
+                <NormStatusPill
+                  actual={ricketts.lj_facial_axis_actual}
+                  norm={ricketts.lj_facial_axis_norm}
+                  locale={locale}
+                />
+              </div>
               <input
                 type="number"
                 step="0.1"
                 value={ricketts.lj_facial_axis_actual}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setRicketts({
                     ...ricketts,
                     lj_facial_axis_actual: Number(e.target.value),
                   })
-                }
+                }}
                 className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
+
             <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "rickettsInterincisalLabel",
-                  locale === "es"
-                    ? `Interincisivo (${ricketts.angle_interincisal_norm})`
-                    : `Interincisal (${ricketts.angle_interincisal_norm})`,
-                  { norm: ricketts.angle_interincisal_norm }
-                )}
-              </span>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "rickettsInterincisalLabel",
+                    locale === "es"
+                      ? `Interincisivo (${ricketts.angle_interincisal_norm})`
+                      : `Interincisal (${ricketts.angle_interincisal_norm})`,
+                    { norm: ricketts.angle_interincisal_norm }
+                  )}
+                </span>
+                <NormStatusPill
+                  actual={ricketts.angle_interincisal_actual}
+                  norm={ricketts.angle_interincisal_norm}
+                  locale={locale}
+                />
+              </div>
               <input
                 type="number"
                 step="0.1"
                 value={ricketts.angle_interincisal_actual}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setRicketts({
                     ...ricketts,
                     angle_interincisal_actual: Number(e.target.value),
                   })
-                }
+                }}
                 className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
           </div>
+
+          {showExtendedCephs && (
+            <div className="grid grid-cols-2 gap-3 border-t border-border/60 pt-3 text-sm">
+              <label className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Prof. Facial ({ricketts.lj_facial_profile_norm})
+                  </span>
+                  <NormStatusPill
+                    actual={ricketts.lj_facial_profile_actual}
+                    norm={ricketts.lj_facial_profile_norm}
+                    locale={locale}
+                  />
+                </div>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={ricketts.lj_facial_profile_actual}
+                  onChange={(e) => {
+                    markDirty()
+                    setRicketts({
+                      ...ricketts,
+                      lj_facial_profile_actual: Number(e.target.value),
+                    })
+                  }}
+                  className={FIELD_CLASS + " tabular-nums"}
+                />
+              </label>
+
+              <label className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Plano Mand. ({ricketts.lj_mandibular_plane_norm})
+                  </span>
+                  <NormStatusPill
+                    actual={ricketts.lj_mandibular_plane_actual}
+                    norm={ricketts.lj_mandibular_plane_norm}
+                    locale={locale}
+                  />
+                </div>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={ricketts.lj_mandibular_plane_actual}
+                  onChange={(e) => {
+                    markDirty()
+                    setRicketts({
+                      ...ricketts,
+                      lj_mandibular_plane_actual: Number(e.target.value),
+                    })
+                  }}
+                  className={FIELD_CLASS + " tabular-nums"}
+                />
+              </label>
+
+              <label className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Altura Facial Inf. ({ricketts.lj_inferior_face_height_norm})
+                  </span>
+                  <NormStatusPill
+                    actual={ricketts.lj_inferior_face_height_actual}
+                    norm={ricketts.lj_inferior_face_height_norm}
+                    locale={locale}
+                  />
+                </div>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={ricketts.lj_inferior_face_height_actual}
+                  onChange={(e) => {
+                    markDirty()
+                    setRicketts({
+                      ...ricketts,
+                      lj_inferior_face_height_actual: Number(e.target.value),
+                    })
+                  }}
+                  className={FIELD_CLASS + " tabular-nums"}
+                />
+              </label>
+
+              <label className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Arco Mand. ({ricketts.lj_mandibular_arc_norm})
+                  </span>
+                  <NormStatusPill
+                    actual={ricketts.lj_mandibular_arc_actual}
+                    norm={ricketts.lj_mandibular_arc_norm}
+                    locale={locale}
+                  />
+                </div>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={ricketts.lj_mandibular_arc_actual}
+                  onChange={(e) => {
+                    markDirty()
+                    setRicketts({
+                      ...ricketts,
+                      lj_mandibular_arc_actual: Number(e.target.value),
+                    })
+                  }}
+                  className={FIELD_CLASS + " tabular-nums"}
+                />
+              </label>
+
+              <label className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Convexidad ({ricketts.uj_facial_convexity_norm})
+                  </span>
+                  <NormStatusPill
+                    actual={ricketts.uj_facial_convexity_actual}
+                    norm={ricketts.uj_facial_convexity_norm}
+                    locale={locale}
+                  />
+                </div>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={ricketts.uj_facial_convexity_actual}
+                  onChange={(e) => {
+                    markDirty()
+                    setRicketts({
+                      ...ricketts,
+                      uj_facial_convexity_actual: Number(e.target.value),
+                    })
+                  }}
+                  className={FIELD_CLASS + " tabular-nums"}
+                />
+              </label>
+
+              <label className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    1er Molar-PTV ({ricketts.first_molar_upper_ptv_norm})
+                  </span>
+                </div>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={ricketts.first_molar_upper_ptv_actual}
+                  onChange={(e) => {
+                    markDirty()
+                    setRicketts({
+                      ...ricketts,
+                      first_molar_upper_ptv_actual: Number(e.target.value),
+                    })
+                  }}
+                  className={FIELD_CLASS + " tabular-nums"}
+                />
+              </label>
+            </div>
+          )}
         </div>
 
         <div className="space-y-3 rounded-lg border border-border bg-background/50 p-4">
@@ -515,12 +982,13 @@ export function OrthodonticWorkupForm({
                 type="number"
                 step="0.1"
                 value={mcnamara.maxillary_length}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setMcnamara({
                     ...mcnamara,
                     maxillary_length: Number(e.target.value),
                   })
-                }
+                }}
                 className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
@@ -535,12 +1003,13 @@ export function OrthodonticWorkupForm({
                 type="number"
                 step="0.1"
                 value={mcnamara.mandibular_length}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setMcnamara({
                     ...mcnamara,
                     mandibular_length: Number(e.target.value),
                   })
-                }
+                }}
                 className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
@@ -555,13 +1024,90 @@ export function OrthodonticWorkupForm({
                 type="number"
                 step="0.1"
                 value={mcnamara.height}
-                onChange={(e) =>
+                onChange={(e) => {
+                  markDirty()
                   setMcnamara({ ...mcnamara, height: Number(e.target.value) })
-                }
+                }}
                 className={FIELD_CLASS + " tabular-nums"}
               />
             </label>
           </div>
+
+          {showExtendedCephs && (
+            <div className="grid grid-cols-2 gap-3 border-t border-border/60 pt-3 text-sm">
+              <label className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Vertical A ({mcnamara.vertical_a_norm})
+                  </span>
+                  <NormStatusPill
+                    actual={mcnamara.vertical_a_actual}
+                    norm={mcnamara.vertical_a_norm}
+                    locale={locale}
+                  />
+                </div>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={mcnamara.vertical_a_actual}
+                  onChange={(e) => {
+                    markDirty()
+                    setMcnamara({
+                      ...mcnamara,
+                      vertical_a_actual: Number(e.target.value),
+                    })
+                  }}
+                  className={FIELD_CLASS + " tabular-nums"}
+                />
+              </label>
+
+              <label className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Vertical Po ({mcnamara.vertical_po_norm})
+                  </span>
+                  <NormStatusPill
+                    actual={mcnamara.vertical_po_actual}
+                    norm={mcnamara.vertical_po_norm}
+                    locale={locale}
+                  />
+                </div>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={mcnamara.vertical_po_actual}
+                  onChange={(e) => {
+                    markDirty()
+                    setMcnamara({
+                      ...mcnamara,
+                      vertical_po_actual: Number(e.target.value),
+                    })
+                  }}
+                  className={FIELD_CLASS + " tabular-nums"}
+                />
+              </label>
+
+              <label className="col-span-2 space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {locale === "es"
+                    ? "Sintesis esqueletal"
+                    : "Skeletal Synthesis"}
+                </span>
+                <input
+                  type="text"
+                  value={mcnamara.skeletal_analysis ?? ""}
+                  onChange={(e) => {
+                    markDirty()
+                    setMcnamara({
+                      ...mcnamara,
+                      skeletal_analysis: e.target.value,
+                    })
+                  }}
+                  className={FIELD_CLASS}
+                />
+              </label>
+            </div>
+          )}
         </div>
       </div>
 
