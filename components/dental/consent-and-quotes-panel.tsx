@@ -1,3 +1,5 @@
+"use client"
+
 /**
  * @file consent-and-quotes-panel.tsx
  * @description Digital informed consent signing panel (with SHA-256 digest display,
@@ -5,8 +7,6 @@
  * once signed/hashed) and treatment quote builder with tariff autofill, partner
  * coverage split, and settlement actions.
  */
-
-"use client"
 
 import React, { useEffect, useMemo, useState, useTransition } from "react"
 import { useTranslations } from "next-intl"
@@ -117,6 +117,15 @@ export interface ConsentAndQuotesPanelProps {
   onUpdated?: () => void
 }
 
+function parseConsentTimestamp(consent: DentalInformedConsent): number {
+  const raw =
+    (consent as { signed_at?: string | null }).signed_at ??
+    (consent as { created_at?: string | null }).created_at ??
+    ""
+  const parsed = Date.parse(String(raw))
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
 /**
  * Digital informed consent and treatment quote management panel.
  */
@@ -159,32 +168,46 @@ export function ConsentAndQuotesPanel({
   // Latest signed consent for this record/patient (if any)
   const latestSignedConsent = useMemo(() => {
     const signed = consents.filter((c) => Boolean(c.give_consent))
-    return signed.length > 0 ? signed[signed.length - 1] : null
+    if (signed.length === 0) return null
+    return [...signed].sort(
+      (a, b) => parseConsentTimestamp(b) - parseConsentTimestamp(a)
+    )[0]
   }, [consents])
 
   const isConsentAlreadySigned = Boolean(
     latestSignedConsent?.give_consent && latestSignedConsent?.signature_hash
   )
 
+  const resolvedPatientName =
+    defaultPatientName.trim() || latestSignedConsent?.patient_name?.trim() || ""
+  const resolvedIdentificationNumber =
+    defaultIdentificationNumber.trim() ||
+    latestSignedConsent?.identification_number?.trim() ||
+    ""
+  const resolvedPractitionerName =
+    defaultPractitionerName.trim() ||
+    latestSignedConsent?.medical_staff_name?.trim() ||
+    ""
+  const resolvedPractitionerLicenseCode =
+    defaultPractitionerLicenseCode.trim() ||
+    latestSignedConsent?.medical_staff_license_code?.trim() ||
+    ""
+  const resolvedTreatmentPlace =
+    latestSignedConsent?.treatment_place?.trim() ||
+    defaultTreatmentPlace.trim() ||
+    ""
+
   // Consent state (autofilled from active patient, signed consent, or practitioner)
-  const [treatmentPlace, setTreatmentPlace] = useState(
-    latestSignedConsent?.treatment_place ?? defaultTreatmentPlace
-  )
-  const [patientName, setPatientName] = useState(
-    defaultPatientName || latestSignedConsent?.patient_name || ""
-  )
+  const [treatmentPlace, setTreatmentPlace] = useState(resolvedTreatmentPlace)
+  const [patientName, setPatientName] = useState(resolvedPatientName)
   const [identificationNumber, setIdentificationNumber] = useState(
-    defaultIdentificationNumber ||
-      latestSignedConsent?.identification_number ||
-      ""
+    resolvedIdentificationNumber
   )
   const [medicalStaffName, setMedicalStaffName] = useState(
-    defaultPractitionerName || latestSignedConsent?.medical_staff_name || ""
+    resolvedPractitionerName
   )
   const [medicalStaffLicenseCode, setMedicalStaffLicenseCode] = useState(
-    defaultPractitionerLicenseCode ||
-      latestSignedConsent?.medical_staff_license_code ||
-      ""
+    resolvedPractitionerLicenseCode
   )
   const [consentMainContent, setConsentMainContent] = useState(() =>
     safeT(
@@ -196,53 +219,47 @@ export function ConsentAndQuotesPanel({
   )
   const [giveConsent, setGiveConsent] = useState(true)
 
-  // Sync patient & signed consent fields when patientId or source values change
+  // Reset form when switching records/patients; apply non-empty autofill values without clobbering user input
   useEffect(() => {
-    const nextName = defaultPatientName || latestSignedConsent?.patient_name
-    if (nextName) {
-      setPatientName(nextName)
-    }
-  }, [defaultPatientName, latestSignedConsent?.patient_name, patientId])
+    setPatientName(resolvedPatientName)
+    setIdentificationNumber(resolvedIdentificationNumber)
+    setMedicalStaffName(resolvedPractitionerName)
+    setMedicalStaffLicenseCode(resolvedPractitionerLicenseCode)
+    setTreatmentPlace(resolvedTreatmentPlace)
+    setStatusMessage(null)
+  }, [dentalRecordId, patientId])
 
   useEffect(() => {
-    const nextId =
-      defaultIdentificationNumber ||
-      latestSignedConsent?.identification_number ||
-      ""
-    setIdentificationNumber(nextId)
-  }, [
-    defaultIdentificationNumber,
-    latestSignedConsent?.identification_number,
-    patientId,
-  ])
+    if (resolvedPatientName) {
+      setPatientName((prev) => prev || resolvedPatientName)
+    }
+  }, [resolvedPatientName])
 
   useEffect(() => {
-    const nextStaff =
-      defaultPractitionerName || latestSignedConsent?.medical_staff_name
-    if (nextStaff) {
-      setMedicalStaffName(nextStaff)
+    if (resolvedIdentificationNumber) {
+      setIdentificationNumber((prev) => prev || resolvedIdentificationNumber)
     }
-  }, [defaultPractitionerName, latestSignedConsent?.medical_staff_name])
+  }, [resolvedIdentificationNumber])
 
   useEffect(() => {
-    const nextLicense =
-      defaultPractitionerLicenseCode ||
-      latestSignedConsent?.medical_staff_license_code
-    if (nextLicense) {
-      setMedicalStaffLicenseCode(nextLicense)
+    if (resolvedPractitionerName) {
+      setMedicalStaffName((prev) => prev || resolvedPractitionerName)
     }
-  }, [
-    defaultPractitionerLicenseCode,
-    latestSignedConsent?.medical_staff_license_code,
-  ])
+  }, [resolvedPractitionerName])
 
   useEffect(() => {
-    const nextPlace =
-      latestSignedConsent?.treatment_place || defaultTreatmentPlace
-    if (nextPlace) {
-      setTreatmentPlace(nextPlace)
+    if (resolvedPractitionerLicenseCode) {
+      setMedicalStaffLicenseCode(
+        (prev) => prev || resolvedPractitionerLicenseCode
+      )
     }
-  }, [latestSignedConsent?.treatment_place, defaultTreatmentPlace])
+  }, [resolvedPractitionerLicenseCode])
+
+  useEffect(() => {
+    if (resolvedTreatmentPlace) {
+      setTreatmentPlace((prev) => prev || resolvedTreatmentPlace)
+    }
+  }, [resolvedTreatmentPlace])
 
   const selectableTariffs = useMemo<SelectableTariffOption[]>(() => {
     if (tariffs.length > 0) {
@@ -298,7 +315,10 @@ export function ConsentAndQuotesPanel({
   )
 
   const isAutofilled = Boolean(
-    defaultIdentificationNumber || latestSignedConsent?.identification_number
+    resolvedPatientName ||
+    resolvedIdentificationNumber ||
+    resolvedPractitionerName ||
+    resolvedPractitionerLicenseCode
   )
 
   const formatError = (err?: string) =>
@@ -464,6 +484,7 @@ export function ConsentAndQuotesPanel({
                 locale === "es" ? "Nombre del Paciente" : "Patient Name"
               )}
               value={patientName}
+              disabled={isConsentAlreadySigned}
               onChange={(e) => setPatientName(e.target.value)}
               required
               className={INPUT_CLASS}
@@ -475,6 +496,7 @@ export function ConsentAndQuotesPanel({
                 locale === "es" ? "ID / DNI / Pasaporte" : "ID / DNI / Passport"
               )}
               value={identificationNumber}
+              disabled={isConsentAlreadySigned}
               onChange={(e) => setIdentificationNumber(e.target.value)}
               required
               className={INPUT_CLASS}
@@ -486,6 +508,7 @@ export function ConsentAndQuotesPanel({
                 locale === "es" ? "Nombre del Profesional" : "Practitioner Name"
               )}
               value={medicalStaffName}
+              disabled={isConsentAlreadySigned}
               onChange={(e) => setMedicalStaffName(e.target.value)}
               required
               className={INPUT_CLASS}
@@ -497,6 +520,7 @@ export function ConsentAndQuotesPanel({
                 locale === "es" ? "Licencia / Matricula" : "License / Matricula"
               )}
               value={medicalStaffLicenseCode}
+              disabled={isConsentAlreadySigned}
               onChange={(e) => setMedicalStaffLicenseCode(e.target.value)}
               required
               className={INPUT_CLASS}
@@ -509,6 +533,7 @@ export function ConsentAndQuotesPanel({
               locale === "es" ? "Lugar de Atencion" : "Treatment Place"
             )}
             value={treatmentPlace}
+            disabled={isConsentAlreadySigned}
             onChange={(e) => setTreatmentPlace(e.target.value)}
             required
             className={INPUT_CLASS + " w-full"}
@@ -516,6 +541,7 @@ export function ConsentAndQuotesPanel({
           <textarea
             rows={3}
             value={consentMainContent}
+            disabled={isConsentAlreadySigned}
             onChange={(e) => setConsentMainContent(e.target.value)}
             required
             className={INPUT_CLASS + " w-full"}

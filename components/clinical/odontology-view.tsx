@@ -1,11 +1,11 @@
+"use client"
+
 /**
  * @file odontology-view.tsx
  * @description Clinical odontology and orthodontics workspace view combining
  * legacy metadata fallback support with live FDI odontogram charting, session
  * history comparison, orthodontic diagnostics, consents, and quotes.
  */
-
-"use client"
 
 import React, {
   lazy,
@@ -31,6 +31,7 @@ import type {
 } from "@/lib/types/dental"
 import {
   getDentalRecordByPatientAction,
+  getPatientIdentificationAction,
   upsertDentalRecordAction,
 } from "@/app/actions/dental-records"
 import {
@@ -39,6 +40,7 @@ import {
   saveDentalSessionAction,
 } from "@/app/actions/dental-odontogram"
 import { listDentalQuotesByPatientAction } from "@/app/actions/dental-quotes"
+import { getLicensesByPractitionerServer } from "@/app/actions/practitioner-licenses"
 import { FdiSvgOdontogram } from "@/components/dental/fdi-svg-odontogram"
 
 const SessionComparator = lazy(() =>
@@ -117,8 +119,12 @@ export interface OdontologyViewProps {
   patientId?: string
   /** Optional patient display name for informed consents. */
   patientName?: string
+  /** Optional patient identification number (DNI / ID / Passport). */
+  patientIdentificationNumber?: string
   /** Optional practitioner display name for informed consents. */
   practitionerName?: string
+  /** Optional practitioner license / matricula code for informed consents. */
+  practitionerLicenseCode?: string
   /** Whether the active session profile can perform CRUD mutations (`false` for read-only audit). */
   canMutate?: boolean
   /** Optional locale (`en` or `es`). */
@@ -135,7 +141,9 @@ export function OdontologyView({
   notes,
   patientId,
   patientName = "Patient",
+  patientIdentificationNumber = "",
   practitionerName = "Practitioner",
+  practitionerLicenseCode = "",
   canMutate = true,
   locale = "en",
 }: OdontologyViewProps) {
@@ -157,6 +165,39 @@ export function OdontologyView({
   const [quotes, setQuotes] = useState<DentalTreatmentQuote[]>([])
   const [conditions, setConditions] = useState<DentalCondition[]>([])
   const [tariffs, setTariffs] = useState<DentalProcedureTariff[]>([])
+  const [resolvedPatientName, setResolvedPatientName] = useState<string>(
+    patientName !== "Patient" ? patientName : ""
+  )
+  const [resolvedPatientIdNumber, setResolvedPatientIdNumber] =
+    useState<string>(
+      patientIdentificationNumber ||
+        (data as { document_number?: string; identification_number?: string })
+          .document_number ||
+        (data as { document_number?: string; identification_number?: string })
+          .identification_number ||
+        ""
+    )
+  const [resolvedLicenseCode, setResolvedLicenseCode] = useState<string>(
+    practitionerLicenseCode
+  )
+
+  useEffect(() => {
+    if (patientName && patientName !== "Patient") {
+      setResolvedPatientName(patientName)
+    }
+  }, [patientName])
+
+  useEffect(() => {
+    if (patientIdentificationNumber) {
+      setResolvedPatientIdNumber(patientIdentificationNumber)
+    }
+  }, [patientIdentificationNumber])
+
+  useEffect(() => {
+    if (practitionerLicenseCode) {
+      setResolvedLicenseCode(practitionerLicenseCode)
+    }
+  }, [practitionerLicenseCode])
 
   // Active odontogram editing state
   const [dentitionType, setDentitionType] = useState<DentitionType>("PERMANENT")
@@ -188,11 +229,22 @@ export function OdontologyView({
         sessRes: Awaited<ReturnType<typeof listOdontogramSessionsAction>>
         quotesRes: Awaited<ReturnType<typeof listDentalQuotesByPatientAction>>
         catRes: Awaited<ReturnType<typeof getDentalCatalogsAction>>
+        idRes?: Awaited<ReturnType<typeof getPatientIdentificationAction>>
       },
       options?: { replaceEntries?: boolean }
     ) => {
-      const { recRes, sessRes, quotesRes, catRes } = payload
+      const { recRes, sessRes, quotesRes, catRes, idRes } = payload
 
+      if (idRes?.success && idRes.data) {
+        if (idRes.data.fullName) {
+          setResolvedPatientName((prev) => prev || idRes.data!.fullName!)
+        }
+        if (idRes.data.identificationNumber) {
+          setResolvedPatientIdNumber(
+            (prev) => prev || idRes.data!.identificationNumber!
+          )
+        }
+      }
       if (recRes.success && recRes.data) {
         setRecord(recRes.data)
       }
@@ -228,18 +280,38 @@ export function OdontologyView({
       if (!patientId) return
       setLoadingSuite(true)
       try {
-        const [recRes, sessRes, quotesRes, catRes] = await Promise.all([
+        const [recRes, sessRes, quotesRes, catRes, idRes] = await Promise.all([
           getDentalRecordByPatientAction(patientId),
           listOdontogramSessionsAction(patientId),
           listDentalQuotesByPatientAction(patientId),
           getDentalCatalogsAction("AR"),
+          getPatientIdentificationAction(patientId),
         ])
-        applySuitePayload({ recRes, sessRes, quotesRes, catRes }, options)
+        applySuitePayload(
+          { recRes, sessRes, quotesRes, catRes, idRes },
+          options
+        )
+
+        if (!practitionerLicenseCode) {
+          const pracId =
+            recRes.success && recRes.data
+              ? (recRes.data as { practitioner_id?: string | null })
+                  .practitioner_id
+              : null
+          if (pracId) {
+            const licenses = await getLicensesByPractitionerServer(pracId)
+            const activeOrVerified =
+              licenses.find((l) => l.status === "VERIFIED") ?? licenses[0]
+            if (activeOrVerified?.credential_code) {
+              setResolvedLicenseCode(String(activeOrVerified.credential_code))
+            }
+          }
+        }
       } finally {
         setLoadingSuite(false)
       }
     },
-    [patientId, applySuitePayload]
+    [patientId, practitionerLicenseCode, applySuitePayload]
   )
 
   useEffect(() => {
@@ -249,18 +321,36 @@ export function OdontologyView({
     const run = async () => {
       setLoadingSuite(true)
       try {
-        const [recRes, sessRes, quotesRes, catRes] = await Promise.all([
+        const [recRes, sessRes, quotesRes, catRes, idRes] = await Promise.all([
           getDentalRecordByPatientAction(patientId),
           listOdontogramSessionsAction(patientId),
           listDentalQuotesByPatientAction(patientId),
           getDentalCatalogsAction("AR"),
+          getPatientIdentificationAction(patientId),
         ])
 
         if (!active) return
         applySuitePayload(
-          { recRes, sessRes, quotesRes, catRes },
+          { recRes, sessRes, quotesRes, catRes, idRes },
           { replaceEntries: true }
         )
+
+        if (!practitionerLicenseCode) {
+          const pracId =
+            recRes.success && recRes.data
+              ? (recRes.data as { practitioner_id?: string | null })
+                  .practitioner_id
+              : null
+          if (pracId) {
+            const licenses = await getLicensesByPractitionerServer(pracId)
+            if (!active) return
+            const activeOrVerified =
+              licenses.find((l) => l.status === "VERIFIED") ?? licenses[0]
+            if (activeOrVerified?.credential_code) {
+              setResolvedLicenseCode(String(activeOrVerified.credential_code))
+            }
+          }
+        }
       } finally {
         if (active) {
           setLoadingSuite(false)
@@ -272,7 +362,7 @@ export function OdontologyView({
     return () => {
       active = false
     }
-  }, [patientId, applySuitePayload])
+  }, [patientId, practitionerLicenseCode, applySuitePayload])
 
   const handleSelectSurface = (toothFdi: number, surface: ToothSurface) => {
     if (!canMutate) return
@@ -752,8 +842,10 @@ export function OdontologyView({
                     <ConsentAndQuotesPanel
                       dentalRecordId={record.id}
                       patientId={patientId}
-                      defaultPatientName={patientName}
+                      defaultPatientName={resolvedPatientName || patientName}
+                      defaultIdentificationNumber={resolvedPatientIdNumber}
                       defaultPractitionerName={practitionerName}
+                      defaultPractitionerLicenseCode={resolvedLicenseCode}
                       consents={record.consents ?? []}
                       quotes={quotes}
                       tariffs={tariffs}
