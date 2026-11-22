@@ -419,7 +419,7 @@ export function InvoicesTransactionsView({
           >
             <SelectTrigger
               aria-label={t("filters.invoiceStatus")}
-              className="h-8 w-auto min-w-[140px] rounded-md bg-background text-xs"
+              className="h-8 w-auto min-w-35 rounded-md bg-background text-xs"
             >
               <SelectValue />
             </SelectTrigger>
@@ -444,7 +444,7 @@ export function InvoicesTransactionsView({
           >
             <SelectTrigger
               aria-label={t("filters.paymentStatus")}
-              className="h-8 w-auto min-w-[140px] rounded-md bg-background text-xs"
+              className="h-8 w-auto min-w-35 rounded-md bg-background text-xs"
             >
               <SelectValue />
             </SelectTrigger>
@@ -467,7 +467,7 @@ export function InvoicesTransactionsView({
             >
               <SelectTrigger
                 aria-label={t("filters.practitioner")}
-                className="h-8 w-auto min-w-[170px] rounded-md bg-background text-xs"
+                className="h-8 w-auto min-w-42.5 rounded-md bg-background text-xs"
               >
                 <SelectValue />
               </SelectTrigger>
