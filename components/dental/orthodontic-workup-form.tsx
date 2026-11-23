@@ -1,10 +1,11 @@
+"use client"
+
 /**
  * @file orthodontic-workup-form.tsx
  * @description Orthodontic diagnostic workup form covering facial & functional
- * analyses, Ricketts/McNamara cephalometrics, facial biotype/discrepancy, and VTO/APO.
+ * analyses, Ricketts/McNamara cephalometrics, facial biotype/discrepancy, and VTO/APO
+ * using shadcn/ui Card, Input, Label, Button, Badge, and Separator primitives.
  */
-
-"use client"
 
 import React, {
   useCallback,
@@ -14,6 +15,13 @@ import React, {
   useTransition,
 } from "react"
 import { useTranslations } from "next-intl"
+import { ChevronsDownUp, ChevronsUpDown, RotateCcw, Save } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Separator } from "@/components/ui/separator"
 import { upsertOrthodonticSubAnalysesAction } from "@/app/actions/dental-records"
 import type {
   DentalFacialAnalysis,
@@ -24,9 +32,6 @@ import type {
   DentalRickettsCephalogram,
   DentalVtoPlanning,
 } from "@/lib/types/dental"
-
-const FIELD_CLASS =
-  "w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 
 function evaluateTolerance(
   actual: number,
@@ -68,25 +73,33 @@ function evaluateTolerance(
 function NormStatusPill({
   actual,
   norm,
-  locale,
+  inNormLabel,
+  outOfNormLabel,
 }: {
   actual: number
   norm: string
-  locale: "en" | "es"
+  inNormLabel: string
+  outOfNormLabel: string
 }) {
   const status = evaluateTolerance(actual, norm)
   if (status === "unknown") return null
   if (status === "in-norm") {
     return (
-      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-        {locale === "es" ? "En norma" : "In norm"}
-      </span>
+      <Badge
+        variant="secondary"
+        className="h-4 rounded bg-emerald-500/15 px-1.5 py-0 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+      >
+        {inNormLabel}
+      </Badge>
     )
   }
   return (
-    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-      {locale === "es" ? "Fuera de norma" : "Outside norm"}
-    </span>
+    <Badge
+      variant="secondary"
+      className="h-4 rounded bg-amber-500/15 px-1.5 py-0 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+    >
+      {outOfNormLabel}
+    </Badge>
   )
 }
 
@@ -223,20 +236,23 @@ export function OrthodonticWorkupForm({
     msg: string
   } | null>(null)
 
-  const safeT = (
-    key: string,
-    fallback: string,
-    values?: Record<string, string | number>
-  ) => {
-    try {
-      const msg = values
-        ? tDental(key as never, values as never)
-        : tDental(key as never)
-      return typeof msg === "string" && msg.length > 0 ? msg : fallback
-    } catch {
-      return fallback
-    }
-  }
+  const safeT = useCallback(
+    (
+      key: string,
+      fallback: string,
+      values?: Record<string, string | number>
+    ) => {
+      try {
+        const msg = values
+          ? tDental(key as never, values as never)
+          : tDental(key as never)
+        return typeof msg === "string" && msg.length > 0 ? msg : fallback
+      } catch {
+        return fallback
+      }
+    },
+    [tDental]
+  )
 
   useEffect(() => {
     if (savePulse !== "saved") return
@@ -348,7 +364,7 @@ export function OrthodonticWorkupForm({
           msg: safeT(
             "workupSavedMessage",
             locale === "es"
-              ? "Estudio ortodontico guardado."
+              ? "Estudio ortodóncico guardado."
               : "Orthodontic workup saved."
           ),
         })
@@ -356,6 +372,37 @@ export function OrthodonticWorkupForm({
       }
     })
   }
+
+  const inNormLabel = safeT(
+    "normInRange",
+    locale === "es" ? "En norma" : "In norm"
+  )
+  const outOfNormLabel = safeT(
+    "normOutOfRange",
+    locale === "es" ? "Fuera de norma" : "Outside norm"
+  )
+  const maxMandDiffLabel = safeT(
+    "maxMandDiffLabel",
+    locale === "es" ? "Dif. Max-Mand" : "Max-Mand Diff"
+  )
+  const unsavedChangesLabel = safeT(
+    "unsavedChanges",
+    locale === "es" ? "Cambios sin guardar" : "Unsaved changes"
+  )
+  const hideExtendedLabel = safeT(
+    "hideExtendedMeasures",
+    locale === "es" ? "Ocultar medidas extendidas" : "Hide extended measures"
+  )
+  const showExtendedLabel = safeT(
+    "showExtendedMeasures",
+    locale === "es"
+      ? "Mostrar todas las medidas (Ricketts / McNamara / Funcional)"
+      : "Show all measures (Ricketts / McNamara / Functional)"
+  )
+  const resetLabel = safeT(
+    "resetWorkupButton",
+    locale === "es" ? "Descartar" : "Reset"
+  )
 
   const formBorderClass =
     savePulse === "saving"
@@ -374,806 +421,946 @@ export function OrthodonticWorkupForm({
       {/* Top Toolbar: Biotype Summary + Expand Toggle + Unsaved Badge */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+          <Badge
+            variant="secondary"
+            className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+          >
             {facialType.facial_biotype}
-          </span>
-          <span className="rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground tabular-nums">
+          </Badge>
+          <Badge
+            variant="outline"
+            className="rounded-md bg-muted/50 px-2.5 py-1 text-xs font-normal text-muted-foreground tabular-nums"
+          >
             VERT:{" "}
-            <strong className="text-foreground">
+            <strong className="ml-1 text-foreground">
               {Number(facialType.vert_indicator || 0).toFixed(2)}
             </strong>
-          </span>
-          <span className="rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground tabular-nums">
-            {locale === "es" ? "Dif. Max-Mand" : "Max-Mand Diff"}:{" "}
-            <strong className="text-foreground">
+          </Badge>
+          <Badge
+            variant="outline"
+            className="rounded-md bg-muted/50 px-2.5 py-1 text-xs font-normal text-muted-foreground tabular-nums"
+          >
+            {maxMandDiffLabel}:{" "}
+            <strong className="ml-1 text-foreground">
               {maxillomandibularDiff >= 0 ? "+" : ""}
               {maxillomandibularDiff.toFixed(1)} mm
             </strong>
-          </span>
-          <span className="rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground tabular-nums">
+          </Badge>
+          <Badge
+            variant="outline"
+            className="rounded-md bg-muted/50 px-2.5 py-1 text-xs font-normal text-muted-foreground tabular-nums"
+          >
             Ricketts:{" "}
-            <strong className="text-emerald-700 dark:text-emerald-300">
+            <strong className="ml-1 text-emerald-700 dark:text-emerald-300">
               {rickettsNormStats.inNorm}
             </strong>{" "}
             /{" "}
             <strong className="text-amber-700 dark:text-amber-300">
               {rickettsNormStats.outNorm}
             </strong>
-          </span>
+          </Badge>
           {isDirty && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+            <Badge
+              variant="secondary"
+              className="gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+            >
               <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-              {locale === "es" ? "Cambios sin guardar" : "Unsaved changes"}
-            </span>
+              {unsavedChangesLabel}
+            </Badge>
           )}
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={() => setShowExtendedCephs((prev) => !prev)}
-          className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="gap-1.5 rounded-lg text-xs font-medium"
         >
-          {showExtendedCephs
-            ? locale === "es"
-              ? "Ocultar medidas extendidas"
-              : "Hide extended measures"
-            : locale === "es"
-              ? "Mostrar todas las medidas (Ricketts / McNamara / Funcional)"
-              : "Show all measures (Ricketts / McNamara / Functional)"}
-        </button>
+          {showExtendedCephs ? (
+            <>
+              <ChevronsDownUp className="h-3.5 w-3.5" aria-hidden />
+              <span>{hideExtendedLabel}</span>
+            </>
+          ) : (
+            <>
+              <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden />
+              <span>{showExtendedLabel}</span>
+            </>
+          )}
+        </Button>
       </div>
 
       {/* Row 1: Facial & Functional + Discrepancy & VTO/APO */}
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-3 rounded-lg border border-t-2 border-border border-t-indigo-500 bg-background/50 p-4">
-          <h4 className="text-sm font-semibold text-foreground">
-            {safeT(
-              "facialFunctionalTitle",
-              locale === "es"
-                ? "Analisis Facial y Funcional"
-                : "Facial & Functional Analysis"
-            )}
-          </h4>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "facialPatternLabel",
-                  locale === "es" ? "Patron Facial" : "Facial Pattern"
-                )}
-              </span>
-              <input
-                type="text"
-                value={facial.facial_pattern ?? ""}
-                onChange={(e) => {
-                  markDirty()
-                  setFacial({ ...facial, facial_pattern: e.target.value })
-                }}
-                className={FIELD_CLASS}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "facialProfileLabel",
-                  locale === "es" ? "Perfil Facial" : "Facial Profile"
-                )}
-              </span>
-              <input
-                type="text"
-                value={facial.facial_profile ?? ""}
-                onChange={(e) => {
-                  markDirty()
-                  setFacial({ ...facial, facial_profile: e.target.value })
-                }}
-                className={FIELD_CLASS}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "respirationLabel",
-                  locale === "es" ? "Respiracion" : "Respiration"
-                )}
-              </span>
-              <input
-                type="text"
-                value={functional.respiration ?? ""}
-                onChange={(e) => {
-                  markDirty()
-                  setFunctional({ ...functional, respiration: e.target.value })
-                }}
-                className={FIELD_CLASS}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "swallowingLabel",
-                  locale === "es" ? "Deglucion" : "Swallowing"
-                )}
-              </span>
-              <input
-                type="text"
-                value={functional.swallowing ?? ""}
-                onChange={(e) => {
-                  markDirty()
-                  setFunctional({ ...functional, swallowing: e.target.value })
-                }}
-                className={FIELD_CLASS}
-              />
-            </label>
-          </div>
-
-          {showExtendedCephs && (
-            <div className="grid grid-cols-2 gap-3 border-t border-border/60 pt-3 text-sm">
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {locale === "es" ? "Labios en reposo" : "Lips at Rest"}
-                </span>
-                <input
+        <Card className="border-t-2 border-t-indigo-500 bg-background/50 shadow-2xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-semibold text-foreground">
+              {safeT(
+                "facialFunctionalTitle",
+                locale === "es"
+                  ? "Análisis Facial y Funcional"
+                  : "Facial & Functional Analysis"
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "facialPatternLabel",
+                    locale === "es" ? "Patrón Facial" : "Facial Pattern"
+                  )}
+                </Label>
+                <Input
                   type="text"
-                  value={facial.lips_at_rest ?? ""}
+                  value={facial.facial_pattern ?? ""}
                   onChange={(e) => {
                     markDirty()
-                    setFacial({ ...facial, lips_at_rest: e.target.value })
+                    setFacial({ ...facial, facial_pattern: e.target.value })
                   }}
-                  className={FIELD_CLASS}
+                  className="h-8 bg-background text-sm"
                 />
-              </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {locale === "es" ? "Actividad lingual" : "Lingual Activity"}
-                </span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "facialProfileLabel",
+                    locale === "es" ? "Perfil Facial" : "Facial Profile"
+                  )}
+                </Label>
+                <Input
                   type="text"
-                  value={functional.lingual_activity ?? ""}
+                  value={facial.facial_profile ?? ""}
+                  onChange={(e) => {
+                    markDirty()
+                    setFacial({ ...facial, facial_profile: e.target.value })
+                  }}
+                  className="h-8 bg-background text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "respirationLabel",
+                    locale === "es" ? "Respiración" : "Respiration"
+                  )}
+                </Label>
+                <Input
+                  type="text"
+                  value={functional.respiration ?? ""}
                   onChange={(e) => {
                     markDirty()
                     setFunctional({
                       ...functional,
-                      lingual_activity: e.target.value,
+                      respiration: e.target.value,
                     })
                   }}
-                  className={FIELD_CLASS}
+                  className="h-8 bg-background text-sm"
                 />
-              </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {locale === "es" ? "Habito de succion" : "Sucking Habit"}
-                </span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "swallowingLabel",
+                    locale === "es" ? "Deglución" : "Swallowing"
+                  )}
+                </Label>
+                <Input
                   type="text"
-                  value={functional.sucking_habit ?? ""}
+                  value={functional.swallowing ?? ""}
                   onChange={(e) => {
                     markDirty()
-                    setFunctional({
-                      ...functional,
-                      sucking_habit: e.target.value,
-                    })
+                    setFunctional({ ...functional, swallowing: e.target.value })
                   }}
-                  className={FIELD_CLASS}
+                  className="h-8 bg-background text-sm"
                 />
-              </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {locale === "es" ? "Notas funcionales" : "Functional Notes"}
-                </span>
-                <input
-                  type="text"
-                  value={functional.notes ?? ""}
-                  onChange={(e) => {
-                    markDirty()
-                    setFunctional({ ...functional, notes: e.target.value })
-                  }}
-                  className={FIELD_CLASS}
-                />
-              </label>
+              </div>
             </div>
-          )}
-        </div>
 
-        <div className="space-y-3 rounded-lg border border-t-2 border-border border-t-amber-500 bg-background/50 p-4">
-          <h4 className="text-sm font-semibold text-foreground">
-            {safeT(
-              "discrepancyVtoTitle",
-              locale === "es"
-                ? "Discrepancia y VTO / APO"
-                : "Discrepancy & VTO / APO"
+            {showExtendedCephs && (
+              <>
+                <Separator />
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {safeT(
+                        "lipsAtRestLabel",
+                        locale === "es" ? "Labios en reposo" : "Lips at Rest"
+                      )}
+                    </Label>
+                    <Input
+                      type="text"
+                      value={facial.lips_at_rest ?? ""}
+                      onChange={(e) => {
+                        markDirty()
+                        setFacial({ ...facial, lips_at_rest: e.target.value })
+                      }}
+                      className="h-8 bg-background text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {safeT(
+                        "lingualActivityLabel",
+                        locale === "es"
+                          ? "Actividad lingual"
+                          : "Lingual Activity"
+                      )}
+                    </Label>
+                    <Input
+                      type="text"
+                      value={functional.lingual_activity ?? ""}
+                      onChange={(e) => {
+                        markDirty()
+                        setFunctional({
+                          ...functional,
+                          lingual_activity: e.target.value,
+                        })
+                      }}
+                      className="h-8 bg-background text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {safeT(
+                        "suckingHabitLabel",
+                        locale === "es" ? "Hábito de succión" : "Sucking Habit"
+                      )}
+                    </Label>
+                    <Input
+                      type="text"
+                      value={functional.sucking_habit ?? ""}
+                      onChange={(e) => {
+                        markDirty()
+                        setFunctional({
+                          ...functional,
+                          sucking_habit: e.target.value,
+                        })
+                      }}
+                      className="h-8 bg-background text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {safeT(
+                        "functionalNotesLabel",
+                        locale === "es"
+                          ? "Notas funcionales"
+                          : "Functional Notes"
+                      )}
+                    </Label>
+                    <Input
+                      type="text"
+                      value={functional.notes ?? ""}
+                      onChange={(e) => {
+                        markDirty()
+                        setFunctional({ ...functional, notes: e.target.value })
+                      }}
+                      className="h-8 bg-background text-sm"
+                    />
+                  </div>
+                </div>
+              </>
             )}
-          </h4>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "dentalDiscrepancyLabel",
-                  locale === "es"
-                    ? "Discrepancia Dentaria"
-                    : "Dental Discrepancy"
-                )}
-              </span>
-              <input
-                type="number"
-                step="0.1"
-                value={facialType.dental_discrepancy}
-                onChange={(e) => {
-                  markDirty()
-                  setFacialType({
-                    ...facialType,
-                    dental_discrepancy: Number(e.target.value),
-                  })
-                }}
-                className={FIELD_CLASS + " tabular-nums"}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "nanceFreeSpaceLabel",
-                  locale === "es"
-                    ? "Espacio Libre de Nance"
-                    : "Nance Free Space"
-                )}
-              </span>
-              <input
-                type="number"
-                step="0.1"
-                value={facialType.nance_free_space}
-                onChange={(e) => {
-                  markDirty()
-                  setFacialType({
-                    ...facialType,
-                    nance_free_space: Number(e.target.value),
-                  })
-                }}
-                className={FIELD_CLASS + " tabular-nums"}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "cephDiscrepancyLabel",
-                  locale === "es"
-                    ? "Discrepancia Cefalometrica"
-                    : "Ceph Discrepancy"
-                )}
-              </span>
-              <input
-                type="number"
-                step="0.1"
-                value={facialType.cephalometric_discrepancy}
-                onChange={(e) => {
-                  markDirty()
-                  setFacialType({
-                    ...facialType,
-                    cephalometric_discrepancy: Number(e.target.value),
-                  })
-                }}
-                className={FIELD_CLASS + " tabular-nums"}
-              />
-            </label>
-            <div className="flex flex-col justify-end rounded-md border border-border/70 bg-muted/50 px-3 py-1.5">
-              <span className="text-[11px] text-muted-foreground">
-                {safeT(
-                  "totalDiscrepancyLabel",
-                  locale === "es" ? "Discrepancia Total" : "Total Discrepancy"
-                )}
-              </span>
-              <span
-                className={`text-sm font-bold tabular-nums ${
-                  computedTotalDiscrepancy < 0
-                    ? "text-rose-600 dark:text-rose-400"
-                    : "text-emerald-700 dark:text-emerald-300"
-                }`}
-              >
-                {computedTotalDiscrepancy.toFixed(2)} mm
-              </span>
-            </div>
-          </div>
+          </CardContent>
+        </Card>
 
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "vtoFacialAxisLabel",
-                  locale === "es" ? "Eje Facial VTO" : "VTO Facial Axis"
-                )}
-              </span>
-              <input
-                type="text"
-                value={vtoPlanning.vto_facial_axis ?? ""}
-                onChange={(e) => {
-                  markDirty()
-                  setVtoPlanning({
-                    ...vtoPlanning,
-                    vto_facial_axis: e.target.value,
-                  })
-                }}
-                className={FIELD_CLASS}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "apoNetLabel",
-                  locale === "es" ? "APO Neto (mm)" : "APO Net (mm)"
-                )}
-              </span>
-              <input
-                type="number"
-                step="0.1"
-                value={vtoPlanning.apo_net}
-                onChange={(e) => {
-                  markDirty()
-                  setVtoPlanning({
-                    ...vtoPlanning,
-                    apo_net: Number(e.target.value),
-                  })
-                }}
-                className={FIELD_CLASS + " tabular-nums"}
-              />
-            </label>
-          </div>
-
-          {showExtendedCephs && (
-            <div className="grid grid-cols-2 gap-3 border-t border-border/60 pt-3 text-sm">
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {locale === "es" ? "Biotipo facial" : "Facial Biotype"}
-                </span>
-                <input
-                  type="text"
-                  value={facialType.facial_biotype ?? ""}
-                  onChange={(e) => {
-                    markDirty()
-                    setFacialType({
-                      ...facialType,
-                      facial_biotype: e.target.value,
-                    })
-                  }}
-                  className={FIELD_CLASS}
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {locale === "es" ? "Indicador VERT" : "VERT Indicator"}
-                </span>
-                <input
+        <Card className="border-t-2 border-t-amber-500 bg-background/50 shadow-2xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-semibold text-foreground">
+              {safeT(
+                "discrepancyVtoTitle",
+                locale === "es"
+                  ? "Discrepancia y VTO / APO"
+                  : "Discrepancy & VTO / APO"
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "dentalDiscrepancyLabel",
+                    locale === "es"
+                      ? "Discrepancia Dentaria"
+                      : "Dental Discrepancy"
+                  )}
+                </Label>
+                <Input
                   type="number"
-                  step="0.01"
-                  value={facialType.vert_indicator}
+                  step="0.1"
+                  value={facialType.dental_discrepancy}
                   onChange={(e) => {
                     markDirty()
                     setFacialType({
                       ...facialType,
-                      vert_indicator: Number(e.target.value),
+                      dental_discrepancy: Number(e.target.value),
                     })
                   }}
-                  className={FIELD_CLASS + " tabular-nums"}
+                  className="h-8 bg-background text-sm tabular-nums"
                 />
-              </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {locale === "es" ? "Convexidad VTO" : "VTO Convexity"}
-                </span>
-                <input
-                  type="text"
-                  value={vtoPlanning.vto_facial_convexity ?? ""}
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "nanceFreeSpaceLabel",
+                    locale === "es"
+                      ? "Espacio Libre de Nance"
+                      : "Nance Free Space"
+                  )}
+                </Label>
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={facialType.nance_free_space}
                   onChange={(e) => {
                     markDirty()
-                    setVtoPlanning({
-                      ...vtoPlanning,
-                      vto_facial_convexity: e.target.value,
+                    setFacialType({
+                      ...facialType,
+                      nance_free_space: Number(e.target.value),
                     })
                   }}
-                  className={FIELD_CLASS}
+                  className="h-8 bg-background text-sm tabular-nums"
                 />
-              </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {locale === "es"
-                    ? "Labio inf. plano E VTO"
-                    : "VTO Lower Lip E-Plane"}
-                </span>
-                <input
-                  type="text"
-                  value={vtoPlanning.vto_lower_lip_e_plane ?? ""}
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "cephDiscrepancyLabel",
+                    locale === "es"
+                      ? "Discrepancia Cefalométrica"
+                      : "Ceph Discrepancy"
+                  )}
+                </Label>
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={facialType.cephalometric_discrepancy}
                   onChange={(e) => {
                     markDirty()
-                    setVtoPlanning({
-                      ...vtoPlanning,
-                      vto_lower_lip_e_plane: e.target.value,
+                    setFacialType({
+                      ...facialType,
+                      cephalometric_discrepancy: Number(e.target.value),
                     })
                   }}
-                  className={FIELD_CLASS}
+                  className="h-8 bg-background text-sm tabular-nums"
                 />
-              </label>
+              </div>
+              <div className="flex flex-col justify-end rounded-md border border-border/70 bg-muted/50 px-3 py-1.5">
+                <span className="text-[11px] text-muted-foreground">
+                  {safeT(
+                    "totalDiscrepancyLabel",
+                    locale === "es" ? "Discrepancia Total" : "Total Discrepancy"
+                  )}
+                </span>
+                <span
+                  className={`text-sm font-bold tabular-nums ${
+                    computedTotalDiscrepancy < 0
+                      ? "text-rose-600 dark:text-rose-400"
+                      : "text-emerald-700 dark:text-emerald-300"
+                  }`}
+                >
+                  {computedTotalDiscrepancy.toFixed(2)} mm
+                </span>
+              </div>
             </div>
-          )}
-        </div>
+
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "vtoFacialAxisLabel",
+                    locale === "es" ? "Eje Facial VTO" : "VTO Facial Axis"
+                  )}
+                </Label>
+                <Input
+                  type="text"
+                  value={vtoPlanning.vto_facial_axis ?? ""}
+                  onChange={(e) => {
+                    markDirty()
+                    setVtoPlanning({
+                      ...vtoPlanning,
+                      vto_facial_axis: e.target.value,
+                    })
+                  }}
+                  className="h-8 bg-background text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "apoNetLabel",
+                    locale === "es" ? "APO Neto (mm)" : "APO Net (mm)"
+                  )}
+                </Label>
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={vtoPlanning.apo_net}
+                  onChange={(e) => {
+                    markDirty()
+                    setVtoPlanning({
+                      ...vtoPlanning,
+                      apo_net: Number(e.target.value),
+                    })
+                  }}
+                  className="h-8 bg-background text-sm tabular-nums"
+                />
+              </div>
+            </div>
+
+            {showExtendedCephs && (
+              <>
+                <Separator />
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {safeT(
+                        "facialBiotypeLabel",
+                        locale === "es" ? "Biotipo facial" : "Facial Biotype"
+                      )}
+                    </Label>
+                    <Input
+                      type="text"
+                      value={facialType.facial_biotype ?? ""}
+                      onChange={(e) => {
+                        markDirty()
+                        setFacialType({
+                          ...facialType,
+                          facial_biotype: e.target.value,
+                        })
+                      }}
+                      className="h-8 bg-background text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {safeT(
+                        "vertIndicatorLabel",
+                        locale === "es" ? "Indicador VERT" : "VERT Indicator"
+                      )}
+                    </Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={facialType.vert_indicator}
+                      onChange={(e) => {
+                        markDirty()
+                        setFacialType({
+                          ...facialType,
+                          vert_indicator: Number(e.target.value),
+                        })
+                      }}
+                      className="h-8 bg-background text-sm tabular-nums"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {safeT(
+                        "vtoConvexityLabel",
+                        locale === "es" ? "Convexidad VTO" : "VTO Convexity"
+                      )}
+                    </Label>
+                    <Input
+                      type="text"
+                      value={vtoPlanning.vto_facial_convexity ?? ""}
+                      onChange={(e) => {
+                        markDirty()
+                        setVtoPlanning({
+                          ...vtoPlanning,
+                          vto_facial_convexity: e.target.value,
+                        })
+                      }}
+                      className="h-8 bg-background text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {safeT(
+                        "vtoLowerLipEPlaneLabel",
+                        locale === "es"
+                          ? "Labio inf. plano E VTO"
+                          : "VTO Lower Lip E-Plane"
+                      )}
+                    </Label>
+                    <Input
+                      type="text"
+                      value={vtoPlanning.vto_lower_lip_e_plane ?? ""}
+                      onChange={(e) => {
+                        markDirty()
+                        setVtoPlanning({
+                          ...vtoPlanning,
+                          vto_lower_lip_e_plane: e.target.value,
+                        })
+                      }}
+                      className="h-8 bg-background text-sm"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Row 2: Ricketts & McNamara */}
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-3 rounded-lg border border-t-2 border-border border-t-sky-500 bg-background/50 p-4">
-          <h4 className="text-sm font-semibold text-foreground">
-            {safeT(
-              "rickettsTitle",
-              locale === "es"
-                ? "Cefalograma de Ricketts (Valores Reales)"
-                : "Ricketts Cephalogram (Actuals)"
-            )}
-          </h4>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <label className="space-y-1">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {safeT(
-                    "rickettsFacialAxisLabel",
-                    locale === "es"
-                      ? `Eje Facial (${ricketts.lj_facial_axis_norm})`
-                      : `Facial Axis (${ricketts.lj_facial_axis_norm})`,
-                    { norm: ricketts.lj_facial_axis_norm }
-                  )}
-                </span>
-                <NormStatusPill
-                  actual={ricketts.lj_facial_axis_actual}
-                  norm={ricketts.lj_facial_axis_norm}
-                  locale={locale}
+        <Card className="border-t-2 border-t-sky-500 bg-background/50 shadow-2xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-semibold text-foreground">
+              {safeT(
+                "rickettsTitle",
+                locale === "es"
+                  ? "Cefalograma de Ricketts (Valores Reales)"
+                  : "Ricketts Cephalogram (Actuals)"
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <Label className="text-xs font-medium text-muted-foreground">
+                    {safeT(
+                      "rickettsFacialAxisLabel",
+                      locale === "es"
+                        ? `Eje Facial (${ricketts.lj_facial_axis_norm})`
+                        : `Facial Axis (${ricketts.lj_facial_axis_norm})`,
+                      { norm: ricketts.lj_facial_axis_norm }
+                    )}
+                  </Label>
+                  <NormStatusPill
+                    actual={ricketts.lj_facial_axis_actual}
+                    norm={ricketts.lj_facial_axis_norm}
+                    inNormLabel={inNormLabel}
+                    outOfNormLabel={outOfNormLabel}
+                  />
+                </div>
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={ricketts.lj_facial_axis_actual}
+                  onChange={(e) => {
+                    markDirty()
+                    setRicketts({
+                      ...ricketts,
+                      lj_facial_axis_actual: Number(e.target.value),
+                    })
+                  }}
+                  className="h-8 bg-background text-sm tabular-nums"
                 />
               </div>
-              <input
-                type="number"
-                step="0.1"
-                value={ricketts.lj_facial_axis_actual}
-                onChange={(e) => {
-                  markDirty()
-                  setRicketts({
-                    ...ricketts,
-                    lj_facial_axis_actual: Number(e.target.value),
-                  })
-                }}
-                className={FIELD_CLASS + " tabular-nums"}
-              />
-            </label>
 
-            <label className="space-y-1">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {safeT(
-                    "rickettsInterincisalLabel",
-                    locale === "es"
-                      ? `Interincisivo (${ricketts.angle_interincisal_norm})`
-                      : `Interincisal (${ricketts.angle_interincisal_norm})`,
-                    { norm: ricketts.angle_interincisal_norm }
-                  )}
-                </span>
-                <NormStatusPill
-                  actual={ricketts.angle_interincisal_actual}
-                  norm={ricketts.angle_interincisal_norm}
-                  locale={locale}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <Label className="text-xs font-medium text-muted-foreground">
+                    {safeT(
+                      "rickettsInterincisalLabel",
+                      locale === "es"
+                        ? `Interincisivo (${ricketts.angle_interincisal_norm})`
+                        : `Interincisal (${ricketts.angle_interincisal_norm})`,
+                      { norm: ricketts.angle_interincisal_norm }
+                    )}
+                  </Label>
+                  <NormStatusPill
+                    actual={ricketts.angle_interincisal_actual}
+                    norm={ricketts.angle_interincisal_norm}
+                    inNormLabel={inNormLabel}
+                    outOfNormLabel={outOfNormLabel}
+                  />
+                </div>
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={ricketts.angle_interincisal_actual}
+                  onChange={(e) => {
+                    markDirty()
+                    setRicketts({
+                      ...ricketts,
+                      angle_interincisal_actual: Number(e.target.value),
+                    })
+                  }}
+                  className="h-8 bg-background text-sm tabular-nums"
                 />
               </div>
-              <input
-                type="number"
-                step="0.1"
-                value={ricketts.angle_interincisal_actual}
-                onChange={(e) => {
-                  markDirty()
-                  setRicketts({
-                    ...ricketts,
-                    angle_interincisal_actual: Number(e.target.value),
-                  })
-                }}
-                className={FIELD_CLASS + " tabular-nums"}
-              />
-            </label>
-          </div>
-
-          {showExtendedCephs && (
-            <div className="grid grid-cols-2 gap-3 border-t border-border/60 pt-3 text-sm">
-              <label className="space-y-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Prof. Facial ({ricketts.lj_facial_profile_norm})
-                  </span>
-                  <NormStatusPill
-                    actual={ricketts.lj_facial_profile_actual}
-                    norm={ricketts.lj_facial_profile_norm}
-                    locale={locale}
-                  />
-                </div>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={ricketts.lj_facial_profile_actual}
-                  onChange={(e) => {
-                    markDirty()
-                    setRicketts({
-                      ...ricketts,
-                      lj_facial_profile_actual: Number(e.target.value),
-                    })
-                  }}
-                  className={FIELD_CLASS + " tabular-nums"}
-                />
-              </label>
-
-              <label className="space-y-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Plano Mand. ({ricketts.lj_mandibular_plane_norm})
-                  </span>
-                  <NormStatusPill
-                    actual={ricketts.lj_mandibular_plane_actual}
-                    norm={ricketts.lj_mandibular_plane_norm}
-                    locale={locale}
-                  />
-                </div>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={ricketts.lj_mandibular_plane_actual}
-                  onChange={(e) => {
-                    markDirty()
-                    setRicketts({
-                      ...ricketts,
-                      lj_mandibular_plane_actual: Number(e.target.value),
-                    })
-                  }}
-                  className={FIELD_CLASS + " tabular-nums"}
-                />
-              </label>
-
-              <label className="space-y-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Altura Facial Inf. ({ricketts.lj_inferior_face_height_norm})
-                  </span>
-                  <NormStatusPill
-                    actual={ricketts.lj_inferior_face_height_actual}
-                    norm={ricketts.lj_inferior_face_height_norm}
-                    locale={locale}
-                  />
-                </div>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={ricketts.lj_inferior_face_height_actual}
-                  onChange={(e) => {
-                    markDirty()
-                    setRicketts({
-                      ...ricketts,
-                      lj_inferior_face_height_actual: Number(e.target.value),
-                    })
-                  }}
-                  className={FIELD_CLASS + " tabular-nums"}
-                />
-              </label>
-
-              <label className="space-y-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Arco Mand. ({ricketts.lj_mandibular_arc_norm})
-                  </span>
-                  <NormStatusPill
-                    actual={ricketts.lj_mandibular_arc_actual}
-                    norm={ricketts.lj_mandibular_arc_norm}
-                    locale={locale}
-                  />
-                </div>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={ricketts.lj_mandibular_arc_actual}
-                  onChange={(e) => {
-                    markDirty()
-                    setRicketts({
-                      ...ricketts,
-                      lj_mandibular_arc_actual: Number(e.target.value),
-                    })
-                  }}
-                  className={FIELD_CLASS + " tabular-nums"}
-                />
-              </label>
-
-              <label className="space-y-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Convexidad ({ricketts.uj_facial_convexity_norm})
-                  </span>
-                  <NormStatusPill
-                    actual={ricketts.uj_facial_convexity_actual}
-                    norm={ricketts.uj_facial_convexity_norm}
-                    locale={locale}
-                  />
-                </div>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={ricketts.uj_facial_convexity_actual}
-                  onChange={(e) => {
-                    markDirty()
-                    setRicketts({
-                      ...ricketts,
-                      uj_facial_convexity_actual: Number(e.target.value),
-                    })
-                  }}
-                  className={FIELD_CLASS + " tabular-nums"}
-                />
-              </label>
-
-              <label className="space-y-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    1er Molar-PTV ({ricketts.first_molar_upper_ptv_norm})
-                  </span>
-                </div>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={ricketts.first_molar_upper_ptv_actual}
-                  onChange={(e) => {
-                    markDirty()
-                    setRicketts({
-                      ...ricketts,
-                      first_molar_upper_ptv_actual: Number(e.target.value),
-                    })
-                  }}
-                  className={FIELD_CLASS + " tabular-nums"}
-                />
-              </label>
             </div>
-          )}
-        </div>
 
-        <div className="space-y-3 rounded-lg border border-t-2 border-border border-t-teal-500 bg-background/50 p-4">
-          <h4 className="text-sm font-semibold text-foreground">
-            {safeT(
-              "mcnamaraTitle",
-              locale === "es"
-                ? "Analisis Esqueletal de McNamara"
-                : "McNamara Skeletal Analysis"
+            {showExtendedCephs && (
+              <>
+                <Separator />
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {safeT(
+                          "rickettsFacialProfileLabel",
+                          locale === "es"
+                            ? `Prof. Facial (${ricketts.lj_facial_profile_norm})`
+                            : `Facial Prof. (${ricketts.lj_facial_profile_norm})`,
+                          { norm: ricketts.lj_facial_profile_norm }
+                        )}
+                      </Label>
+                      <NormStatusPill
+                        actual={ricketts.lj_facial_profile_actual}
+                        norm={ricketts.lj_facial_profile_norm}
+                        inNormLabel={inNormLabel}
+                        outOfNormLabel={outOfNormLabel}
+                      />
+                    </div>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={ricketts.lj_facial_profile_actual}
+                      onChange={(e) => {
+                        markDirty()
+                        setRicketts({
+                          ...ricketts,
+                          lj_facial_profile_actual: Number(e.target.value),
+                        })
+                      }}
+                      className="h-8 bg-background text-sm tabular-nums"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {safeT(
+                          "rickettsMandibularPlaneLabel",
+                          locale === "es"
+                            ? `Plano Mand. (${ricketts.lj_mandibular_plane_norm})`
+                            : `Mand. Plane (${ricketts.lj_mandibular_plane_norm})`,
+                          { norm: ricketts.lj_mandibular_plane_norm }
+                        )}
+                      </Label>
+                      <NormStatusPill
+                        actual={ricketts.lj_mandibular_plane_actual}
+                        norm={ricketts.lj_mandibular_plane_norm}
+                        inNormLabel={inNormLabel}
+                        outOfNormLabel={outOfNormLabel}
+                      />
+                    </div>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={ricketts.lj_mandibular_plane_actual}
+                      onChange={(e) => {
+                        markDirty()
+                        setRicketts({
+                          ...ricketts,
+                          lj_mandibular_plane_actual: Number(e.target.value),
+                        })
+                      }}
+                      className="h-8 bg-background text-sm tabular-nums"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {safeT(
+                          "rickettsLowerFaceHeightLabel",
+                          locale === "es"
+                            ? `Altura Facial Inf. (${ricketts.lj_inferior_face_height_norm})`
+                            : `Lower Face Ht. (${ricketts.lj_inferior_face_height_norm})`,
+                          { norm: ricketts.lj_inferior_face_height_norm }
+                        )}
+                      </Label>
+                      <NormStatusPill
+                        actual={ricketts.lj_inferior_face_height_actual}
+                        norm={ricketts.lj_inferior_face_height_norm}
+                        inNormLabel={inNormLabel}
+                        outOfNormLabel={outOfNormLabel}
+                      />
+                    </div>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={ricketts.lj_inferior_face_height_actual}
+                      onChange={(e) => {
+                        markDirty()
+                        setRicketts({
+                          ...ricketts,
+                          lj_inferior_face_height_actual: Number(
+                            e.target.value
+                          ),
+                        })
+                      }}
+                      className="h-8 bg-background text-sm tabular-nums"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {safeT(
+                          "rickettsMandibularArcLabel",
+                          locale === "es"
+                            ? `Arco Mand. (${ricketts.lj_mandibular_arc_norm})`
+                            : `Mand. Arc (${ricketts.lj_mandibular_arc_norm})`,
+                          { norm: ricketts.lj_mandibular_arc_norm }
+                        )}
+                      </Label>
+                      <NormStatusPill
+                        actual={ricketts.lj_mandibular_arc_actual}
+                        norm={ricketts.lj_mandibular_arc_norm}
+                        inNormLabel={inNormLabel}
+                        outOfNormLabel={outOfNormLabel}
+                      />
+                    </div>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={ricketts.lj_mandibular_arc_actual}
+                      onChange={(e) => {
+                        markDirty()
+                        setRicketts({
+                          ...ricketts,
+                          lj_mandibular_arc_actual: Number(e.target.value),
+                        })
+                      }}
+                      className="h-8 bg-background text-sm tabular-nums"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {safeT(
+                          "rickettsConvexityLabel",
+                          locale === "es"
+                            ? `Convexidad (${ricketts.uj_facial_convexity_norm})`
+                            : `Convexity (${ricketts.uj_facial_convexity_norm})`,
+                          { norm: ricketts.uj_facial_convexity_norm }
+                        )}
+                      </Label>
+                      <NormStatusPill
+                        actual={ricketts.uj_facial_convexity_actual}
+                        norm={ricketts.uj_facial_convexity_norm}
+                        inNormLabel={inNormLabel}
+                        outOfNormLabel={outOfNormLabel}
+                      />
+                    </div>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={ricketts.uj_facial_convexity_actual}
+                      onChange={(e) => {
+                        markDirty()
+                        setRicketts({
+                          ...ricketts,
+                          uj_facial_convexity_actual: Number(e.target.value),
+                        })
+                      }}
+                      className="h-8 bg-background text-sm tabular-nums"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {safeT(
+                        "rickettsUpperMolarPtvLabel",
+                        locale === "es"
+                          ? `1er Molar-PTV (${ricketts.first_molar_upper_ptv_norm})`
+                          : `1st Molar-PTV (${ricketts.first_molar_upper_ptv_norm})`,
+                        { norm: ricketts.first_molar_upper_ptv_norm }
+                      )}
+                    </Label>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={ricketts.first_molar_upper_ptv_actual}
+                      onChange={(e) => {
+                        markDirty()
+                        setRicketts({
+                          ...ricketts,
+                          first_molar_upper_ptv_actual: Number(e.target.value),
+                        })
+                      }}
+                      className="h-8 bg-background text-sm tabular-nums"
+                    />
+                  </div>
+                </div>
+              </>
             )}
-          </h4>
-          <div className="grid grid-cols-3 gap-3 text-sm">
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "mcnamaraMaxillaryLabel",
-                  locale === "es" ? "Maxilar (mm)" : "Maxillary (mm)"
-                )}
-              </span>
-              <input
-                type="number"
-                step="0.1"
-                value={mcnamara.maxillary_length}
-                onChange={(e) => {
-                  markDirty()
-                  setMcnamara({
-                    ...mcnamara,
-                    maxillary_length: Number(e.target.value),
-                  })
-                }}
-                className={FIELD_CLASS + " tabular-nums"}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "mcnamaraMandibularLabel",
-                  locale === "es" ? "Mandibular (mm)" : "Mandibular (mm)"
-                )}
-              </span>
-              <input
-                type="number"
-                step="0.1"
-                value={mcnamara.mandibular_length}
-                onChange={(e) => {
-                  markDirty()
-                  setMcnamara({
-                    ...mcnamara,
-                    mandibular_length: Number(e.target.value),
-                  })
-                }}
-                className={FIELD_CLASS + " tabular-nums"}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {safeT(
-                  "mcnamaraHeightLabel",
-                  locale === "es" ? "Altura (mm)" : "Height (mm)"
-                )}
-              </span>
-              <input
-                type="number"
-                step="0.1"
-                value={mcnamara.height}
-                onChange={(e) => {
-                  markDirty()
-                  setMcnamara({ ...mcnamara, height: Number(e.target.value) })
-                }}
-                className={FIELD_CLASS + " tabular-nums"}
-              />
-            </label>
-          </div>
+          </CardContent>
+        </Card>
 
-          {showExtendedCephs && (
-            <div className="grid grid-cols-2 gap-3 border-t border-border/60 pt-3 text-sm">
-              <label className="space-y-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Vertical A ({mcnamara.vertical_a_norm})
-                  </span>
-                  <NormStatusPill
-                    actual={mcnamara.vertical_a_actual}
-                    norm={mcnamara.vertical_a_norm}
-                    locale={locale}
-                  />
-                </div>
-                <input
+        <Card className="border-t-2 border-t-teal-500 bg-background/50 shadow-2xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-semibold text-foreground">
+              {safeT(
+                "mcnamaraTitle",
+                locale === "es"
+                  ? "Análisis Esqueletal de McNamara"
+                  : "McNamara Skeletal Analysis"
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-3 gap-3 text-sm">
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "mcnamaraMaxillaryLabel",
+                    locale === "es" ? "Maxilar (mm)" : "Maxillary (mm)"
+                  )}
+                </Label>
+                <Input
                   type="number"
                   step="0.1"
-                  value={mcnamara.vertical_a_actual}
+                  value={mcnamara.maxillary_length}
                   onChange={(e) => {
                     markDirty()
                     setMcnamara({
                       ...mcnamara,
-                      vertical_a_actual: Number(e.target.value),
+                      maxillary_length: Number(e.target.value),
                     })
                   }}
-                  className={FIELD_CLASS + " tabular-nums"}
+                  className="h-8 bg-background text-sm tabular-nums"
                 />
-              </label>
-
-              <label className="space-y-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Vertical Po ({mcnamara.vertical_po_norm})
-                  </span>
-                  <NormStatusPill
-                    actual={mcnamara.vertical_po_actual}
-                    norm={mcnamara.vertical_po_norm}
-                    locale={locale}
-                  />
-                </div>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "mcnamaraMandibularLabel",
+                    locale === "es" ? "Mandibular (mm)" : "Mandibular (mm)"
+                  )}
+                </Label>
+                <Input
                   type="number"
                   step="0.1"
-                  value={mcnamara.vertical_po_actual}
+                  value={mcnamara.mandibular_length}
                   onChange={(e) => {
                     markDirty()
                     setMcnamara({
                       ...mcnamara,
-                      vertical_po_actual: Number(e.target.value),
+                      mandibular_length: Number(e.target.value),
                     })
                   }}
-                  className={FIELD_CLASS + " tabular-nums"}
+                  className="h-8 bg-background text-sm tabular-nums"
                 />
-              </label>
-
-              <label className="col-span-2 space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {locale === "es"
-                    ? "Sintesis esqueletal"
-                    : "Skeletal Synthesis"}
-                </span>
-                <input
-                  type="text"
-                  value={mcnamara.skeletal_analysis ?? ""}
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {safeT(
+                    "mcnamaraHeightLabel",
+                    locale === "es" ? "Altura (mm)" : "Height (mm)"
+                  )}
+                </Label>
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={mcnamara.height}
                   onChange={(e) => {
                     markDirty()
-                    setMcnamara({
-                      ...mcnamara,
-                      skeletal_analysis: e.target.value,
-                    })
+                    setMcnamara({ ...mcnamara, height: Number(e.target.value) })
                   }}
-                  className={FIELD_CLASS}
+                  className="h-8 bg-background text-sm tabular-nums"
                 />
-              </label>
+              </div>
             </div>
-          )}
-        </div>
+
+            {showExtendedCephs && (
+              <>
+                <Separator />
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {safeT(
+                          "mcnamaraVerticalALabel",
+                          locale === "es"
+                            ? `Vertical A (${mcnamara.vertical_a_norm})`
+                            : `Vertical A (${mcnamara.vertical_a_norm})`,
+                          { norm: mcnamara.vertical_a_norm }
+                        )}
+                      </Label>
+                      <NormStatusPill
+                        actual={mcnamara.vertical_a_actual}
+                        norm={mcnamara.vertical_a_norm}
+                        inNormLabel={inNormLabel}
+                        outOfNormLabel={outOfNormLabel}
+                      />
+                    </div>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={mcnamara.vertical_a_actual}
+                      onChange={(e) => {
+                        markDirty()
+                        setMcnamara({
+                          ...mcnamara,
+                          vertical_a_actual: Number(e.target.value),
+                        })
+                      }}
+                      className="h-8 bg-background text-sm tabular-nums"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {safeT(
+                          "mcnamaraVerticalPoLabel",
+                          locale === "es"
+                            ? `Vertical Po (${mcnamara.vertical_po_norm})`
+                            : `Vertical Po (${mcnamara.vertical_po_norm})`,
+                          { norm: mcnamara.vertical_po_norm }
+                        )}
+                      </Label>
+                      <NormStatusPill
+                        actual={mcnamara.vertical_po_actual}
+                        norm={mcnamara.vertical_po_norm}
+                        inNormLabel={inNormLabel}
+                        outOfNormLabel={outOfNormLabel}
+                      />
+                    </div>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={mcnamara.vertical_po_actual}
+                      onChange={(e) => {
+                        markDirty()
+                        setMcnamara({
+                          ...mcnamara,
+                          vertical_po_actual: Number(e.target.value),
+                        })
+                      }}
+                      className="h-8 bg-background text-sm tabular-nums"
+                    />
+                  </div>
+
+                  <div className="col-span-2 space-y-1">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {safeT(
+                        "mcnamaraSkeletalSynthesisLabel",
+                        locale === "es"
+                          ? "Síntesis esqueletal"
+                          : "Skeletal Synthesis"
+                      )}
+                    </Label>
+                    <Input
+                      type="text"
+                      value={mcnamara.skeletal_analysis ?? ""}
+                      onChange={(e) => {
+                        markDirty()
+                        setMcnamara({
+                          ...mcnamara,
+                          skeletal_analysis: e.target.value,
+                        })
+                      }}
+                      className="h-8 bg-background text-sm"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {feedback && (
@@ -1190,32 +1377,37 @@ export function OrthodonticWorkupForm({
 
       <div className="flex items-center justify-end gap-2">
         {isDirty && (
-          <button
+          <Button
             type="button"
+            variant="outline"
             disabled={isPending}
             onClick={handleReset}
-            className="rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+            className="gap-1.5 rounded-lg text-sm font-medium"
           >
-            {locale === "es" ? "Descartar" : "Reset"}
-          </button>
+            <RotateCcw className="h-4 w-4" aria-hidden />
+            <span>{resetLabel}</span>
+          </Button>
         )}
-        <button
+        <Button
           type="submit"
           disabled={isPending}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-2xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          className="gap-1.5 rounded-lg text-sm font-medium shadow-2xs"
         >
-          {isPending
-            ? safeT(
-                "savingWorkupButton",
-                locale === "es" ? "Guardando..." : "Saving..."
-              )
-            : safeT(
-                "saveWorkupButton",
-                locale === "es"
-                  ? "Guardar Estudio Ortodontico"
-                  : "Save Orthodontic Workup"
-              )}
-        </button>
+          <Save className="h-4 w-4" aria-hidden />
+          <span>
+            {isPending
+              ? safeT(
+                  "savingWorkupButton",
+                  locale === "es" ? "Guardando..." : "Saving..."
+                )
+              : safeT(
+                  "saveWorkupButton",
+                  locale === "es"
+                    ? "Guardar Estudio Ortodóncico"
+                    : "Save Orthodontic Workup"
+                )}
+          </span>
+        </Button>
       </div>
     </form>
   )

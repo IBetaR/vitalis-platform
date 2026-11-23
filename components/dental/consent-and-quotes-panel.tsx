@@ -5,11 +5,28 @@
  * @description Digital informed consent signing panel (with SHA-256 digest display,
  * patient data autofill from patient props or latest signed consent, and lock
  * once signed/hashed) and treatment quote builder with tariff autofill, partner
- * coverage split, and settlement actions.
+ * coverage split, and settlement actions using shadcn/ui components.
  */
 
 import React, { useEffect, useMemo, useState, useTransition } from "react"
 import { useTranslations } from "next-intl"
+import { Check, Copy, FileCheck2, ReceiptText } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import { Textarea } from "@/components/ui/textarea"
 import { signDentalInformedConsentAction } from "@/app/actions/dental-consents"
 import {
   createDentalTreatmentQuoteAction,
@@ -22,9 +39,6 @@ import type {
   DentalTreatmentQuote,
 } from "@/lib/types/dental"
 
-const INPUT_CLASS =
-  "rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-
 interface SelectableTariffOption {
   id: string
   tariffId: string | null
@@ -36,13 +50,15 @@ interface SelectableTariffOption {
   currency: CurrencyCode
 }
 
+const CURRENCIES: CurrencyCode[] = ["USD", "USDT", "USDC", "ARS", "VES", "COP"]
+
 const FALLBACK_TARIFFS: SelectableTariffOption[] = [
   {
     id: "fallback-d0150",
     tariffId: null,
     internal_code: "D0150",
     name_en: "Comprehensive Oral Evaluation",
-    name_es: "Evaluacion Odontologica Integral",
+    name_es: "Evaluación Odontológica Integral",
     unit_price: 45,
     unit_cost: 10,
     currency: "USD",
@@ -52,7 +68,7 @@ const FALLBACK_TARIFFS: SelectableTariffOption[] = [
     tariffId: null,
     internal_code: "D1110",
     name_en: "Ultrasonic Prophylaxis & Polishing",
-    name_es: "Profilaxis Ultrasonica y Pulido",
+    name_es: "Profilaxis Ultrasónica y Pulido",
     unit_price: 55,
     unit_cost: 12,
     currency: "USD",
@@ -62,7 +78,7 @@ const FALLBACK_TARIFFS: SelectableTariffOption[] = [
     tariffId: null,
     internal_code: "D2391",
     name_en: "Composite Restoration (1 Surface)",
-    name_es: "Restauracion en Resina (1 Superficie)",
+    name_es: "Restauración en Resina (1 Superficie)",
     unit_price: 70,
     unit_cost: 18,
     currency: "USD",
@@ -82,7 +98,7 @@ const FALLBACK_TARIFFS: SelectableTariffOption[] = [
     tariffId: null,
     internal_code: "D8080",
     name_en: "Orthodontic Treatment Plan",
-    name_es: "Plan de Tratamiento Ortodontico",
+    name_es: "Plan de Tratamiento Ortodóncico",
     unit_price: 1800,
     unit_cost: 550,
     currency: "USD",
@@ -214,7 +230,7 @@ export function ConsentAndQuotesPanel({
     safeT(
       "defaultConsentStatement",
       locale === "es"
-        ? "He sido informado sobre el diagnostico clinico, tratamientos alternativos, riesgos y resultados esperados."
+        ? "He sido informado sobre el diagnóstico clínico, tratamientos alternativos, riesgos y resultados esperados."
         : "I have been informed of the clinical diagnosis, alternative treatments, risks, and expected outcomes."
     )
   )
@@ -455,7 +471,7 @@ export function ConsentAndQuotesPanel({
           text: safeT(
             "itemSettledMessage",
             locale === "es"
-              ? `Transaccion ${transactionId} liquidada.`
+              ? `Transacción ${transactionId} liquidada.`
               : `Settled transaction ${transactionId}.`,
             { transactionId }
           ),
@@ -465,392 +481,481 @@ export function ConsentAndQuotesPanel({
     })
   }
 
+  const copyHashLabel = safeT(
+    "copySha256Button",
+    locale === "es" ? "Copiar SHA-256" : "Copy SHA-256"
+  )
+  const copiedHashLabel = safeT(
+    "copiedSha256Button",
+    locale === "es" ? "Copiado" : "Copied"
+  )
+  const consentCheckboxId = `give-consent-${dentalRecordId}`
+  const corporateCheckboxId = `corporate-billing-${dentalRecordId}`
+
   return (
     <div className="grid gap-6 text-foreground lg:grid-cols-2">
       {/* Informed Consent Card */}
-      <div className="space-y-4 rounded-xl border border-t-2 border-border border-t-sky-500 bg-card p-5 shadow-2xs">
-        <div className="flex items-center justify-between gap-2">
-          <h4 className="text-sm font-semibold text-foreground">
-            {safeT(
-              "informedConsentTitle",
-              locale === "es"
-                ? "Consentimiento Informado Digital"
-                : "Digital Informed Consent"
-            )}
-          </h4>
+      <Card className="border-t-2 border-t-sky-500 bg-card shadow-2xs">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <FileCheck2
+              className="h-4 w-4 text-sky-600 dark:text-sky-400"
+              aria-hidden
+            />
+            <span>
+              {safeT(
+                "informedConsentTitle",
+                locale === "es"
+                  ? "Consentimiento Informado Digital"
+                  : "Digital Informed Consent"
+              )}
+            </span>
+          </CardTitle>
           <div className="flex items-center gap-1.5">
             {isConsentAlreadySigned && (
-              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+              <Badge
+                variant="outline"
+                className="border-emerald-500/30 bg-emerald-500/15 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+              >
                 {safeT(
                   "consentAlreadySignedBadge",
                   locale === "es" ? "Firmado y Sellado" : "Signed & Sealed"
                 )}
-              </span>
+              </Badge>
             )}
             {isAutofilled && (
-              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+              <Badge
+                variant="outline"
+                className="border-emerald-500/30 bg-emerald-500/10 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+              >
                 {safeT(
                   "autofilledBadge",
                   locale === "es" ? "Autocompletado" : "Autofilled"
                 )}
-              </span>
+              </Badge>
             )}
           </div>
-        </div>
-        <form onSubmit={handleSignConsent} className="space-y-3 text-sm">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <input
-              type="text"
-              placeholder={safeT(
-                "patientNamePlaceholder",
-                locale === "es" ? "Nombre del Paciente" : "Patient Name"
-              )}
-              value={patientName}
-              disabled={isConsentAlreadySigned}
-              onChange={(e) => setPatientName(e.target.value)}
-              required
-              className={INPUT_CLASS}
-            />
-            <input
-              type="text"
-              placeholder={safeT(
-                "identificationPlaceholder",
-                locale === "es" ? "ID / DNI / Pasaporte" : "ID / DNI / Passport"
-              )}
-              value={identificationNumber}
-              disabled={isConsentAlreadySigned}
-              onChange={(e) => setIdentificationNumber(e.target.value)}
-              required
-              className={INPUT_CLASS}
-            />
-            <input
-              type="text"
-              placeholder={safeT(
-                "practitionerNamePlaceholder",
-                locale === "es" ? "Nombre del Profesional" : "Practitioner Name"
-              )}
-              value={medicalStaffName}
-              disabled={isConsentAlreadySigned}
-              onChange={(e) => setMedicalStaffName(e.target.value)}
-              required
-              className={INPUT_CLASS}
-            />
-            <input
-              type="text"
-              placeholder={safeT(
-                "licenseCodePlaceholder",
-                locale === "es" ? "Licencia / Matricula" : "License / Matricula"
-              )}
-              value={medicalStaffLicenseCode}
-              disabled={isConsentAlreadySigned}
-              onChange={(e) => setMedicalStaffLicenseCode(e.target.value)}
-              required
-              className={INPUT_CLASS}
-            />
-          </div>
-          <input
-            type="text"
-            placeholder={safeT(
-              "treatmentPlacePlaceholder",
-              locale === "es" ? "Lugar de Atencion" : "Treatment Place"
-            )}
-            value={treatmentPlace}
-            disabled={isConsentAlreadySigned}
-            onChange={(e) => setTreatmentPlace(e.target.value)}
-            required
-            className={INPUT_CLASS + " w-full"}
-          />
-          <textarea
-            rows={3}
-            value={consentMainContent}
-            disabled={isConsentAlreadySigned}
-            onChange={(e) => setConsentMainContent(e.target.value)}
-            required
-            className={INPUT_CLASS + " w-full"}
-          />
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground/90">
-            <input
-              type="checkbox"
-              checked={giveConsent}
-              disabled={isConsentAlreadySigned}
-              onChange={(e) => setGiveConsent(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-input accent-primary disabled:cursor-not-allowed disabled:opacity-50"
-            />
-            {safeT(
-              "grantConsentLabel",
-              locale === "es"
-                ? "Otorgar consentimiento y generar sello SHA-256"
-                : "Grant informed consent & compute SHA-256 hash"
-            )}
-          </label>
-          <button
-            type="submit"
-            disabled={isPending || isConsentAlreadySigned}
-            className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isConsentAlreadySigned
-              ? safeT(
-                  "consentAlreadySignedButton",
-                  locale === "es" ? "Ya Firmado" : "Already Signed"
-                )
-              : safeT(
-                  "signConsentButton",
-                  locale === "es"
-                    ? "Firmar Consentimiento"
-                    : "Sign & Hash Consent"
-                )}
-          </button>
-        </form>
+        </CardHeader>
 
-        {consents.length > 0 && (
-          <div className="space-y-2 border-t border-border pt-3">
-            <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              {safeT(
-                "recordedConsentsTitle",
-                locale === "es"
-                  ? "Consentimientos Registrados"
-                  : "Recorded Consents"
+        <CardContent className="space-y-4">
+          <form onSubmit={handleSignConsent} className="space-y-3 text-sm">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input
+                type="text"
+                placeholder={safeT(
+                  "patientNamePlaceholder",
+                  locale === "es" ? "Nombre del Paciente" : "Patient Name"
+                )}
+                value={patientName}
+                disabled={isConsentAlreadySigned}
+                onChange={(e) => setPatientName(e.target.value)}
+                required
+                className="h-9 bg-background text-sm"
+              />
+              <Input
+                type="text"
+                placeholder={safeT(
+                  "identificationPlaceholder",
+                  locale === "es"
+                    ? "ID / DNI / Pasaporte"
+                    : "ID / DNI / Passport"
+                )}
+                value={identificationNumber}
+                disabled={isConsentAlreadySigned}
+                onChange={(e) => setIdentificationNumber(e.target.value)}
+                required
+                className="h-9 bg-background text-sm"
+              />
+              <Input
+                type="text"
+                placeholder={safeT(
+                  "practitionerNamePlaceholder",
+                  locale === "es"
+                    ? "Nombre del Profesional"
+                    : "Practitioner Name"
+                )}
+                value={medicalStaffName}
+                disabled={isConsentAlreadySigned}
+                onChange={(e) => setMedicalStaffName(e.target.value)}
+                required
+                className="h-9 bg-background text-sm"
+              />
+              <Input
+                type="text"
+                placeholder={safeT(
+                  "licenseCodePlaceholder",
+                  locale === "es"
+                    ? "Licencia / Matrícula"
+                    : "License / Matricula"
+                )}
+                value={medicalStaffLicenseCode}
+                disabled={isConsentAlreadySigned}
+                onChange={(e) => setMedicalStaffLicenseCode(e.target.value)}
+                required
+                className="h-9 bg-background text-sm"
+              />
+            </div>
+
+            <Input
+              type="text"
+              placeholder={safeT(
+                "treatmentPlacePlaceholder",
+                locale === "es" ? "Lugar de Atención" : "Treatment Place"
               )}
-            </span>
-            {consents.map((c, idx) => {
-              const rowKey = c.id ?? String(idx)
-              return (
-                <div
-                  key={rowKey}
-                  className="rounded-lg border border-border/70 bg-muted/50 p-2.5 text-xs text-foreground"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="font-semibold">
-                      {c.patient_name} -{" "}
-                      <span
-                        className={
-                          c.give_consent
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-destructive dark:text-rose-400"
-                        }
-                      >
-                        {c.give_consent
-                          ? safeT(
-                              "consentSignedStatus",
-                              locale === "es" ? "FIRMADO" : "SIGNED"
-                            )
-                          : safeT(
-                              "consentDeclinedStatus",
-                              locale === "es" ? "RECHAZADO" : "DECLINED"
-                            )}
-                      </span>
+              value={treatmentPlace}
+              disabled={isConsentAlreadySigned}
+              onChange={(e) => setTreatmentPlace(e.target.value)}
+              required
+              className="h-9 w-full bg-background text-sm"
+            />
+
+            <Textarea
+              rows={3}
+              value={consentMainContent}
+              disabled={isConsentAlreadySigned}
+              onChange={(e) => setConsentMainContent(e.target.value)}
+              required
+              className="w-full bg-background text-sm"
+            />
+
+            <div className="flex items-center gap-2 pt-0.5">
+              <Checkbox
+                id={consentCheckboxId}
+                checked={giveConsent}
+                disabled={isConsentAlreadySigned}
+                onCheckedChange={(checked) => setGiveConsent(checked === true)}
+              />
+              <Label
+                htmlFor={consentCheckboxId}
+                className="cursor-pointer text-xs font-medium text-foreground/90"
+              >
+                {safeT(
+                  "grantConsentLabel",
+                  locale === "es"
+                    ? "Otorgar consentimiento y generar sello SHA-256"
+                    : "Grant informed consent & compute SHA-256 hash"
+                )}
+              </Label>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={isPending || isConsentAlreadySigned}
+              className="rounded-lg text-xs font-semibold shadow-2xs"
+            >
+              {isConsentAlreadySigned
+                ? safeT(
+                    "consentAlreadySignedButton",
+                    locale === "es" ? "Ya Firmado" : "Already Signed"
+                  )
+                : safeT(
+                    "signConsentButton",
+                    locale === "es"
+                      ? "Firmar Consentimiento"
+                      : "Sign & Hash Consent"
+                  )}
+            </Button>
+          </form>
+
+          {consents.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <Separator className="mb-3" />
+              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                {safeT(
+                  "recordedConsentsTitle",
+                  locale === "es"
+                    ? "Consentimientos Registrados"
+                    : "Recorded Consents"
+                )}
+              </span>
+              {consents.map((c, idx) => {
+                const rowKey = c.id ?? String(idx)
+                const isCopied = copiedHashId === rowKey
+                return (
+                  <div
+                    key={rowKey}
+                    className="rounded-lg border border-border/70 bg-muted/50 p-2.5 text-xs text-foreground"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-semibold">
+                        {c.patient_name} -{" "}
+                        <span
+                          className={
+                            c.give_consent
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-destructive dark:text-rose-400"
+                          }
+                        >
+                          {c.give_consent
+                            ? safeT(
+                                "consentSignedStatus",
+                                locale === "es" ? "FIRMADO" : "SIGNED"
+                              )
+                            : safeT(
+                                "consentDeclinedStatus",
+                                locale === "es" ? "RECHAZADO" : "DECLINED"
+                              )}
+                        </span>
+                      </div>
+                      {c.signature_hash && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            handleCopyHash(rowKey, c.signature_hash!)
+                          }
+                          className="h-6 gap-1 rounded px-2 text-[10px] font-medium text-muted-foreground hover:text-foreground"
+                        >
+                          {isCopied ? (
+                            <>
+                              <Check
+                                className="h-3 w-3 text-emerald-600 dark:text-emerald-400"
+                                aria-hidden
+                              />
+                              <span>{copiedHashLabel}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" aria-hidden />
+                              <span>{copyHashLabel}</span>
+                            </>
+                          )}
+                        </Button>
+                      )}
                     </div>
                     {c.signature_hash && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopyHash(rowKey, c.signature_hash!)
-                        }
-                        className="rounded border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                      >
-                        {copiedHashId === rowKey
-                          ? locale === "es"
-                            ? "Copiado"
-                            : "Copied"
-                          : "Copy SHA-256"}
-                      </button>
+                      <div className="mt-1 font-mono text-[10px] break-all text-muted-foreground">
+                        SHA-256: {c.signature_hash}
+                      </div>
                     )}
                   </div>
-                  {c.signature_hash && (
-                    <div className="mt-1 font-mono text-[10px] break-all text-muted-foreground">
-                      SHA-256: {c.signature_hash}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Treatment Quotes Card */}
-      <div className="space-y-4 rounded-xl border border-t-2 border-border border-t-emerald-500 bg-card p-5 shadow-2xs">
-        <div className="flex items-center justify-between gap-2">
-          <h4 className="text-sm font-semibold text-foreground">
-            {safeT(
-              "quotesCoverageTitle",
-              locale === "es"
-                ? "Presupuestos y Cobertura"
-                : "Treatment Quotes & Coverage"
-            )}
-          </h4>
+      <Card className="border-t-2 border-t-emerald-500 bg-card shadow-2xs">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <ReceiptText
+              className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+              aria-hidden
+            />
+            <span>
+              {safeT(
+                "quotesCoverageTitle",
+                locale === "es"
+                  ? "Presupuestos y Cobertura"
+                  : "Treatment Quotes & Coverage"
+              )}
+            </span>
+          </CardTitle>
           {tariffs.length === 0 && (
-            <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+            <Badge
+              variant="outline"
+              className="border-amber-500/30 bg-amber-500/10 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+            >
               {safeT(
                 "defaultTariffsBadge",
                 locale === "es" ? "Tarifario base" : "Default tariffs"
               )}
-            </span>
+            </Badge>
           )}
-        </div>
-        <form onSubmit={handleCreateQuote} className="space-y-3 text-sm">
-          <select
-            value={selectedTariffId}
-            onChange={(e) => handleTariffChange(e.target.value)}
-            className={INPUT_CLASS + " w-full"}
-          >
-            {selectableTariffs.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.internal_code} - {locale === "es" ? t.name_es : t.name_en} (
-                {t.unit_price} {t.currency})
-              </option>
-            ))}
-          </select>
+        </CardHeader>
 
-          {selectedTariff && (
-            <div className="space-y-1.5 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs tabular-nums">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-foreground">
-                  {selectedTariff.internal_code} -{" "}
-                  {locale === "es"
-                    ? selectedTariff.name_es
-                    : selectedTariff.name_en}
-                </span>
-                <span className="font-semibold text-foreground">
-                  {grossPreview.toFixed(2)} {currency}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                <span>
-                  {safeT(
-                    "partnerCoverageLabel",
-                    locale === "es" ? "Convenio" : "Partner"
-                  )}{" "}
-                  ({effectiveCoveragePct}%):{" "}
-                  <strong className="text-foreground">
-                    {partnerPreview.toFixed(2)} {currency}
-                  </strong>
-                </span>
-                <span>
-                  {safeT(
-                    "patientCopayLabel",
-                    locale === "es" ? "Coseguro" : "Copay"
-                  )}
-                  :{" "}
-                  <strong className="text-foreground">
-                    {copayPreview.toFixed(2)} {currency}
-                  </strong>
-                </span>
-              </div>
-            </div>
-          )}
+        <CardContent className="space-y-4">
+          <form onSubmit={handleCreateQuote} className="space-y-3 text-sm">
+            <Select value={selectedTariffId} onValueChange={handleTariffChange}>
+              <SelectTrigger className="h-9 w-full bg-background text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectGroup>
+                  {selectableTariffs.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.internal_code} -{" "}
+                      {locale === "es" ? t.name_es : t.name_en} ({t.unit_price}{" "}
+                      {t.currency})
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
 
-          <div className="grid grid-cols-3 gap-3">
-            <select
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-              className={INPUT_CLASS}
-            >
-              <option value="USD">USD</option>
-              <option value="USDT">USDT</option>
-              <option value="USDC">USDC</option>
-              <option value="ARS">ARS</option>
-              <option value="VES">VES</option>
-              <option value="COP">COP</option>
-            </select>
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-foreground">
-              <input
-                type="checkbox"
-                checked={isCorporateBilling}
-                onChange={(e) => setIsCorporateBilling(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-input accent-primary"
-              />
-              {safeT(
-                "corporateBillingLabel",
-                locale === "es" ? "Corporativo" : "Corporate"
-              )}
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              disabled={!isCorporateBilling}
-              value={coveragePct}
-              onChange={(e) => setCoveragePct(Number(e.target.value))}
-              placeholder={safeT(
-                "coveragePercentPlaceholder",
-                locale === "es" ? "Cob %" : "Cov %"
-              )}
-              className={INPUT_CLASS + " tabular-nums"}
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={isPending}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-emerald-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
-          >
-            {safeT(
-              "createQuoteButton",
-              locale === "es" ? "Crear Presupuesto" : "Create Treatment Quote"
-            )}
-          </button>
-        </form>
-
-        <div className="space-y-2 border-t border-border pt-3">
-          {quotes.map((q) => (
-            <div
-              key={q.id}
-              className="rounded-lg border border-border bg-background/60 p-3 text-xs"
-            >
-              <div className="flex items-center justify-between font-semibold text-foreground">
-                <span>
-                  {q.quote_number} ({q.status})
-                </span>
-                <span className="tabular-nums">
-                  {Number(q.gross_amount).toFixed(2)} {q.currency}
-                </span>
-              </div>
-              <div className="mt-1 text-muted-foreground tabular-nums">
-                {safeT(
-                  "partnerCoverageLabel",
-                  locale === "es" ? "Convenio" : "Partner"
-                )}
-                : {Number(q.partner_coverage_amount).toFixed(2)} |{" "}
-                {safeT(
-                  "patientCopayLabel",
-                  locale === "es" ? "Coseguro" : "Copay"
-                )}
-                : {Number(q.patient_copay_amount).toFixed(2)}
-              </div>
-              <div className="mt-2 space-y-1">
-                {q.items.map((item) => (
-                  <div
-                    key={item.id ?? item.procedure_code}
-                    className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/50 px-2.5 py-1.5"
-                  >
-                    <span className="text-foreground/90">
-                      {item.procedure_code} - {item.description}
-                    </span>
-                    {item.id && item.status !== "INVOICED" ? (
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => handleSettleItem(item.id!)}
-                        className="rounded bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {safeT(
-                          "settleItemButton",
-                          locale === "es" ? "Liquidar" : "Settle"
-                        )}
-                      </button>
-                    ) : (
-                      <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        {item.status}
-                      </span>
+            {selectedTariff && (
+              <div className="space-y-1.5 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">
+                    {selectedTariff.internal_code} -{" "}
+                    {locale === "es"
+                      ? selectedTariff.name_es
+                      : selectedTariff.name_en}
+                  </span>
+                  <span className="font-semibold text-foreground">
+                    {grossPreview.toFixed(2)} {currency}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span>
+                    {safeT(
+                      "partnerCoverageLabel",
+                      locale === "es" ? "Convenio" : "Partner"
+                    )}{" "}
+                    ({effectiveCoveragePct}%):{" "}
+                    <strong className="text-foreground">
+                      {partnerPreview.toFixed(2)} {currency}
+                    </strong>
+                  </span>
+                  <span>
+                    {safeT(
+                      "patientCopayLabel",
+                      locale === "es" ? "Coseguro" : "Copay"
                     )}
-                  </div>
-                ))}
+                    :{" "}
+                    <strong className="text-foreground">
+                      {copayPreview.toFixed(2)} {currency}
+                    </strong>
+                  </span>
+                </div>
               </div>
+            )}
+
+            <div className="grid grid-cols-3 items-center gap-3">
+              <Select
+                value={currency}
+                onValueChange={(val) => setCurrency(val as CurrencyCode)}
+              >
+                <SelectTrigger className="h-9 bg-background text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectGroup>
+                    {CURRENCIES.map((code) => (
+                      <SelectItem key={code} value={code}>
+                        {code}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+
+              <div className="flex items-center gap-1.5">
+                <Checkbox
+                  id={corporateCheckboxId}
+                  checked={isCorporateBilling}
+                  onCheckedChange={(checked) =>
+                    setIsCorporateBilling(checked === true)
+                  }
+                />
+                <Label
+                  htmlFor={corporateCheckboxId}
+                  className="cursor-pointer text-xs font-medium text-foreground"
+                >
+                  {safeT(
+                    "corporateBillingLabel",
+                    locale === "es" ? "Corporativo" : "Corporate"
+                  )}
+                </Label>
+              </div>
+
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                disabled={!isCorporateBilling}
+                value={coveragePct}
+                onChange={(e) => setCoveragePct(Number(e.target.value))}
+                placeholder={safeT(
+                  "coveragePercentPlaceholder",
+                  locale === "es" ? "Cob %" : "Cov %"
+                )}
+                className="h-9 bg-background text-sm tabular-nums"
+              />
             </div>
-          ))}
-        </div>
-      </div>
+
+            <Button
+              type="submit"
+              disabled={isPending}
+              className="rounded-lg bg-emerald-600 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+            >
+              {safeT(
+                "createQuoteButton",
+                locale === "es" ? "Crear Presupuesto" : "Create Treatment Quote"
+              )}
+            </Button>
+          </form>
+
+          {quotes.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <Separator className="mb-3" />
+              {quotes.map((q) => (
+                <div
+                  key={q.id}
+                  className="rounded-lg border border-border bg-background/60 p-3 text-xs"
+                >
+                  <div className="flex items-center justify-between font-semibold text-foreground">
+                    <span>
+                      {q.quote_number} ({q.status})
+                    </span>
+                    <span className="tabular-nums">
+                      {Number(q.gross_amount).toFixed(2)} {q.currency}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-muted-foreground tabular-nums">
+                    {safeT(
+                      "partnerCoverageLabel",
+                      locale === "es" ? "Convenio" : "Partner"
+                    )}
+                    : {Number(q.partner_coverage_amount).toFixed(2)} |{" "}
+                    {safeT(
+                      "patientCopayLabel",
+                      locale === "es" ? "Coseguro" : "Copay"
+                    )}
+                    : {Number(q.patient_copay_amount).toFixed(2)}
+                  </div>
+                  <div className="mt-2 space-y-1">
+                    {q.items.map((item) => (
+                      <div
+                        key={item.id ?? item.procedure_code}
+                        className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/50 px-2.5 py-1.5"
+                      >
+                        <span className="text-foreground/90">
+                          {item.procedure_code} - {item.description}
+                        </span>
+                        {item.id && item.status !== "INVOICED" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isPending}
+                            onClick={() => handleSettleItem(item.id!)}
+                            className="h-6 rounded px-2 text-[11px] font-medium"
+                          >
+                            {safeT(
+                              "settleItemButton",
+                              locale === "es" ? "Liquidar" : "Settle"
+                            )}
+                          </Button>
+                        ) : (
+                          <Badge
+                            variant="secondary"
+                            className="rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                          >
+                            {item.status}
+                          </Badge>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {statusMessage && (
         <div

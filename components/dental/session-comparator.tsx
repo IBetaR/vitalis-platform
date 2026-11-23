@@ -3,20 +3,39 @@
 /**
  * @file session-comparator.tsx
  * @description Side-by-side and delta comparison view across immutable
- * odontogram session snapshots.
+ * odontogram session snapshots using shadcn/ui Select, Card, Badge, Input,
+ * Button, and Table primitives with full i18n coverage.
  */
 
 import React, { useEffect, useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
+import { ArrowLeftRight, Sparkles } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import { diffOdontogramSessions } from "@/lib/types/dental"
 import type {
   DentalCondition,
   OdontogramSessionRecord,
 } from "@/lib/types/dental"
 import { FdiSvgOdontogram } from "@/components/dental/fdi-svg-odontogram"
-
-const SELECT_CLASS =
-  "mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 
 type ChangeFilter = "ALL" | "ADDED" | "UPDATED" | "REMOVED"
 
@@ -30,18 +49,6 @@ export interface SessionComparatorProps {
   locale?: "en" | "es"
 }
 
-function getSessionSubtitle(session: OdontogramSessionRecord): string {
-  const rec = session as OdontogramSessionRecord & {
-    diagnosis_summary?: string | null
-    session_notes?: string | null
-  }
-  return (
-    rec.diagnosis_summary ||
-    rec.session_notes ||
-    `${session.entries.length} findings`
-  )
-}
-
 /**
  * Compares a baseline odontogram session against a later session snapshot.
  */
@@ -52,9 +59,15 @@ export function SessionComparator({
 }: SessionComparatorProps) {
   const tDental = useTranslations("DentalSuite")
 
-  const safeT = (key: string, fallback: string) => {
+  const safeT = (
+    key: string,
+    fallback: string,
+    values?: Record<string, string | number>
+  ) => {
     try {
-      const msg = tDental(key as never)
+      const msg = values
+        ? tDental(key as never, values as never)
+        : tDental(key as never)
       return typeof msg === "string" && msg.length > 0 ? msg : fallback
     } catch {
       return fallback
@@ -157,6 +170,24 @@ export function SessionComparator({
     setComparisonId(baselineId)
   }
 
+  const getSessionSubtitle = (session: OdontogramSessionRecord): string => {
+    const rec = session as OdontogramSessionRecord & {
+      diagnosis_summary?: string | null
+      session_notes?: string | null
+    }
+    return (
+      rec.diagnosis_summary ||
+      rec.session_notes ||
+      safeT(
+        "findingsCount",
+        locale === "es"
+          ? `${session.entries.length} hallazgos`
+          : `${session.entries.length} findings`,
+        { count: session.entries.length }
+      )
+    )
+  }
+
   const minSessionsText = safeT(
     "comparatorMinSessions",
     locale === "es"
@@ -165,11 +196,11 @@ export function SessionComparator({
   )
   const baselineSessionLabel = safeT(
     "baselineSession",
-    locale === "es" ? "Sesion Base" : "Baseline Session"
+    locale === "es" ? "Sesión Base" : "Baseline Session"
   )
   const comparisonSessionLabel = safeT(
     "comparisonSession",
-    locale === "es" ? "Sesion Comparada" : "Comparison Session"
+    locale === "es" ? "Sesión Comparada" : "Comparison Session"
   )
   const baselineShortLabel = safeT(
     "baselineShort",
@@ -177,7 +208,11 @@ export function SessionComparator({
   )
   const comparisonShortLabel = safeT(
     "comparisonShort",
-    locale === "es" ? "Comparacion" : "Comparison"
+    locale === "es" ? "Comparación" : "Comparison"
+  )
+  const swapSessionsLabel = safeT(
+    "swapSessions",
+    locale === "es" ? "Intercambiar sesiones" : "Swap sessions"
   )
   const detectedDeltasLabel = safeT(
     "detectedDeltas",
@@ -195,7 +230,7 @@ export function SessionComparator({
   )
   const conditionHeader = safeT(
     "condition",
-    locale === "es" ? "Condicion" : "Condition"
+    locale === "es" ? "Condición" : "Condition"
   )
   const changeHeader = safeT(
     "deltaChange",
@@ -206,91 +241,154 @@ export function SessionComparator({
     "deltaRemoved",
     locale === "es" ? "ELIMINADO" : "REMOVED"
   )
+  const pulseDiffsLabel = safeT(
+    "pulseDiffs",
+    locale === "es" ? "Resaltar cambios" : "Pulse diffs"
+  )
+  const filterFdiPlaceholder = safeT(
+    "filterFdiPlaceholder",
+    locale === "es" ? "FDI..." : "FDI..."
+  )
+  const filterFdiAria = safeT(
+    "filterFdiAria",
+    locale === "es" ? "Filtrar por diente FDI" : "Filter by FDI tooth"
+  )
+
+  const getChangeFilterLabel = (key: ChangeFilter): string => {
+    const fallbacks: Record<ChangeFilter, string> =
+      locale === "es"
+        ? {
+            ALL: "Todos",
+            ADDED: "Agregados",
+            UPDATED: "Actualizados",
+            REMOVED: "Eliminados",
+          }
+        : {
+            ALL: "All",
+            ADDED: "Added",
+            UPDATED: "Updated",
+            REMOVED: "Removed",
+          }
+    return safeT(`deltaFilters.${key}`, fallbacks[key])
+  }
+
+  const getChangeBadgeLabel = (changeType: string): string => {
+    const fallbacks: Record<string, string> =
+      locale === "es"
+        ? {
+            ADDED: "AGREGADO",
+            UPDATED: "ACTUALIZADO",
+            REMOVED: "ELIMINADO",
+          }
+        : {
+            ADDED: "ADDED",
+            UPDATED: "UPDATED",
+            REMOVED: "REMOVED",
+          }
+    return safeT(
+      `deltaTypes.${changeType}`,
+      fallbacks[changeType] ?? changeType
+    )
+  }
 
   if (sessions.length < 2) {
     return (
-      <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-        {minSessionsText}
-      </div>
+      <Card className="border-border bg-card shadow-2xs">
+        <CardContent className="p-6 text-sm text-muted-foreground">
+          {minSessionsText}
+        </CardContent>
+      </Card>
     )
   }
 
   return (
     <div className="space-y-6 text-foreground">
       {/* Session Selector Bar with Distinct Version Colors */}
-      <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
-        <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto_1fr]">
-          <div className="rounded-lg border border-indigo-500/35 bg-indigo-500/5 p-3">
-            <label className="flex items-center justify-between text-xs font-semibold tracking-wider text-indigo-700 uppercase dark:text-indigo-300">
-              <span>{baselineSessionLabel}</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold">
-                <span className="h-2 w-2 rounded-full bg-indigo-500" />
-                V1
-              </span>
-            </label>
-            <select
-              value={baselineId}
-              onChange={(e) => setBaselineId(e.target.value)}
-              className={SELECT_CLASS + " border-indigo-500/30"}
-            >
-              {sessions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  #{s.session_number} -{" "}
-                  {new Date(s.recorded_at).toLocaleDateString()}
-                </option>
-              ))}
-            </select>
-            {baselineSession && (
-              <p className="mt-1.5 truncate text-xs text-muted-foreground">
-                {getSessionSubtitle(baselineSession)}
-              </p>
-            )}
-          </div>
+      <Card className="border-border bg-card shadow-2xs">
+        <CardContent className="p-4">
+          <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto_1fr]">
+            <div className="space-y-1.5 rounded-lg border border-indigo-500/35 bg-indigo-500/5 p-3">
+              <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-indigo-700 uppercase dark:text-indigo-300">
+                <span>{baselineSessionLabel}</span>
+                <Badge
+                  variant="secondary"
+                  className="gap-1.5 bg-indigo-500/15 text-[10px] font-bold text-indigo-700 dark:text-indigo-300"
+                >
+                  <span className="h-2 w-2 rounded-full bg-indigo-500" />
+                  V1
+                </Badge>
+              </div>
+              <Select value={baselineId} onValueChange={setBaselineId}>
+                <SelectTrigger className="h-9 w-full border-indigo-500/30 bg-background text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectGroup>
+                    {sessions.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        #{s.session_number} -{" "}
+                        {new Date(s.recorded_at).toLocaleDateString()}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              {baselineSession && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {getSessionSubtitle(baselineSession)}
+                </p>
+              )}
+            </div>
 
-          <div className="flex justify-center pb-1">
-            <button
-              type="button"
-              onClick={handleSwapSessions}
-              title={
-                locale === "es" ? "Intercambiar sesiones" : "Swap sessions"
-              }
-              aria-label={
-                locale === "es" ? "Intercambiar sesiones" : "Swap sessions"
-              }
-              className="rounded-lg border border-border bg-muted/70 px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              ⇄
-            </button>
-          </div>
+            <div className="flex justify-center pb-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleSwapSessions}
+                title={swapSessionsLabel}
+                aria-label={swapSessionsLabel}
+                className="h-9 w-9 rounded-lg"
+              >
+                <ArrowLeftRight className="h-4 w-4" aria-hidden />
+              </Button>
+            </div>
 
-          <div className="rounded-lg border border-teal-500/35 bg-teal-500/5 p-3">
-            <label className="flex items-center justify-between text-xs font-semibold tracking-wider text-teal-700 uppercase dark:text-teal-300">
-              <span>{comparisonSessionLabel}</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/15 px-2 py-0.5 text-[10px] font-bold">
-                <span className="h-2 w-2 rounded-full bg-teal-500" />
-                V2
-              </span>
-            </label>
-            <select
-              value={comparisonId}
-              onChange={(e) => setComparisonId(e.target.value)}
-              className={SELECT_CLASS + " border-teal-500/30"}
-            >
-              {sessions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  #{s.session_number} -{" "}
-                  {new Date(s.recorded_at).toLocaleDateString()}
-                </option>
-              ))}
-            </select>
-            {comparisonSession && (
-              <p className="mt-1.5 truncate text-xs text-muted-foreground">
-                {getSessionSubtitle(comparisonSession)}
-              </p>
-            )}
+            <div className="space-y-1.5 rounded-lg border border-teal-500/35 bg-teal-500/5 p-3">
+              <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-teal-700 uppercase dark:text-teal-300">
+                <span>{comparisonSessionLabel}</span>
+                <Badge
+                  variant="secondary"
+                  className="gap-1.5 bg-teal-500/15 text-[10px] font-bold text-teal-700 dark:text-teal-300"
+                >
+                  <span className="h-2 w-2 rounded-full bg-teal-500" />
+                  V2
+                </Badge>
+              </div>
+              <Select value={comparisonId} onValueChange={setComparisonId}>
+                <SelectTrigger className="h-9 w-full border-teal-500/30 bg-background text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectGroup>
+                    {sessions.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        #{s.session_number} -{" "}
+                        {new Date(s.recorded_at).toLocaleDateString()}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              {comparisonSession && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {getSessionSubtitle(comparisonSession)}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Side-by-Side Color-Coded Odontograms */}
       {baselineSession && comparisonSession && (
@@ -342,26 +440,35 @@ export function SessionComparator({
       )}
 
       {/* Detected Clinical Deltas with Blink Highlight & Filters */}
-      <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <Card className="border-border bg-card shadow-2xs">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-sm font-semibold text-foreground">
+            <CardTitle className="text-sm font-semibold text-foreground">
               {detectedDeltasLabel}{" "}
               <span className="text-muted-foreground tabular-nums">
                 ({filteredDeltas.length}/{deltas.length})
               </span>
-            </h4>
+            </CardTitle>
             {deltas.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-700 tabular-nums dark:text-emerald-300">
+                <Badge
+                  variant="secondary"
+                  className="bg-emerald-500/15 font-medium text-emerald-700 tabular-nums dark:text-emerald-300"
+                >
                   +{deltaSummaryCounts.added}
-                </span>
-                <span className="rounded-md bg-amber-500/15 px-2 py-0.5 font-medium text-amber-700 tabular-nums dark:text-amber-300">
+                </Badge>
+                <Badge
+                  variant="secondary"
+                  className="bg-amber-500/15 font-medium text-amber-700 tabular-nums dark:text-amber-300"
+                >
                   ~{deltaSummaryCounts.updated}
-                </span>
-                <span className="rounded-md bg-rose-500/15 px-2 py-0.5 font-medium text-rose-700 tabular-nums dark:text-rose-300">
+                </Badge>
+                <Badge
+                  variant="secondary"
+                  className="bg-rose-500/15 font-medium text-rose-700 tabular-nums dark:text-rose-300"
+                >
                   -{deltaSummaryCounts.removed}
-                </span>
+                </Badge>
               </div>
             )}
           </div>
@@ -381,128 +488,148 @@ export function SessionComparator({
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      {filterKey}
+                      {getChangeFilterLabel(filterKey)}
                     </button>
                   )
                 )}
               </div>
 
-              <input
+              <Input
                 type="text"
                 inputMode="numeric"
                 value={toothFilter}
                 onChange={(e) => setToothFilter(e.target.value)}
-                placeholder="FDI..."
-                aria-label="Filter by FDI tooth"
-                className="w-20 rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                placeholder={filterFdiPlaceholder}
+                aria-label={filterFdiAria}
+                className="h-7 w-20 rounded-md bg-background px-2 text-xs tabular-nums"
               />
 
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => triggerDeltaBlink(highlightedTooth)}
-                className="rounded-md border border-border bg-muted/60 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="h-7 gap-1 rounded-md px-2.5 text-xs font-medium"
               >
-                {locale === "es" ? "Resaltar cambios" : "Pulse diffs"}
-              </button>
+                <Sparkles className="h-3 w-3" aria-hidden />
+                {pulseDiffsLabel}
+              </Button>
             </div>
           )}
-        </div>
+        </CardHeader>
 
-        {filteredDeltas.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{noDeltasText}</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  <th className="py-2 pr-3 pl-3">FDI</th>
-                  <th className="py-2 pr-3">{surfaceHeader}</th>
-                  <th className="py-2 pr-3">{conditionHeader}</th>
-                  <th className="py-2 pr-3">{changeHeader}</th>
-                  <th className="py-2">{statusHeader}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {filteredDeltas.map((d) => {
-                  const cond = conditionMap.get(d.condition_id)
-                  const condLabel = cond
-                    ? locale === "es"
-                      ? cond.name_es
-                      : cond.name_en
-                    : d.condition_id
-                  const isRowHighlighted = highlightedTooth === d.tooth_fdi
-                  const shouldBlink =
-                    blinkActive &&
-                    (highlightedTooth === null || isRowHighlighted)
+        <CardContent>
+          {filteredDeltas.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{noDeltasText}</p>
+          ) : (
+            <div className="overflow-hidden rounded-lg border">
+              <Table className="text-sm">
+                <TableHeader className="bg-muted/50">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="py-2 pr-3 pl-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                      FDI
+                    </TableHead>
+                    <TableHead className="py-2 pr-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                      {surfaceHeader}
+                    </TableHead>
+                    <TableHead className="py-2 pr-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                      {conditionHeader}
+                    </TableHead>
+                    <TableHead className="py-2 pr-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                      {changeHeader}
+                    </TableHead>
+                    <TableHead className="py-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                      {statusHeader}
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-border/60">
+                  {filteredDeltas.map((d) => {
+                    const cond = conditionMap.get(d.condition_id)
+                    const condLabel = cond
+                      ? locale === "es"
+                        ? cond.name_es
+                        : cond.name_en
+                      : d.condition_id
+                    const isRowHighlighted = highlightedTooth === d.tooth_fdi
+                    const shouldBlink =
+                      blinkActive &&
+                      (highlightedTooth === null || isRowHighlighted)
 
-                  const rowBorderClass =
-                    d.change_type === "ADDED"
-                      ? "border-l-4 border-l-emerald-500"
-                      : d.change_type === "REMOVED"
-                        ? "border-l-4 border-l-rose-500"
-                        : "border-l-4 border-l-amber-500"
+                    const rowBorderClass =
+                      d.change_type === "ADDED"
+                        ? "border-l-4 border-l-emerald-500"
+                        : d.change_type === "REMOVED"
+                          ? "border-l-4 border-l-rose-500"
+                          : "border-l-4 border-l-amber-500"
 
-                  const badgeStyle =
-                    d.change_type === "ADDED"
-                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-                      : d.change_type === "REMOVED"
-                        ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
-                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                    const badgeStyle =
+                      d.change_type === "ADDED"
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                        : d.change_type === "REMOVED"
+                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
 
-                  const rowHighlightClass = shouldBlink
-                    ? d.change_type === "ADDED"
-                      ? "animate-pulse bg-emerald-500/15"
-                      : d.change_type === "REMOVED"
-                        ? "animate-pulse bg-rose-500/15"
-                        : "animate-pulse bg-amber-500/15"
-                    : isRowHighlighted
-                      ? "bg-muted/70 ring-1 ring-inset ring-primary/40"
-                      : "hover:bg-muted/40"
+                    const rowHighlightClass = shouldBlink
+                      ? d.change_type === "ADDED"
+                        ? "animate-pulse bg-emerald-500/15"
+                        : d.change_type === "REMOVED"
+                          ? "animate-pulse bg-rose-500/15"
+                          : "animate-pulse bg-amber-500/15"
+                      : isRowHighlighted
+                        ? "bg-muted/70 ring-1 ring-inset ring-primary/40"
+                        : "hover:bg-muted/40"
 
-                  return (
-                    <tr
-                      key={d.key}
-                      onClick={() =>
-                        triggerDeltaBlink(
-                          highlightedTooth === d.tooth_fdi ? null : d.tooth_fdi
-                        )
-                      }
-                      className={`cursor-pointer transition-colors ${rowBorderClass} ${rowHighlightClass}`}
-                    >
-                      <td className="py-2 pr-3 pl-3 font-semibold text-foreground tabular-nums">
-                        <span className="inline-flex items-center gap-1.5">
-                          {cond?.color_hex && (
-                            <span
-                              className="h-2 w-2 rounded-full ring-1 ring-black/15 dark:ring-white/20"
-                              style={{ backgroundColor: cond.color_hex }}
-                            />
-                          )}
-                          {d.tooth_fdi}
-                        </span>
-                      </td>
-                      <td className="py-2 pr-3 text-muted-foreground">
-                        {d.surface}
-                      </td>
-                      <td className="py-2 pr-3 text-foreground">{condLabel}</td>
-                      <td className="py-2 pr-3">
-                        <span
-                          className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold ${badgeStyle}`}
-                        >
-                          {d.change_type}
-                        </span>
-                      </td>
-                      <td className="py-2 text-xs text-muted-foreground">
-                        {d.previous_status ? `${d.previous_status} -> ` : ""}
-                        {d.current_status ?? removedLabel}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                    return (
+                      <TableRow
+                        key={d.key}
+                        onClick={() =>
+                          triggerDeltaBlink(
+                            highlightedTooth === d.tooth_fdi
+                              ? null
+                              : d.tooth_fdi
+                          )
+                        }
+                        className={`cursor-pointer transition-colors ${rowBorderClass} ${rowHighlightClass}`}
+                      >
+                        <TableCell className="py-2 pr-3 pl-3 font-semibold text-foreground tabular-nums">
+                          <span className="inline-flex items-center gap-1.5">
+                            {cond?.color_hex && (
+                              <span
+                                className="h-2 w-2 rounded-full ring-1 ring-black/15 dark:ring-white/20"
+                                style={{ backgroundColor: cond.color_hex }}
+                              />
+                            )}
+                            {d.tooth_fdi}
+                          </span>
+                        </TableCell>
+                        <TableCell className="py-2 pr-3 text-muted-foreground">
+                          {d.surface}
+                        </TableCell>
+                        <TableCell className="py-2 pr-3 text-foreground">
+                          {condLabel}
+                        </TableCell>
+                        <TableCell className="py-2 pr-3">
+                          <Badge
+                            variant="outline"
+                            className={`text-xs font-semibold ${badgeStyle}`}
+                          >
+                            {getChangeBadgeLabel(d.change_type)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="py-2 text-xs text-muted-foreground">
+                          {d.previous_status ? `${d.previous_status} → ` : ""}
+                          {d.current_status ?? removedLabel}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

@@ -1,14 +1,17 @@
+"use client"
+
 /**
  * @file fdi-svg-odontogram.tsx
  * @description Interactive ISO 3950 (FDI) SVG odontogram chart supporting
  * permanent and deciduous dentitions, surface-level selection, finding overlays,
- * localized strings, and full light/dark theme compatibility.
+ * localized strings, shadcn/ui Card/Badge/Separator primitives, and light/dark themes.
  */
-
-"use client"
 
 import { useMemo } from "react"
 import { useTranslations } from "next-intl"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
 import {
   FDI_QUADRANTS,
   getToothSurfaceOrientation,
@@ -48,6 +51,11 @@ interface ToothSvgCardProps {
   readOnly: boolean
   wholeLabel: string
   toothAriaLabel: string
+  formatSurfaceTitle: (
+    fdi: number,
+    surface: ToothSurface,
+    match?: OdontogramEntryInput
+  ) => string
   onSelectSurface?: (toothFdi: number, surface: ToothSurface) => void
 }
 
@@ -76,10 +84,10 @@ function ToothSvgCard({
   conditionMap,
   isSelectedTooth,
   selectedSurface,
-  locale,
   readOnly,
   wholeLabel,
   toothAriaLabel,
+  formatSurfaceTitle,
   onSelectSurface,
 }: ToothSvgCardProps) {
   const orientation = getToothSurfaceOrientation(fdi)
@@ -90,21 +98,12 @@ function ToothSvgCard({
     : undefined
   const sideAccent = getQuadrantSideAccent(fdi)
 
-  const getConditionName = (conditionId: string): string => {
-    const cond = conditionMap.get(conditionId)
-    if (!cond) return conditionId
-    return locale === "es" ? cond.name_es : cond.name_en
-  }
-
   const getSurfaceMatch = (surface: ToothSurface) =>
     toothEntries.find((e) => e.surface === surface) ??
     (surface === "WHOLE" ? wholeEntry : undefined)
 
-  const getSurfaceTitle = (surface: ToothSurface): string => {
-    const match = getSurfaceMatch(surface)
-    if (!match) return `${fdi} - ${surface}`
-    return `${fdi} - ${surface}: ${getConditionName(match.condition_id)} (${match.status})`
-  }
+  const getSurfaceTitle = (surface: ToothSurface): string =>
+    formatSurfaceTitle(fdi, surface, getSurfaceMatch(surface))
 
   const getSurfaceFill = (surface: ToothSurface): string => {
     const match = toothEntries.find((e) => e.surface === surface)
@@ -313,6 +312,22 @@ export function FdiSvgOdontogram({
     }
   }
 
+  const chartTitle = safeT(
+    "odontogramTitle",
+    locale === "es" ? "Odontograma FDI (ISO 3950)" : "FDI Odontogram (ISO 3950)"
+  )
+  const rightSideLabel = safeT(
+    "rightSideQuadrants",
+    locale === "es" ? "Derecha (Q1/Q4)" : "Right Side (Q1/Q4)"
+  )
+  const leftSideLabel = safeT(
+    "leftSideQuadrants",
+    locale === "es" ? "Izquierda (Q2/Q3)" : "Left Side (Q2/Q3)"
+  )
+  const midlineLabel = safeT(
+    "midlineLabel",
+    locale === "es" ? "Línea Media" : "Midline"
+  )
   const permanentMaxillaLabel = safeT(
     "permanentMaxilla",
     locale === "es"
@@ -322,7 +337,7 @@ export function FdiSvgOdontogram({
   const permanentMandibleLabel = safeT(
     "permanentMandible",
     locale === "es"
-      ? "Mandibula Permanente (48-41 | 31-38)"
+      ? "Mandíbula Permanente (48-41 | 31-38)"
       : "Permanent Mandible (48-41 | 31-38)"
   )
   const deciduousMaxillaLabel = safeT(
@@ -334,10 +349,46 @@ export function FdiSvgOdontogram({
   const deciduousMandibleLabel = safeT(
     "deciduousMandible",
     locale === "es"
-      ? "Mandibula Temporal (85-81 | 71-75)"
+      ? "Mandíbula Temporal (85-81 | 71-75)"
       : "Deciduous Mandible (85-81 | 71-75)"
   )
   const wholeLabel = safeT("wholeTooth", locale === "es" ? "COMPLETO" : "WHOLE")
+  const completedLabel = safeT(
+    "statusCompleted",
+    locale === "es" ? "Completado" : "Completed"
+  )
+  const inProgressLabel = safeT(
+    "statusInProgress",
+    locale === "es" ? "En progreso" : "In Progress"
+  )
+  const diagnosedLabel = safeT(
+    "statusDiagnosed",
+    locale === "es" ? "Diagnosticado" : "Diagnosed"
+  )
+
+  const formatSurfaceTitle = (
+    fdi: number,
+    surface: ToothSurface,
+    match?: OdontogramEntryInput
+  ): string => {
+    if (!match) return `${fdi} - ${surface}`
+    const cond = conditionMap.get(match.condition_id)
+    const condName = cond
+      ? locale === "es"
+        ? cond.name_es
+        : cond.name_en
+      : match.condition_id
+    return safeT(
+      "surfaceFindingTitle",
+      `${fdi} - ${surface}: ${condName} (${match.status})`,
+      {
+        fdi,
+        surface,
+        condition: condName,
+        status: match.status,
+      }
+    )
+  }
 
   const renderArchRow = (
     leftTeeth: readonly number[],
@@ -361,17 +412,13 @@ export function FdiSvgOdontogram({
               locale === "es" ? `Diente FDI ${fdi}` : `FDI tooth ${fdi}`,
               { fdi }
             )}
+            formatSurfaceTitle={formatSurfaceTitle}
             onSelectSurface={onSelectSurface}
           />
         ))}
       </div>
 
-      <div
-        aria-hidden="true"
-        className="flex h-12 flex-col items-center justify-center px-0.5"
-      >
-        <span className="h-full w-0.5 rounded-full bg-border" />
-      </div>
+      <Separator orientation="vertical" className="h-12" aria-hidden="true" />
 
       <div className="flex flex-wrap gap-1">
         {rightTeeth.map((fdi) => (
@@ -390,6 +437,7 @@ export function FdiSvgOdontogram({
               locale === "es" ? `Diente FDI ${fdi}` : `FDI tooth ${fdi}`,
               { fdi }
             )}
+            formatSurfaceTitle={formatSurfaceTitle}
             onSelectSurface={onSelectSurface}
           />
         ))}
@@ -403,93 +451,112 @@ export function FdiSvgOdontogram({
     dentitionType === "DECIDUOUS" || dentitionType === "MIXED"
 
   return (
-    <div className="space-y-4 rounded-xl border border-border bg-muted/40 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-sky-500" />
-          {locale === "es" ? "Derecha (Q1/Q4)" : "Right Side (Q1/Q4)"}
-        </span>
-        <span className="rounded bg-background/80 px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase ring-1 ring-border">
-          {locale === "es" ? "Linea Media" : "Midline"}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-violet-500" />
-          {locale === "es" ? "Izquierda (Q2/Q3)" : "Left Side (Q2/Q3)"}
-        </span>
-      </div>
+    <Card className="border-border bg-muted/30 shadow-2xs">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+        <CardTitle className="text-sm font-semibold text-foreground">
+          {chartTitle}
+        </CardTitle>
 
-      {showPermanent && (
-        <div className="space-y-2">
-          <div className="text-center text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            {permanentMaxillaLabel}
-          </div>
-          {renderArchRow(
-            FDI_QUADRANTS.PERMANENT.upperRight,
-            FDI_QUADRANTS.PERMANENT.upperLeft
-          )}
-          <div className="my-2 border-t border-dashed border-border" />
-          {renderArchRow(
-            FDI_QUADRANTS.PERMANENT.lowerRight,
-            FDI_QUADRANTS.PERMANENT.lowerLeft
-          )}
-          <div className="text-center text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            {permanentMandibleLabel}
-          </div>
-        </div>
-      )}
-
-      {showDeciduous && (
-        <div className="space-y-2 border-t border-border/70 pt-3">
-          <div className="text-center text-xs font-semibold tracking-wider text-amber-600 uppercase dark:text-amber-400">
-            {deciduousMaxillaLabel}
-          </div>
-          {renderArchRow(
-            FDI_QUADRANTS.DECIDUOUS.upperRight,
-            FDI_QUADRANTS.DECIDUOUS.upperLeft
-          )}
-          <div className="my-2 border-t border-dashed border-amber-500/30" />
-          {renderArchRow(
-            FDI_QUADRANTS.DECIDUOUS.lowerRight,
-            FDI_QUADRANTS.DECIDUOUS.lowerLeft
-          )}
-          <div className="text-center text-xs font-semibold tracking-wider text-amber-600 uppercase dark:text-amber-400">
-            {deciduousMandibleLabel}
-          </div>
-        </div>
-      )}
-
-      {/* Compact Legend for Active Conditions & Status Rings */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3 text-[11px] text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-xs border-[1.5px] border-emerald-600 bg-card" />
-            COMPLETED
+            <span className="h-2 w-2 rounded-full bg-sky-500" />
+            {rightSideLabel}
           </span>
+          <Badge
+            variant="outline"
+            className="text-[10px] tracking-wider uppercase"
+          >
+            {midlineLabel}
+          </Badge>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-xs border-[1.5px] border-dashed border-amber-600 bg-card" />
-            IN_PROGRESS
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-xs border border-border bg-card" />
-            DIAGNOSED
+            <span className="h-2 w-2 rounded-full bg-violet-500" />
+            {leftSideLabel}
           </span>
         </div>
+      </CardHeader>
 
-        {activeConditions.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            {activeConditions.map((cond) => (
-              <span key={cond.id} className="inline-flex items-center gap-1.5">
-                <span
-                  className="h-2.5 w-2.5 rounded-full ring-1 ring-black/15 dark:ring-white/20"
-                  style={{ backgroundColor: cond.color_hex ?? "#ef4444" }}
-                />
-                <span className="font-medium text-foreground">{cond.code}</span>
-                <span>{locale === "es" ? cond.name_es : cond.name_en}</span>
-              </span>
-            ))}
+      <CardContent className="space-y-4">
+        {showPermanent && (
+          <div className="space-y-2">
+            <div className="text-center text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              {permanentMaxillaLabel}
+            </div>
+            {renderArchRow(
+              FDI_QUADRANTS.PERMANENT.upperRight,
+              FDI_QUADRANTS.PERMANENT.upperLeft
+            )}
+            <Separator className="my-2 border-dashed" />
+            {renderArchRow(
+              FDI_QUADRANTS.PERMANENT.lowerRight,
+              FDI_QUADRANTS.PERMANENT.lowerLeft
+            )}
+            <div className="text-center text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              {permanentMandibleLabel}
+            </div>
           </div>
         )}
-      </div>
-    </div>
+
+        {showDeciduous && (
+          <div className="space-y-2 border-t border-border/70 pt-3">
+            <div className="text-center text-xs font-semibold tracking-wider text-amber-600 uppercase dark:text-amber-400">
+              {deciduousMaxillaLabel}
+            </div>
+            {renderArchRow(
+              FDI_QUADRANTS.DECIDUOUS.upperRight,
+              FDI_QUADRANTS.DECIDUOUS.upperLeft
+            )}
+            <Separator className="my-2 border-dashed border-amber-500/30" />
+            {renderArchRow(
+              FDI_QUADRANTS.DECIDUOUS.lowerRight,
+              FDI_QUADRANTS.DECIDUOUS.lowerLeft
+            )}
+            <div className="text-center text-xs font-semibold tracking-wider text-amber-600 uppercase dark:text-amber-400">
+              {deciduousMandibleLabel}
+            </div>
+          </div>
+        )}
+
+        <Separator />
+
+        {/* Compact Legend for Active Conditions & Status Rings */}
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-2.5 rounded-xs border-[1.5px] border-emerald-600 bg-card" />
+              {completedLabel}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-2.5 rounded-xs border-[1.5px] border-dashed border-amber-600 bg-card" />
+              {inProgressLabel}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-2.5 rounded-xs border border-border bg-card" />
+              {diagnosedLabel}
+            </span>
+          </div>
+
+          {activeConditions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {activeConditions.map((cond) => (
+                <Badge
+                  key={cond.id}
+                  variant="secondary"
+                  className="gap-1.5 font-normal"
+                >
+                  <span
+                    className="h-2 w-2 rounded-full ring-1 ring-black/15 dark:ring-white/20"
+                    style={{ backgroundColor: cond.color_hex ?? "#ef4444" }}
+                  />
+                  <span className="font-semibold text-foreground">
+                    {cond.code}
+                  </span>
+                  <span>{locale === "es" ? cond.name_es : cond.name_en}</span>
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   )
 }
