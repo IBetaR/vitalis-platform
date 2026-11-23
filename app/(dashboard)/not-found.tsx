@@ -1,21 +1,21 @@
-// app/(dashboard)/not-found.tsx
-import Link from "next/link"
-import { buttonVariants } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+/**
+ * @file not-found.tsx
+ * @description Authenticated dashboard-scoped not-found empty state.
+ */
 
-export default function NotFound() {
+import { getTranslations } from "next-intl/server"
+import { NotFoundEmptyState } from "@/components/ui/not-found-empty-state"
+
+export default async function DashboardNotFound() {
+  const t = await getTranslations("NotFound")
+
   return (
-    <div className="flex min-h-100px flex-col items-center justify-center gap-4 text-center">
-      <h1 className="text-2xl font-semibold">Not found</h1>
-      <p className="text-sm text-muted-foreground">
-        The page you are looking for does not exist.
-      </p>
-      <Link
-        href="/dashboard"
-        className={cn(buttonVariants({ variant: "outline" }))}
-      >
-        Back to Dashboard
-      </Link>
-    </div>
+    <NotFoundEmptyState
+      title={t("title")}
+      description={t("description")}
+      dashboardHref="/dashboard"
+      dashboardLabel={t("dashboardAction")}
+      backLabel={t("backAction")}
+    />
   )
 }

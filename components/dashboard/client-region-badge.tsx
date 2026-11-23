@@ -3,10 +3,10 @@
 /**
  * @file client-region-badge.tsx
  * @description Detects client timezone/locale region and renders a country flag
- * badge alongside node/transport info.
+ * badge alongside node/transport info without SSR hydration mismatches.
  */
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 export type RegionCountryCode =
   | "AR"
@@ -17,6 +17,7 @@ export type RegionCountryCode =
   | "CL"
   | "PE"
   | "UY"
+  | "PY"
   | "ES"
   | "BR"
   | "LATAM"
@@ -25,6 +26,21 @@ export interface RegionInfo {
   text: string
   country: RegionCountryCode
 }
+
+const SUPPORTED_COUNTRIES = new Set<RegionCountryCode>([
+  "AR",
+  "VE",
+  "CO",
+  "US",
+  "MX",
+  "CL",
+  "PE",
+  "UY",
+  "PY",
+  "ES",
+  "BR",
+  "LATAM",
+])
 
 const TIMEZONE_TO_COUNTRY: Record<string, RegionCountryCode> = {
   "America/Argentina/Buenos_Aires": "AR",
@@ -56,52 +72,66 @@ const TIMEZONE_TO_COUNTRY: Record<string, RegionCountryCode> = {
   "America/Santiago": "CL",
   "America/Lima": "PE",
   "America/Montevideo": "UY",
+  "America/Asuncion": "PY",
   "America/Sao_Paulo": "BR",
   "Europe/Madrid": "ES",
 }
 
+function normalizeCountryCode(raw?: string | null): RegionCountryCode | null {
+  if (!raw) return null
+  const upper = raw.trim().toUpperCase() as RegionCountryCode
+  return SUPPORTED_COUNTRIES.has(upper) ? upper : null
+}
+
 function inferCountryFromLocale(): RegionCountryCode {
   if (typeof navigator === "undefined") return "LATAM"
-  const locale = navigator.language || ""
-  const regionPart = locale.split("-")[1]?.toUpperCase()
-  if (
-    regionPart === "AR" ||
-    regionPart === "VE" ||
-    regionPart === "CO" ||
-    regionPart === "US" ||
-    regionPart === "MX" ||
-    regionPart === "CL" ||
-    regionPart === "PE" ||
-    regionPart === "UY" ||
-    regionPart === "ES" ||
-    regionPart === "BR"
-  ) {
-    return regionPart
+
+  const candidates = [
+    ...(Array.isArray(navigator.languages) ? navigator.languages : []),
+    navigator.language,
+  ].filter(Boolean)
+
+  for (const tag of candidates) {
+    try {
+      const region = new Intl.Locale(tag).region
+      const normalized = normalizeCountryCode(region)
+      if (normalized) return normalized
+    } catch {
+      const regionPart = tag.split(/[-_]/)[1]
+      const normalized = normalizeCountryCode(regionPart)
+      if (normalized) return normalized
+    }
   }
+
   return "LATAM"
 }
 
 export function detectClientRegion(defaultRegion: string): RegionInfo {
+  const fallbackCountry = inferCountryFromLocale()
+
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
     if (tz) {
-      const parts = tz.split("/")
-      const city = parts[parts.length - 1].replace(/_/g, " ")
       const country =
         TIMEZONE_TO_COUNTRY[tz] ??
-        (tz.startsWith("America/Argentina/") ? "AR" : inferCountryFromLocale())
+        (tz.startsWith("America/Argentina/") ? "AR" : fallbackCountry)
 
-      return {
-        text: `${city} Node / TLS 1.3`,
-        country,
-      }
+      const parts = tz.split("/")
+      const city = parts[parts.length - 1].replace(/_/g, " ")
+      const text =
+        tz === "UTC" || tz === "Etc/UTC"
+          ? defaultRegion
+          : `${city} Node / TLS 1.3`
+
+      return { text, country }
     }
   } catch {
     // Fallback to defaultRegion on error
   }
+
   return {
     text: defaultRegion,
-    country: inferCountryFromLocale(),
+    country: fallbackCountry,
   }
 }
 
@@ -214,6 +244,19 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
           <circle cx="4.5" cy="4" r="1.8" fill="#FCD116" />
         </svg>
       )
+    case "PY":
+      return (
+        <svg
+          viewBox="0 0 24 16"
+          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          aria-hidden="true"
+        >
+          <rect width="24" height="5.33" fill="#D52B1E" />
+          <rect y="5.33" width="24" height="5.34" fill="#FFFFFF" />
+          <rect y="10.67" width="24" height="5.33" fill="#0038A8" />
+          <circle cx="12" cy="8" r="1.5" fill="#FCD116" />
+        </svg>
+      )
     case "BR":
       return (
         <svg
@@ -272,9 +315,14 @@ export function ClientRegionBadge({
 }: {
   defaultRegion: string
 }) {
-  const [regionInfo] = useState<RegionInfo>(() =>
-    detectClientRegion(defaultRegion)
-  )
+  const [regionInfo, setRegionInfo] = useState<RegionInfo>(() => ({
+    text: defaultRegion,
+    country: "LATAM",
+  }))
+
+  useEffect(() => {
+    setRegionInfo(detectClientRegion(defaultRegion))
+  }, [defaultRegion])
 
   return (
     <span className="inline-flex items-center gap-1.5">

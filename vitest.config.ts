@@ -5,10 +5,16 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["**/*.test.ts", "**/*.spec.ts"],
+    server: {
+      deps: {
+        inline: ["server-only"],
+      },
+    },
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "."),
+      "@": path.resolve(import.meta.dirname, "."),
+      "server-only": "data:text/javascript,",
     },
   },
 })

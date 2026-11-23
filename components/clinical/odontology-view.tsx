@@ -12,10 +12,12 @@ import React, {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useState,
   useTransition,
 } from "react"
 import { useTranslations } from "next-intl"
+import { X } from "lucide-react"
 import type { GeneralOrOdontologyMetadata } from "@/lib/types/dashboard"
 import type {
   CurrencyCode,
@@ -63,7 +65,7 @@ type SuiteTab = "odontogram" | "comparator" | "orthodontics" | "consents_quotes"
 type SavePulseState = "saving" | "saved" | "error" | null
 
 const CONTROL_CLASS =
-  "rounded-md border border-input bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+  "rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 
 function OdontogramSuiteSkeleton() {
   return (
@@ -72,7 +74,7 @@ function OdontogramSuiteSkeleton() {
         {Array.from({ length: 5 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-14 animate-pulse rounded-md bg-muted/80"
+            className="h-14 animate-pulse rounded-lg bg-muted/80"
           />
         ))}
       </div>
@@ -110,40 +112,25 @@ function SubTabSkeleton() {
   )
 }
 
-/** Props for `OdontologyView`. */
 export interface OdontologyViewProps {
-  /** Legacy or record-level odontology metadata summary. */
   metadata?: GeneralOrOdontologyMetadata
-  /** Legacy or clinical session notes fallback. */
   notes?: string
-  /** Optional patient UUID to hydrate full database-backed suite data. */
   patientId?: string
-  /** Optional patient display name for informed consents. */
   patientName?: string
-  /** Optional patient identification number (DNI / ID / Passport). */
   patientIdentificationNumber?: string
-  /** Optional practitioner display name for informed consents. */
   practitionerName?: string
-  /** Optional practitioner license / matricula code for informed consents. */
   practitionerLicenseCode?: string
-  /** Whether the active session profile can perform CRUD mutations (`false` for read-only audit). */
   canMutate?: boolean
-  /** Optional locale (`en` or `es`). */
   locale?: "en" | "es"
 }
 
-/**
- * Renders the clinical odontology view and, when `patientId` is provided,
- * provides full FDI odontogram charting, session history, orthodontic workups,
- * informed consents, and treatment quotes.
- */
 export function OdontologyView({
   metadata,
   notes,
   patientId,
-  patientName = "Patient",
+  patientName,
   patientIdentificationNumber = "",
-  practitionerName = "Practitioner",
+  practitionerName,
   practitionerLicenseCode = "",
   canMutate = true,
   locale = "en",
@@ -151,6 +138,27 @@ export function OdontologyView({
   const tCommon = useTranslations("Common")
   const tForm = useTranslations("ClinicalRecordForm")
   const tDental = useTranslations("DentalSuite")
+
+  const safeT = useCallback(
+    (key: string, fallback: string) => {
+      try {
+        return tDental(key as never)
+      } catch {
+        return fallback
+      }
+    },
+    [tDental]
+  )
+
+  const fallbackPatientName =
+    patientName ||
+    safeT("defaultPatientName", locale === "es" ? "Paciente" : "Patient")
+  const fallbackPractitionerName =
+    practitionerName ||
+    safeT(
+      "defaultPractitionerName",
+      locale === "es" ? "Profesional" : "Practitioner"
+    )
 
   const data = metadata ?? {}
   const [activeTab, setActiveTab] = useState<SuiteTab>("odontogram")
@@ -167,9 +175,8 @@ export function OdontologyView({
   const [quotes, setQuotes] = useState<DentalTreatmentQuote[]>([])
   const [conditions, setConditions] = useState<DentalCondition[]>([])
   const [tariffs, setTariffs] = useState<DentalProcedureTariff[]>([])
-  const [resolvedPatientName, setResolvedPatientName] = useState<string>(
-    patientName !== "Patient" ? patientName : ""
-  )
+  const [resolvedPatientName, setResolvedPatientName] =
+    useState<string>(fallbackPatientName)
   const [resolvedPatientIdNumber, setResolvedPatientIdNumber] =
     useState<string>(
       patientIdentificationNumber ||
@@ -184,7 +191,7 @@ export function OdontologyView({
   )
 
   useEffect(() => {
-    if (patientName && patientName !== "Patient") {
+    if (patientName) {
       setResolvedPatientName(patientName)
     }
   }, [patientName])
@@ -209,7 +216,6 @@ export function OdontologyView({
     return () => window.clearTimeout(timer)
   }, [savePulse])
 
-  // Active odontogram editing state
   const [dentitionType, setDentitionType] = useState<DentitionType>("PERMANENT")
   const [selectedTooth, setSelectedTooth] = useState<number | null>(
     typeof data.tooth_number === "number" ? data.tooth_number : 11
@@ -327,6 +333,11 @@ export function OdontologyView({
   useEffect(() => {
     let active = true
     if (!patientId) return
+
+    setRecord(null)
+    setSessions([])
+    setQuotes([])
+    setEntries([])
 
     const run = async () => {
       setLoadingSuite(true)
@@ -473,12 +484,17 @@ export function OdontologyView({
     })
   }
 
-  const conditionMap = new Map(conditions.map((c) => [c.id, c]))
+  const conditionMap = useMemo(
+    () => new Map(conditions.map((c) => [c.id, c])),
+    [conditions]
+  )
+
   const isInitialLoading =
     loadingSuite && sessions.length === 0 && conditions.length === 0
 
   const isSavingOdontogram =
     savePulse === "saving" || (isPending && savePulse !== null)
+
   const odontogramBorderClass = isSavingOdontogram
     ? "rounded-xl border-2 border-primary/80 ring-2 ring-primary/25 animate-pulse transition-all duration-300"
     : savePulse === "saved"
@@ -487,61 +503,76 @@ export function OdontologyView({
         ? "rounded-xl border-2 border-destructive ring-2 ring-destructive/20 transition-all duration-300"
         : "rounded-xl border border-transparent transition-all duration-300"
 
+  const suiteTabs = useMemo(
+    () =>
+      [
+        ["odontogram", tDental("odontogramTab")],
+        ["comparator", tDental("comparatorTab")],
+        ["orthodontics", tDental("orthodonticsTab")],
+        ["consents_quotes", tDental("consentsQuotesTab")],
+      ] as const,
+    [tDental]
+  )
+
   return (
     <div className="space-y-5 text-sm text-foreground">
-      {/* Legacy / Quick Summary Header */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-border/70 bg-card/60 p-3">
-          <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      {/* Quick Summary Header */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="min-w-0 rounded-xl border border-border/70 bg-card/70 px-3.5 py-2.5 lg:col-span-3">
+          <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
             {tDental("targetToothLabel")}
           </span>
-          <p className="mt-1 font-medium text-foreground tabular-nums">
+          <p className="mt-0.5 truncate font-semibold text-foreground tabular-nums">
             {selectedTooth ?? data.tooth_number ?? tDental("generalInspection")}
           </p>
         </div>
-        <div className="rounded-xl border border-border/70 bg-card/60 p-3">
-          <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+
+        <div className="min-w-0 rounded-xl border border-border/70 bg-card/70 px-3.5 py-2.5 lg:col-span-3">
+          <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
             {tDental("procedureTypeLabel")}
           </span>
-          <p className="mt-1 font-medium text-foreground">
+          <p className="mt-0.5 truncate font-semibold text-foreground">
             {data.procedure_type || tDental("routineCheckup")}
+          </p>
+        </div>
+
+        <div className="min-w-0 rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2.5 sm:col-span-2 lg:col-span-6">
+          <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+            {tDental("notesAndPlanLabel")}
+          </span>
+          <p
+            className="mt-0.5 line-clamp-2 text-foreground/90"
+            title={data.treatment_plan || notes || tDental("noObservations")}
+          >
+            {data.treatment_plan || notes || tDental("noObservations")}
           </p>
         </div>
       </div>
 
-      <div>
-        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          {tDental("notesAndPlanLabel")}
-        </span>
-        <p className="mt-1.5 rounded-xl border border-border/70 bg-muted/40 p-3 text-foreground/90">
-          {data.treatment_plan || notes || tDental("noObservations")}
-        </p>
-      </div>
-
-      {/* Full Dental & Orthodontics Suite when patientId is supplied */}
+      {/* Full Dental & Orthodontics Suite */}
       {patientId && (
         <div className="space-y-4 border-t border-border pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div
               role="tablist"
-              aria-label="Odontology suite sections"
+              aria-label={safeT(
+                "suiteAriaLabel",
+                locale === "es"
+                  ? "Secciones de odontología"
+                  : "Odontology suite sections"
+              )}
               className="inline-flex flex-wrap gap-1 rounded-xl border border-border/70 bg-muted/60 p-1"
             >
-              {(
-                [
-                  ["odontogram", tDental("odontogramTab")],
-                  ["comparator", tDental("comparatorTab")],
-                  ["orthodontics", tDental("orthodonticsTab")],
-                  ["consents_quotes", tDental("consentsQuotesTab")],
-                ] as const
-              ).map(([tabKey, label]) => {
+              {suiteTabs.map(([tabKey, label]) => {
                 const isActive = activeTab === tabKey
                 return (
                   <button
                     key={tabKey}
+                    id={`suite-tab-${tabKey}`}
                     type="button"
                     role="tab"
                     aria-selected={isActive}
+                    aria-controls={`suite-panel-${tabKey}`}
                     onClick={() =>
                       startTransition(() => {
                         setActiveTab(tabKey)
@@ -549,7 +580,7 @@ export function OdontologyView({
                     }
                     className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                       isActive
-                        ? "bg-background text-foreground shadow-xs ring-1 ring-border"
+                        ? "bg-background text-foreground shadow-2xs ring-1 ring-border"
                         : "text-muted-foreground hover:bg-background/50 hover:text-foreground"
                     }`}
                   >
@@ -561,8 +592,11 @@ export function OdontologyView({
 
             <div className="flex items-center gap-2">
               {!canMutate && (
-                <span className="rounded-md border border-border bg-muted/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  Read-only
+                <span className="rounded-full border border-border bg-muted/70 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  {safeT(
+                    "readOnlyBadge",
+                    locale === "es" ? "Solo lectura" : "Read-only"
+                  )}
                 </span>
               )}
               {loadingSuite && (
@@ -584,8 +618,12 @@ export function OdontologyView({
               }`}
             >
               {activeTab === "odontogram" && (
-                <div className="space-y-4">
-                  {/* Controls Bar (Write access only) */}
+                <div
+                  id="suite-panel-odontogram"
+                  role="tabpanel"
+                  aria-labelledby="suite-tab-odontogram"
+                  className="space-y-4"
+                >
                   {canMutate && (
                     <div className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-2xs md:grid-cols-5">
                       <label className="space-y-1">
@@ -597,7 +635,7 @@ export function OdontologyView({
                           onChange={(e) =>
                             setDentitionType(e.target.value as DentitionType)
                           }
-                          className={CONTROL_CLASS + " w-full"}
+                          className={`${CONTROL_CLASS} w-full`}
                         >
                           <option value="PERMANENT">
                             {tDental("dentitionPermanent")}
@@ -622,8 +660,11 @@ export function OdontologyView({
                           onChange={(e) =>
                             setSelectedTooth(Number(e.target.value) || null)
                           }
-                          placeholder="FDI (e.g. 16)"
-                          className={CONTROL_CLASS + " w-full tabular-nums"}
+                          placeholder={safeT(
+                            "fdiPlaceholder",
+                            locale === "es" ? "FDI (ej. 16)" : "FDI (e.g. 16)"
+                          )}
+                          className={`${CONTROL_CLASS} w-full tabular-nums`}
                         />
                       </label>
 
@@ -636,7 +677,7 @@ export function OdontologyView({
                           onChange={(e) =>
                             setSelectedConditionId(e.target.value)
                           }
-                          className={CONTROL_CLASS + " w-full"}
+                          className={`${CONTROL_CLASS} w-full`}
                         >
                           {conditions.map((c) => (
                             <option key={c.id} value={c.id}>
@@ -658,11 +699,26 @@ export function OdontologyView({
                               e.target.value as DentalFindingStatus
                             )
                           }
-                          className={CONTROL_CLASS + " w-full"}
+                          className={`${CONTROL_CLASS} w-full`}
                         >
-                          <option value="DIAGNOSED">DIAGNOSED</option>
-                          <option value="IN_PROGRESS">IN_PROGRESS</option>
-                          <option value="COMPLETED">COMPLETED</option>
+                          <option value="DIAGNOSED">
+                            {safeT(
+                              "statusDiagnosed",
+                              locale === "es" ? "Diagnosticado" : "Diagnosed"
+                            )}
+                          </option>
+                          <option value="IN_PROGRESS">
+                            {safeT(
+                              "statusInProgress",
+                              locale === "es" ? "En progreso" : "In progress"
+                            )}
+                          </option>
+                          <option value="COMPLETED">
+                            {safeT(
+                              "statusCompleted",
+                              locale === "es" ? "Completado" : "Completed"
+                            )}
+                          </option>
                         </select>
                       </label>
 
@@ -670,7 +726,7 @@ export function OdontologyView({
                         <button
                           type="button"
                           onClick={handleApplyFinding}
-                          className="w-full rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                          className="w-full rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {tDental("applyFinding")}
                         </button>
@@ -693,7 +749,7 @@ export function OdontologyView({
 
                   {/* Active Session Entries */}
                   <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         {tDental("sessionFindings")} ({entries.length})
                       </span>
@@ -703,11 +759,12 @@ export function OdontologyView({
                           value={findingNotes}
                           onChange={(e) => setFindingNotes(e.target.value)}
                           placeholder={tDental("findingNotePlaceholder")}
-                          className={CONTROL_CLASS + " w-60 py-1"}
+                          className={`${CONTROL_CLASS} w-full py-1 sm:w-64`}
                         />
                       )}
                     </div>
-                    {entries.length > 0 && (
+
+                    {entries.length > 0 ? (
                       <div className="flex flex-wrap gap-2">
                         {entries.map((entry, idx) => {
                           const cond = conditionMap.get(entry.condition_id)
@@ -736,77 +793,129 @@ export function OdontologyView({
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveEntry(idx)}
-                                  className="rounded-full px-0.5 text-muted-foreground transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                  className="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                   aria-label={tDental("removeFinding")}
                                 >
-                                  x
+                                  <X className="h-3 w-3" />
                                 </button>
                               )}
                             </span>
                           )
                         })}
                       </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {safeT(
+                          "noFindingsYet",
+                          locale === "es"
+                            ? "Aún no hay hallazgos agregados a esta sesión."
+                            : "No tooth findings added to this session yet."
+                        )}
+                      </p>
                     )}
                   </div>
 
-                  {/* Session Clinical Note & Optional Billing (Write access only) */}
+                  {/* Session Clinical Note & Optional Billing */}
                   {canMutate && (
-                    <>
-                      <div className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-2xs md:grid-cols-3">
-                        <input
-                          type="text"
-                          value={diagnosisSummary}
-                          onChange={(e) => setDiagnosisSummary(e.target.value)}
-                          placeholder={tForm("diagnosisPlaceholder")}
-                          className={CONTROL_CLASS}
-                        />
-                        <input
-                          type="text"
-                          value={sessionNotes}
-                          onChange={(e) => setSessionNotes(e.target.value)}
-                          placeholder={tForm("clinicalNotesPlaceholder")}
-                          className={CONTROL_CLASS}
-                        />
-                        <div className="flex flex-wrap items-center gap-2">
+                    <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-2xs">
+                      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                        {safeT(
+                          "sessionSummaryTitle",
+                          locale === "es"
+                            ? "Resumen de sesión y facturación opcional"
+                            : "Session summary & optional billing"
+                        )}
+                      </p>
+
+                      <div className="grid gap-3 md:grid-cols-3">
+                        <label className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            {safeT(
+                              "diagnosisLabel",
+                              locale === "es"
+                                ? "Resumen de diagnóstico"
+                                : "Diagnosis summary"
+                            )}
+                          </span>
                           <input
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            value={sessionPrice}
+                            type="text"
+                            value={diagnosisSummary}
                             onChange={(e) =>
-                              setSessionPrice(Number(e.target.value))
+                              setDiagnosisSummary(e.target.value)
                             }
-                            placeholder={tForm("priceLabel")}
-                            className={CONTROL_CLASS + " w-24 tabular-nums"}
+                            placeholder={tForm("diagnosisPlaceholder")}
+                            className={`${CONTROL_CLASS} w-full`}
                           />
-                          <select
-                            value={sessionCurrency}
-                            onChange={(e) =>
-                              setSessionCurrency(e.target.value as CurrencyCode)
-                            }
-                            className={CONTROL_CLASS}
-                          >
-                            <option value="USD">USD</option>
-                            <option value="USDT">USDT</option>
-                            <option value="USDC">USDC</option>
-                            <option value="ARS">ARS</option>
-                            <option value="VES">VES</option>
-                            <option value="COP">COP</option>
-                          </select>
-                          <label className="flex cursor-pointer items-center gap-1.5 text-xs text-foreground">
+                        </label>
+
+                        <label className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            {safeT(
+                              "clinicalNotesLabel",
+                              locale === "es"
+                                ? "Notas de sesión"
+                                : "Session notes"
+                            )}
+                          </span>
+                          <input
+                            type="text"
+                            value={sessionNotes}
+                            onChange={(e) => setSessionNotes(e.target.value)}
+                            placeholder={tForm("clinicalNotesPlaceholder")}
+                            className={`${CONTROL_CLASS} w-full`}
+                          />
+                        </label>
+
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            {tForm("priceLabel")}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
                             <input
-                              type="checkbox"
-                              checked={sessionPaid}
-                              onChange={(e) => setSessionPaid(e.target.checked)}
-                              className="h-3.5 w-3.5 rounded border-input accent-primary"
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={sessionPrice}
+                              onChange={(e) =>
+                                setSessionPrice(Number(e.target.value))
+                              }
+                              aria-label={tForm("priceLabel")}
+                              className={`${CONTROL_CLASS} w-24 tabular-nums`}
                             />
-                            {tDental("paidShort")}
-                          </label>
+                            <select
+                              value={sessionCurrency}
+                              onChange={(e) =>
+                                setSessionCurrency(
+                                  e.target.value as CurrencyCode
+                                )
+                              }
+                              aria-label={tForm("priceLabel")}
+                              className={CONTROL_CLASS}
+                            >
+                              <option value="USD">USD</option>
+                              <option value="USDT">USDT</option>
+                              <option value="USDC">USDC</option>
+                              <option value="ARS">ARS</option>
+                              <option value="VES">VES</option>
+                              <option value="COP">COP</option>
+                            </select>
+                            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-foreground">
+                              <input
+                                type="checkbox"
+                                checked={sessionPaid}
+                                onChange={(e) =>
+                                  setSessionPaid(e.target.checked)
+                                }
+                                className="h-3.5 w-3.5 rounded border-input accent-primary"
+                              />
+                              <span>{tDental("paidShort")}</span>
+                            </label>
+                          </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
+                      <div className="flex items-center justify-between gap-3 pt-1">
+                        <div role="status" aria-live="polite">
                           {feedback && (
                             <span
                               className={`text-xs font-medium ${
@@ -830,63 +939,81 @@ export function OdontologyView({
                             : tDental("saveSession")}
                         </button>
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
               )}
 
               {activeTab === "comparator" && (
-                <Suspense fallback={<SubTabSkeleton />}>
-                  <SessionComparator
-                    sessions={sessions}
-                    conditions={conditions}
-                    locale={locale}
-                  />
-                </Suspense>
-              )}
-
-              {activeTab === "orthodontics" && record && (
-                <Suspense fallback={<SubTabSkeleton />}>
-                  <fieldset disabled={!canMutate} className="space-y-4">
-                    <OrthodonticWorkupForm
-                      record={record}
-                      patientId={patientId}
+                <div
+                  id="suite-panel-comparator"
+                  role="tabpanel"
+                  aria-labelledby="suite-tab-comparator"
+                >
+                  <Suspense fallback={<SubTabSkeleton />}>
+                    <SessionComparator
+                      sessions={sessions}
+                      conditions={conditions}
                       locale={locale}
-                      onSaved={() => void hydrateSuite()}
                     />
-                  </fieldset>
-                </Suspense>
-              )}
-
-              {activeTab === "orthodontics" && !record && (
-                <div className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground">
-                  {tDental("requiresRecordForOrtho")}
+                  </Suspense>
                 </div>
               )}
 
-              {activeTab === "consents_quotes" && record && (
-                <Suspense fallback={<SubTabSkeleton />}>
-                  <fieldset disabled={!canMutate} className="space-y-4">
-                    <ConsentAndQuotesPanel
-                      dentalRecordId={record.id}
-                      patientId={patientId}
-                      defaultPatientName={resolvedPatientName || patientName}
-                      defaultIdentificationNumber={resolvedPatientIdNumber}
-                      defaultPractitionerName={practitionerName}
-                      defaultPractitionerLicenseCode={resolvedLicenseCode}
-                      consents={record.consents ?? []}
-                      quotes={quotes}
-                      tariffs={tariffs}
-                      locale={locale}
-                      onUpdated={() => void hydrateSuite()}
-                    />
-                  </fieldset>
-                </Suspense>
+              {activeTab === "orthodontics" && (
+                <div
+                  id="suite-panel-orthodontics"
+                  role="tabpanel"
+                  aria-labelledby="suite-tab-orthodontics"
+                >
+                  {record ? (
+                    <Suspense fallback={<SubTabSkeleton />}>
+                      <fieldset disabled={!canMutate} className="space-y-4">
+                        <OrthodonticWorkupForm
+                          record={record}
+                          patientId={patientId}
+                          locale={locale}
+                          onSaved={() => void hydrateSuite()}
+                        />
+                      </fieldset>
+                    </Suspense>
+                  ) : (
+                    <div className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground">
+                      {tDental("requiresRecordForOrtho")}
+                    </div>
+                  )}
+                </div>
               )}
 
-              {activeTab === "consents_quotes" && !record && (
-                <div className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground">
-                  {tDental("requiresRecordForConsentsQuotes")}
+              {activeTab === "consents_quotes" && (
+                <div
+                  id="suite-panel-consents_quotes"
+                  role="tabpanel"
+                  aria-labelledby="suite-tab-consents_quotes"
+                >
+                  {record ? (
+                    <Suspense fallback={<SubTabSkeleton />}>
+                      <fieldset disabled={!canMutate} className="space-y-4">
+                        <ConsentAndQuotesPanel
+                          dentalRecordId={record.id}
+                          patientId={patientId}
+                          defaultPatientName={resolvedPatientName}
+                          defaultIdentificationNumber={resolvedPatientIdNumber}
+                          defaultPractitionerName={fallbackPractitionerName}
+                          defaultPractitionerLicenseCode={resolvedLicenseCode}
+                          consents={record.consents ?? []}
+                          quotes={quotes}
+                          tariffs={tariffs}
+                          locale={locale}
+                          onUpdated={() => void hydrateSuite()}
+                        />
+                      </fieldset>
+                    </Suspense>
+                  ) : (
+                    <div className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground">
+                      {tDental("requiresRecordForConsentsQuotes")}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
