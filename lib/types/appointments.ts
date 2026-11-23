@@ -62,6 +62,9 @@ export interface AppointmentRecordItem extends AppointmentPaymentMeta {
   createdAt: string
   isAssignedToActor: boolean
   canManage: boolean
+  dentalRecordId?: string | null
+  dentalRecordCode?: string | null
+  linkedOdontogramSessionCount?: number
 }
 
 export interface AppointmentPatientOption {

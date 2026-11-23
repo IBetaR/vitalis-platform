@@ -6,7 +6,7 @@
  * server action mutations, shadcn/ui table view, and detail/creation Dialogs.
  */
 
-import { useMemo, useState, useTransition } from "react"
+import { useEffect, useMemo, useState, useTransition } from "react"
 import { useTranslations } from "next-intl"
 import { CalendarCheck, FilterX } from "lucide-react"
 import { GenericEmptyState } from "@/components/ui/generic-empty-state"
@@ -91,6 +91,10 @@ export function AppointmentsManagementClient({
   } | null>(null)
   const [isPending, startTransition] = useTransition()
 
+  useEffect(() => {
+    setAppointments(initialAppointments)
+  }, [initialAppointments])
+
   const uniquePractitionerFilters = useMemo(() => {
     const map = new Map<string, string>()
     for (const apt of appointments) {
@@ -156,6 +160,7 @@ export function AppointmentsManagementClient({
           apt.practitionerName,
           apt.practitionerSpecialty ?? "",
           apt.partnerName ?? "",
+          apt.dentalRecordCode ?? "",
           apt.serviceType,
           apt.status,
           apt.currency,

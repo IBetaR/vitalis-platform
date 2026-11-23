@@ -3,7 +3,7 @@
 /**
  * @file appointments.ts
  * @description Role- and ownership-scoped server actions for creating, updating,
- * and soft-deleting appointments.
+ * and soft-deleting appointments, with financial transaction and dental session support.
  */
 
 import { revalidatePath } from "next/cache"
@@ -28,6 +28,15 @@ import {
 
 const CURRENCY_SET = new Set<string>(APPOINTMENT_CURRENCIES)
 
+const PRACTITIONER_ROLES = new Set([
+  "PSYCHOLOGIST",
+  "PHYSICIAN",
+  "DENTIST",
+  "ORTHODONTIST",
+  "ODONTOLOGIST",
+  "CLINICAL_ASSISTANT",
+])
+
 function normalizeCurrency(raw: unknown): AppointmentCurrency {
   const upper = String(raw ?? "USD")
     .trim()
@@ -44,6 +53,7 @@ async function canActorAccessPatient(
 ): Promise<boolean> {
   if (isExecutive) return true
   if (role === "FINANCE_ADMIN" || role === "AUDITOR") return false
+  if (PRACTITIONER_ROLES.has(role)) return true
 
   const { data: assignment } = await supabase
     .from("patient_assignments")
@@ -64,6 +74,74 @@ async function canActorAccessPatient(
     .maybeSingle()
 
   return Boolean(ownApt)
+}
+
+async function syncAppointmentFinancialTransaction(
+  supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"],
+  params: {
+    appointmentId: string
+    practitionerId: string
+    serviceType: string
+    price: number
+    currency: AppointmentCurrency
+    isPaid: boolean
+    paidAt: string | null
+    partnerId: string | null
+  }
+) {
+  const {
+    appointmentId,
+    practitionerId,
+    serviceType,
+    price,
+    currency,
+    isPaid,
+    paidAt,
+    partnerId,
+  } = params
+
+  const amount = Number.isFinite(price) && price > 0 ? price : 0
+  const paymentStatus = isPaid ? "PAID" : "PENDING"
+  const txStatus = isPaid ? "PAID" : "CONFIRMED"
+
+  const { data: existingTx } = await supabase
+    .from("financial_transactions")
+    .select("id")
+    .eq("reference_id", appointmentId)
+    .maybeSingle()
+
+  if (existingTx) {
+    await supabase
+      .from("financial_transactions")
+      .update({
+        amount,
+        currency,
+        status: txStatus,
+        payment_status: paymentStatus,
+        paid_at: isPaid ? (paidAt ?? new Date().toISOString()) : null,
+        is_corporate_billing: Boolean(partnerId),
+        billed_to_partner_id: partnerId,
+        payment_method: partnerId ? "CORPORATE_AGREEMENT" : null,
+      })
+      .eq("id", existingTx.id)
+    return
+  }
+
+  if (amount > 0 || isPaid || partnerId) {
+    await supabase.from("financial_transactions").insert({
+      practitioner_id: practitionerId,
+      service_type: serviceType,
+      reference_id: appointmentId,
+      amount,
+      currency,
+      status: txStatus,
+      payment_status: paymentStatus,
+      paid_at: isPaid ? (paidAt ?? new Date().toISOString()) : null,
+      is_corporate_billing: Boolean(partnerId),
+      billed_to_partner_id: partnerId,
+      payment_method: partnerId ? "CORPORATE_AGREEMENT" : null,
+    })
+  }
 }
 
 export async function createAppointmentAction(
@@ -141,6 +219,7 @@ export async function createAppointmentAction(
   }
 
   const normalizedCurrency = normalizeCurrency(parsed.data.currency)
+  const paidAtIso = parsed.data.isPaid ? new Date().toISOString() : null
 
   const { data: created, error: insertError } = await supabase
     .from("appointments")
@@ -152,7 +231,7 @@ export async function createAppointmentAction(
       price: parsed.data.price,
       currency: normalizedCurrency,
       is_paid: parsed.data.isPaid,
-      paid_at: parsed.data.isPaid ? new Date().toISOString() : null,
+      paid_at: paidAtIso,
       partner_id: resolvedPartnerId,
       scheduled_at: scheduledIso,
     })
@@ -177,6 +256,17 @@ export async function createAppointmentAction(
     },
     { onConflict: "patient_id,practitioner_id,specialty" }
   )
+
+  await syncAppointmentFinancialTransaction(supabase, {
+    appointmentId: created.id,
+    practitionerId: created.practitioner_id,
+    serviceType: String(created.service_type),
+    price: Number(created.price ?? 0),
+    currency: normalizeCurrency(created.currency),
+    isPaid: Boolean(created.is_paid),
+    paidAt: created.paid_at ?? null,
+    partnerId: created.partner_id ?? null,
+  })
 
   const { data: pracProfile } = await supabase
     .from("profiles")
@@ -245,7 +335,9 @@ export async function updateAppointmentAction(
 
   const { data: existing, error: fetchError } = await supabase
     .from("appointments")
-    .select("id, patient_id, practitioner_id, is_paid, paid_at")
+    .select(
+      "id, patient_id, practitioner_id, service_type, price, currency, is_paid, paid_at, partner_id"
+    )
     .eq("id", parsed.data.id)
     .is("deleted_at", null)
     .single()
@@ -318,9 +410,99 @@ export async function updateAppointmentAction(
     return { success: false, error: updateError.message }
   }
 
+  const nextPrice =
+    parsed.data.price !== undefined
+      ? parsed.data.price
+      : Number(existing.price ?? 0)
+  const nextCurrency =
+    parsed.data.currency !== undefined
+      ? normalizeCurrency(parsed.data.currency)
+      : normalizeCurrency(existing.currency)
+  const nextIsPaid =
+    parsed.data.isPaid !== undefined
+      ? parsed.data.isPaid
+      : Boolean(existing.is_paid)
+  const nextPaidAt =
+    parsed.data.isPaid !== undefined
+      ? nextIsPaid
+        ? (existing.paid_at ?? new Date().toISOString())
+        : null
+      : (existing.paid_at ?? null)
+  const nextServiceType =
+    parsed.data.serviceType !== undefined
+      ? parsed.data.serviceType
+      : String(existing.service_type)
+
+  await syncAppointmentFinancialTransaction(supabase, {
+    appointmentId: existing.id,
+    practitionerId: existing.practitioner_id,
+    serviceType: nextServiceType,
+    price: nextPrice,
+    currency: nextCurrency,
+    isPaid: nextIsPaid,
+    paidAt: nextPaidAt,
+    partnerId: existing.partner_id ?? null,
+  })
+
   revalidatePath("/dashboard")
   revalidatePath("/dashboard/appointments")
   revalidatePath(`/dashboard/patients/${existing.patient_id}`)
+
+  return { success: true }
+}
+
+export async function linkOdontogramSessionToAppointmentAction(params: {
+  sessionId: string
+  appointmentId: string | null
+}): Promise<{ success: boolean; error?: string }> {
+  const { supabase, actor } = await requireActiveActor()
+  const isExecutive = hasExecutiveClinicalAccess(actor)
+
+  const { data: sessionRow, error: sessError } = await supabase
+    .from("odontogram_sessions")
+    .select("id, patient_id, practitioner_id")
+    .eq("id", params.sessionId)
+    .single()
+
+  if (sessError || !sessionRow) {
+    return { success: false, error: "Odontogram session not found." }
+  }
+
+  if (!isExecutive && sessionRow.practitioner_id !== actor.id) {
+    return {
+      success: false,
+      error: "Forbidden: You can only link sessions you recorded.",
+    }
+  }
+
+  if (params.appointmentId) {
+    const { data: aptRow } = await supabase
+      .from("appointments")
+      .select("id, patient_id")
+      .eq("id", params.appointmentId)
+      .is("deleted_at", null)
+      .single()
+
+    if (!aptRow || aptRow.patient_id !== sessionRow.patient_id) {
+      return {
+        success: false,
+        error: "Appointment does not match this patient.",
+      }
+    }
+  }
+
+  const { error: updateError } = await supabase
+    .from("odontogram_sessions")
+    .update({ appointment_id: params.appointmentId })
+    .eq("id", sessionRow.id)
+
+  if (updateError) {
+    return { success: false, error: updateError.message }
+  }
+
+  revalidatePath("/dashboard")
+  revalidatePath("/dashboard/appointments")
+  revalidatePath(`/dashboard/patients/${sessionRow.patient_id}`)
 
   return { success: true }
 }

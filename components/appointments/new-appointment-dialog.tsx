@@ -5,7 +5,7 @@
  * @description shadcn/ui Dialog for scheduling a new appointment.
  */
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -70,12 +70,16 @@ export function NewAppointmentDialog({
   onSubmitCreate,
   onValidationError,
 }: NewAppointmentDialogProps) {
-  const [patientId, setPatientId] = useState(patientOptions[0]?.id ?? "")
-  const [practitionerId, setPractitionerId] = useState(
-    practitionerOptions.find((p) => p.id === actorId)?.id ??
+  const defaultPractitionerId = useMemo(
+    () =>
+      practitionerOptions.find((p) => p.id === actorId)?.id ??
       practitionerOptions[0]?.id ??
-      ""
+      "",
+    [practitionerOptions, actorId]
   )
+
+  const [patientId, setPatientId] = useState(patientOptions[0]?.id ?? "")
+  const [practitionerId, setPractitionerId] = useState(defaultPractitionerId)
   const [scheduledAt, setScheduledAt] = useState("")
   const [serviceType, setServiceType] = useState("APPOINTMENT")
   const [status, setStatus] =
@@ -84,9 +88,34 @@ export function NewAppointmentDialog({
   const [currency, setCurrency] = useState<AppointmentCurrency>("USD")
   const [isPaid, setIsPaid] = useState(false)
 
+  useEffect(() => {
+    if (!open) return
+    if (!patientId && patientOptions[0]?.id) {
+      setPatientId(patientOptions[0].id)
+    } else if (
+      patientId &&
+      patientOptions.length > 0 &&
+      !patientOptions.some((pt) => pt.id === patientId)
+    ) {
+      setPatientId(patientOptions[0].id)
+    }
+
+    if (!practitionerId && defaultPractitionerId) {
+      setPractitionerId(defaultPractitionerId)
+    }
+  }, [open, patientId, patientOptions, practitionerId, defaultPractitionerId])
+
+  const selectedPatient = useMemo(
+    () => patientOptions.find((pt) => pt.id === patientId) ?? null,
+    [patientOptions, patientId]
+  )
+
   const resetForm = () => {
     setScheduledAt("")
+    setServiceType("APPOINTMENT")
+    setStatus("SCHEDULED")
     setPrice("0")
+    setCurrency("USD")
     setIsPaid(false)
   }
 
@@ -97,16 +126,21 @@ export function NewAppointmentDialog({
       return
     }
 
+    const parsedPrice = Number(price)
+    const safePrice =
+      Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : 0
+
     onSubmitCreate(
       {
         patientId,
         practitionerId: canSelectAnyPractitioner
           ? practitionerId || undefined
           : actorId || undefined,
+        partnerId: selectedPatient?.partnerId ?? undefined,
         serviceType: serviceType.trim() || "APPOINTMENT",
         status,
         scheduledAt,
-        price: Number(price || 0),
+        price: safePrice,
         currency,
         isPaid,
       },
@@ -134,17 +168,21 @@ export function NewAppointmentDialog({
             </span>
             <select
               required
-              disabled={isPending}
+              disabled={isPending || patientOptions.length === 0}
               value={patientId}
               onChange={(e) => setPatientId(e.target.value)}
               className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground disabled:opacity-50"
             >
-              {patientOptions.map((pt) => (
-                <option key={pt.id} value={pt.id}>
-                  {pt.fullName}
-                  {pt.documentNumber ? ` (${pt.documentNumber})` : ""}
-                </option>
-              ))}
+              {patientOptions.length === 0 ? (
+                <option value="">—</option>
+              ) : (
+                patientOptions.map((pt) => (
+                  <option key={pt.id} value={pt.id}>
+                    {pt.fullName}
+                    {pt.documentNumber ? ` (${pt.documentNumber})` : ""}
+                  </option>
+                ))
+              )}
             </select>
           </label>
 
@@ -255,6 +293,15 @@ export function NewAppointmentDialog({
             </label>
           </div>
 
+          {selectedPatient?.partnerName && (
+            <div className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
+              Partner:{" "}
+              <span className="font-medium text-foreground">
+                {selectedPatient.partnerName}
+              </span>
+            </div>
+          )}
+
           <label className="flex items-center gap-2 font-medium text-foreground">
             <input
               type="checkbox"
@@ -277,7 +324,7 @@ export function NewAppointmentDialog({
             </button>
             <button
               type="submit"
-              disabled={isPending}
+              disabled={isPending || !patientId}
               className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
             >
               {isPending && <Spinner className="h-3.5 w-3.5" />}

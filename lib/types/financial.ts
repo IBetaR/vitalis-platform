@@ -78,9 +78,12 @@ export interface FinancialTransaction {
   status: TransactionStatus
   payment_status: PaymentStatus
   payment_method?: PaymentMethodType | null
+  payment_reference?: string | null
+  external_gateway_id?: string | null
   invoice_id?: string | null
   is_corporate_billing: boolean
   billed_to_partner_id?: string | null
   paid_at?: string | null
   created_at: string
+  metadata?: Record<string, unknown>
 }

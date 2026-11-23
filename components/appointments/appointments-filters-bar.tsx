@@ -3,10 +3,19 @@
 /**
  * @file appointments-filters-bar.tsx
  * @description Search, channel connector trigger, primary booking CTA,
- * and multi-facet filter controls for appointments.
+ * and multi-facet filter controls for appointments using shadcn/ui primitives.
  */
 
 import { Search, Plus, FilterX } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   AppointmentIntegrationsMenu,
   type AppointmentIntegrationsLabels,
@@ -87,26 +96,28 @@ export function AppointmentsFiltersBar({
     <div className="space-y-3">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="relative w-full lg:w-80">
-          <Search className="absolute top-3 left-3 h-4 w-4 text-muted-foreground" />
-          <input
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
             type="text"
             placeholder={labels.searchPlaceholder}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full rounded-xl border bg-card py-2 pr-4 pl-9 text-xs shadow-2xs focus:ring-2 focus:ring-primary focus:outline-none"
+            className="h-9 rounded-xl bg-card pr-4 pl-9 text-xs shadow-2xs"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {hasFiltersApplied && (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={onResetFilters}
-              className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="h-9 gap-1.5 rounded-xl bg-card px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
               <FilterX className="h-3.5 w-3.5" />
               <span>{labels.clearFilters}</span>
-            </button>
+            </Button>
           )}
 
           {canCreate && (
@@ -117,86 +128,111 @@ export function AppointmentsFiltersBar({
           )}
 
           {canCreate && (
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={onOpenNewModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-teal-800"
+              className="h-9 gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white shadow-2xs hover:bg-teal-800"
             >
               <Plus className="h-4 w-4" />
               <span>{labels.newAppointment}</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       <div className="grid gap-2.5 rounded-2xl border bg-card p-3 shadow-2xs sm:grid-cols-2 lg:grid-cols-6">
-        <select
-          aria-label={labels.allPractitioners}
-          value={practitionerFilter}
-          onChange={(e) => onPractitionerChange(e.target.value)}
-          className="rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground"
-        >
-          <option value="ALL">{labels.allPractitioners}</option>
-          {practitionerOptions.map((pr) => (
-            <option key={pr.id} value={pr.id}>
-              {pr.name}
-            </option>
-          ))}
-        </select>
+        <Select value={practitionerFilter} onValueChange={onPractitionerChange}>
+          <SelectTrigger
+            aria-label={labels.allPractitioners}
+            className="h-8 w-full rounded-lg bg-background text-xs"
+          >
+            <SelectValue placeholder={labels.allPractitioners} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL" className="text-xs">
+              {labels.allPractitioners}
+            </SelectItem>
+            {practitionerOptions.map((pr) => (
+              <SelectItem key={pr.id} value={pr.id} className="text-xs">
+                {pr.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-        <select
-          aria-label={labels.allPatients}
-          value={patientFilter}
-          onChange={(e) => onPatientChange(e.target.value)}
-          className="rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground"
-        >
-          <option value="ALL">{labels.allPatients}</option>
-          {patientOptions.map((pt) => (
-            <option key={pt.id} value={pt.id}>
-              {pt.name}
-            </option>
-          ))}
-        </select>
+        <Select value={patientFilter} onValueChange={onPatientChange}>
+          <SelectTrigger
+            aria-label={labels.allPatients}
+            className="h-8 w-full rounded-lg bg-background text-xs"
+          >
+            <SelectValue placeholder={labels.allPatients} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL" className="text-xs">
+              {labels.allPatients}
+            </SelectItem>
+            {patientOptions.map((pt) => (
+              <SelectItem key={pt.id} value={pt.id} className="text-xs">
+                {pt.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-        <select
-          aria-label={labels.allStatuses}
-          value={statusFilter}
-          onChange={(e) => onStatusChange(e.target.value)}
-          className="rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground"
-        >
-          <option value="ALL">{labels.allStatuses}</option>
-          {statusOptions.map((st) => (
-            <option key={st} value={st}>
-              {st}
-            </option>
-          ))}
-        </select>
+        <Select value={statusFilter} onValueChange={onStatusChange}>
+          <SelectTrigger
+            aria-label={labels.allStatuses}
+            className="h-8 w-full rounded-lg bg-background text-xs"
+          >
+            <SelectValue placeholder={labels.allStatuses} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL" className="text-xs">
+              {labels.allStatuses}
+            </SelectItem>
+            {statusOptions.map((st) => (
+              <SelectItem key={st} value={st} className="text-xs">
+                {st}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-        <select
-          aria-label={labels.allPayments}
-          value={paymentFilter}
-          onChange={(e) => onPaymentChange(e.target.value)}
-          className="rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground"
-        >
-          <option value="ALL">{labels.allPayments}</option>
-          <option value="PAID">{labels.paid}</option>
-          <option value="UNPAID">{labels.unpaid}</option>
-        </select>
+        <Select value={paymentFilter} onValueChange={onPaymentChange}>
+          <SelectTrigger
+            aria-label={labels.allPayments}
+            className="h-8 w-full rounded-lg bg-background text-xs"
+          >
+            <SelectValue placeholder={labels.allPayments} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL" className="text-xs">
+              {labels.allPayments}
+            </SelectItem>
+            <SelectItem value="PAID" className="text-xs">
+              {labels.paid}
+            </SelectItem>
+            <SelectItem value="UNPAID" className="text-xs">
+              {labels.unpaid}
+            </SelectItem>
+          </SelectContent>
+        </Select>
 
-        <input
+        <Input
           type="date"
           aria-label={labels.fromDate}
           value={dateFrom}
           onChange={(e) => onDateFromChange(e.target.value)}
-          className="rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground"
+          className="h-8 rounded-lg bg-background px-2.5 text-xs"
         />
 
-        <input
+        <Input
           type="date"
           aria-label={labels.toDate}
           value={dateTo}
           onChange={(e) => onDateToChange(e.target.value)}
-          className="rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground"
+          className="h-8 rounded-lg bg-background px-2.5 text-xs"
         />
       </div>
     </div>

@@ -1,7 +1,8 @@
 /**
  * @file appointments-server.ts
  * @description Server-side loader for appointments scoped by role, practitioner ownership,
- * and patient_assignments, with hydration for patient, practitioner, and partner metadata.
+ * and patient_assignments, with hydration for patient, practitioner, partner,
+ * financial transaction, and linked dental record/session metadata.
  */
 
 import "server-only"
@@ -19,7 +20,11 @@ import {
   type AppointmentPractitionerOption,
   type AppointmentsWorkspaceData,
 } from "@/lib/types/appointments"
-import type { PaymentStatus } from "@/lib/types/financial"
+import type {
+  PaymentMethodType,
+  PaymentStatus,
+  TransactionStatus,
+} from "@/lib/types/financial"
 
 export {
   APPOINTMENT_CURRENCIES,
@@ -39,13 +44,69 @@ const PRACTITIONER_ROLES = new Set([
   "CLINICAL_ASSISTANT",
 ])
 
+const DENTAL_SPECIALTIES = new Set(["DENTISTRY", "ORTHODONTICS"])
+
 const CURRENCY_SET = new Set<string>(APPOINTMENT_CURRENCIES)
+
+const PAYMENT_STATUS_SET = new Set<PaymentStatus>([
+  "PENDING",
+  "PAID",
+  "PARTIAL",
+  "REFUNDED",
+])
+
+const PAYMENT_METHOD_SET = new Set<PaymentMethodType>([
+  "CASH",
+  "BANK_TRANSFER",
+  "BINANCE",
+  "INSURANCE",
+  "CORPORATE_AGREEMENT",
+])
+
+const TRANSACTION_STATUS_SET = new Set<TransactionStatus>([
+  "PENDING",
+  "CONFIRMED",
+  "PAID",
+  "PARTIAL",
+  "REFUNDED",
+  "CANCELLED",
+])
 
 function normalizeCurrency(raw: unknown): AppointmentCurrency {
   const upper = String(raw ?? "USD")
     .trim()
     .toUpperCase()
   return CURRENCY_SET.has(upper) ? (upper as AppointmentCurrency) : "USD"
+}
+
+function normalizePaymentStatus(raw: unknown, isPaid: boolean): PaymentStatus {
+  const upper = String(raw ?? "")
+    .trim()
+    .toUpperCase() as PaymentStatus
+  return PAYMENT_STATUS_SET.has(upper) ? upper : isPaid ? "PAID" : "PENDING"
+}
+
+function normalizePaymentMethod(
+  raw: unknown,
+  partnerId: string | null
+): PaymentMethodType | null {
+  const upper = String(raw ?? "")
+    .trim()
+    .toUpperCase() as PaymentMethodType
+  if (PAYMENT_METHOD_SET.has(upper)) {
+    return upper
+  }
+  return partnerId ? "CORPORATE_AGREEMENT" : null
+}
+
+function normalizeTransactionStatus(
+  raw: unknown,
+  isPaid: boolean
+): TransactionStatus {
+  const upper = String(raw ?? "")
+    .trim()
+    .toUpperCase() as TransactionStatus
+  return TRANSACTION_STATUS_SET.has(upper) ? upper : isPaid ? "PAID" : "PENDING"
 }
 
 export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorkspaceData> {
@@ -70,6 +131,9 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
     throw new Error(`Failed to load appointments: ${aptError.message}`)
   }
 
+  const appointmentRows = rawAppointments ?? []
+  const appointmentIds = appointmentRows.map((a) => a.id)
+
   // Fetch patient_assignments to identify practitioner-owned / assigned patients
   const { data: assignmentsData } = await supabase
     .from("patient_assignments")
@@ -82,8 +146,15 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
       .map((a) => a.patient_id)
   )
 
-  // Fetch active patients and practitioners for selection & lookup
-  const [patientsRes, practitionersRes, partnersRes] = await Promise.all([
+  // Fetch active patients, practitioners, partners, and linked financial/dental records in parallel
+  const [
+    patientsRes,
+    practitionersRes,
+    partnersRes,
+    transactionsRes,
+    dentalRecordsRes,
+    odontogramSessionsRes,
+  ] = await Promise.all([
     supabase
       .from("patients")
       .select("id, full_name, document_number, partner_id, specialty, user_id")
@@ -105,15 +176,61 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
       ])
       .order("full_name", { ascending: true }),
     supabase.from("partner_organizations").select("id, name"),
+    appointmentIds.length > 0
+      ? supabase
+          .from("financial_transactions")
+          .select(
+            "id, reference_id, status, payment_status, payment_method, payment_reference, invoice_id, paid_at, amount, currency"
+          )
+          .eq("service_type", "APPOINTMENT")
+          .in("reference_id", appointmentIds)
+      : Promise.resolve({ data: [], error: null }),
+    supabase
+      .from("dental_records")
+      .select("id, record_code, patient_id, practitioner_id, specialty, status")
+      .is("deleted_at", null),
+    appointmentIds.length > 0
+      ? supabase
+          .from("odontogram_sessions")
+          .select("id, dental_record_id, appointment_id, session_number")
+          .in("appointment_id", appointmentIds)
+      : Promise.resolve({ data: [], error: null }),
   ])
 
   const allPatients = patientsRes.data ?? []
   const allPractitioners = practitionersRes.data ?? []
   const allPartners = partnersRes.data ?? []
+  const allTransactions = transactionsRes.data ?? []
+  const allDentalRecords = dentalRecordsRes.data ?? []
+  const allOdontogramSessions = odontogramSessionsRes.data ?? []
 
   const patientMap = new Map(allPatients.map((p) => [p.id, p]))
   const practitionerMap = new Map(allPractitioners.map((pr) => [pr.id, pr]))
   const partnerMap = new Map(allPartners.map((pt) => [pt.id, pt.name]))
+
+  const txByAppointmentId = new Map(
+    allTransactions.map((tx) => [tx.reference_id, tx])
+  )
+
+  const sessionsByAppointmentId = new Map<
+    string,
+    { count: number; dentalRecordId: string | null }
+  >()
+  for (const sess of allOdontogramSessions) {
+    if (!sess.appointment_id) continue
+    const existing = sessionsByAppointmentId.get(sess.appointment_id)
+    if (!existing) {
+      sessionsByAppointmentId.set(sess.appointment_id, {
+        count: 1,
+        dentalRecordId: sess.dental_record_id ?? null,
+      })
+    } else {
+      existing.count += 1
+      if (!existing.dentalRecordId && sess.dental_record_id) {
+        existing.dentalRecordId = sess.dental_record_id
+      }
+    }
+  }
 
   // Filter patient options by role/ownership
   const accessiblePatients = allPatients.filter((p) => {
@@ -130,7 +247,7 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
     if (isPractitionerLike) {
       return (
         actorAssignedPatientIds.has(p.id) ||
-        (rawAppointments ?? []).some(
+        appointmentRows.some(
           (a) => a.patient_id === p.id && a.practitioner_id === actor.id
         )
       )
@@ -141,7 +258,7 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
   const accessiblePatientIds = new Set(accessiblePatients.map((p) => p.id))
 
   // Scope appointments strictly to actor's role, practitioner ownership, or assigned patients
-  const scopedAppointments = (rawAppointments ?? []).filter((apt) => {
+  const scopedAppointments = appointmentRows.filter((apt) => {
     if (isExecutive || isFinanceOrAuditor) return true
     if (role === "PATIENT" || role === "CLIENT_VIEWER") {
       return accessiblePatientIds.has(apt.patient_id)
@@ -170,19 +287,37 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
   const items: AppointmentRecordItem[] = scopedAppointments.map((apt) => {
     const pat = patientMap.get(apt.patient_id)
     const prac = practitionerMap.get(apt.practitioner_id)
+    const tx = txByAppointmentId.get(apt.id)
+    const linkedSession = sessionsByAppointmentId.get(apt.id)
+
     const isAssignedToActor =
       apt.practitioner_id === actor.id ||
       actorAssignedPatientIds.has(apt.patient_id)
 
+    const assistantAllowed =
+      role !== "CLINICAL_ASSISTANT" ||
+      matchesAssistantSpecialty(actor, pat?.specialty ?? null)
+
     const canManage =
       isExecutive ||
-      (isPractitionerLike &&
-        (apt.practitioner_id === actor.id ||
-          actorAssignedPatientIds.has(apt.patient_id)))
+      (isPractitionerLike && assistantAllowed && isAssignedToActor)
 
-    const isPaid = Boolean(apt.is_paid)
-    const paymentStatus: PaymentStatus = isPaid ? "PAID" : "PENDING"
+    const isPaid =
+      Boolean(apt.is_paid) ||
+      String(tx?.payment_status ?? "").toUpperCase() === "PAID"
+
     const partnerId = apt.partner_id ?? null
+
+    const matchingDentalRecord =
+      (linkedSession?.dentalRecordId
+        ? allDentalRecords.find((r) => r.id === linkedSession.dentalRecordId)
+        : null) ??
+      allDentalRecords.find(
+        (r) =>
+          r.patient_id === apt.patient_id &&
+          DENTAL_SPECIALTIES.has(String(r.specialty ?? "").toUpperCase())
+      ) ??
+      null
 
     return {
       id: apt.id,
@@ -194,16 +329,22 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
       practitionerSpecialty: prac?.specialty ?? null,
       serviceType: String(apt.service_type ?? "APPOINTMENT"),
       status: String(apt.status ?? "SCHEDULED").toUpperCase(),
-      price: Number(apt.price ?? 0),
-      currency: normalizeCurrency(apt.currency),
+      price: Number(tx?.amount ?? apt.price ?? 0),
+      currency: normalizeCurrency(tx?.currency ?? apt.currency),
       isPaid,
-      paymentStatus,
-      paymentMethod: partnerId ? "CORPORATE_AGREEMENT" : null,
-      transactionStatus: isPaid ? "PAID" : "PENDING",
-      paidAt: apt.paid_at ?? null,
+      paymentStatus: normalizePaymentStatus(tx?.payment_status, isPaid),
+      paymentMethod: normalizePaymentMethod(tx?.payment_method, partnerId),
+      transactionStatus: normalizeTransactionStatus(tx?.status, isPaid),
+      transactionId: tx?.id ?? null,
+      externalReference: tx?.payment_reference ?? null,
+      invoiceId: tx?.invoice_id ?? null,
+      paidAt: tx?.paid_at ?? apt.paid_at ?? null,
       isCorporateBilling: Boolean(partnerId),
       partnerId,
       partnerName: partnerId ? (partnerMap.get(partnerId) ?? null) : null,
+      dentalRecordId: matchingDentalRecord?.id ?? null,
+      dentalRecordCode: matchingDentalRecord?.record_code ?? null,
+      linkedOdontogramSessionCount: linkedSession?.count ?? 0,
       scheduledAt: apt.scheduled_at,
       createdAt: apt.created_at,
       isAssignedToActor,

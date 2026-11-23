@@ -2,12 +2,15 @@
 
 /**
  * @file appointment-detail-dialog.tsx
- * @description shadcn/ui Dialog for inspecting, editing, and soft-deleting an appointment.
+ * @description shadcn/ui Dialog for inspecting, editing, and soft-deleting an appointment,
+ * including linked dental record and odontogram session visibility.
  */
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Trash2, User, Stethoscope } from "lucide-react"
+import { Trash2, User, Stethoscope, FileSpreadsheet } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -16,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import {
   APPOINTMENT_CURRENCIES,
@@ -121,7 +125,7 @@ export function AppointmentDetailDialog({
       status,
       serviceType: serviceType.trim() || "APPOINTMENT",
       scheduledAt: nextScheduledIso,
-      price: Number.isNaN(parsedPrice) ? 0 : parsedPrice,
+      price: Number.isNaN(parsedPrice) || parsedPrice < 0 ? 0 : parsedPrice,
       currency,
       isPaid,
     })
@@ -131,7 +135,7 @@ export function AppointmentDetailDialog({
     <Dialog
       open={Boolean(appointment)}
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open && !isPending) onClose()
       }}
     >
       <DialogContent className="sm:max-w-lg">
@@ -176,19 +180,38 @@ export function AppointmentDetailDialog({
               </div>
             </div>
 
+            {(appointment.dentalRecordCode ||
+              (appointment.linkedOdontogramSessionCount ?? 0) > 0) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-500/25 bg-teal-500/5 px-3 py-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                  <span className="font-medium text-foreground">
+                    {appointment.dentalRecordCode ?? "Dental Record"}
+                  </span>
+                </div>
+                <Badge variant="secondary" className="text-[10px] tabular-nums">
+                  {appointment.linkedOdontogramSessionCount ?? 0} odontogram
+                  session
+                  {(appointment.linkedOdontogramSessionCount ?? 0) === 1
+                    ? ""
+                    : "s"}
+                </Badge>
+              </div>
+            )}
+
             <form onSubmit={handleSubmit} className="space-y-3 text-xs">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block space-y-1">
                   <span className="font-medium text-muted-foreground">
                     {labels.dateTime}
                   </span>
-                  <input
+                  <Input
                     type="datetime-local"
                     required
                     disabled={!appointment.canManage || isPending}
                     value={scheduledAt}
                     onChange={(e) => setScheduledAt(e.target.value)}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground"
+                    className="h-8 rounded-lg bg-background px-3 text-xs"
                   />
                 </label>
 
@@ -200,7 +223,7 @@ export function AppointmentDetailDialog({
                     disabled={!appointment.canManage || isPending}
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground"
+                    className="h-8 w-full rounded-lg border border-input bg-background px-3 text-xs text-foreground disabled:opacity-50"
                   >
                     {statusOptions.map((st) => (
                       <option key={st} value={st}>
@@ -216,12 +239,12 @@ export function AppointmentDetailDialog({
                   <span className="font-medium text-muted-foreground">
                     {labels.serviceType}
                   </span>
-                  <input
+                  <Input
                     type="text"
                     disabled={!appointment.canManage || isPending}
                     value={serviceType}
                     onChange={(e) => setServiceType(e.target.value)}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground"
+                    className="h-8 rounded-lg bg-background px-3 text-xs"
                   />
                 </label>
 
@@ -229,14 +252,14 @@ export function AppointmentDetailDialog({
                   <span className="font-medium text-muted-foreground">
                     {labels.price}
                   </span>
-                  <input
+                  <Input
                     type="number"
                     step="0.01"
                     min="0"
                     disabled={!appointment.canManage || isPending}
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground tabular-nums"
+                    className="h-8 rounded-lg bg-background px-3 text-xs tabular-nums"
                   />
                 </label>
 
@@ -250,7 +273,7 @@ export function AppointmentDetailDialog({
                     onChange={(e) =>
                       setCurrency(e.target.value as AppointmentCurrency)
                     }
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground"
+                    className="h-8 w-full rounded-lg border border-input bg-background px-3 text-xs text-foreground disabled:opacity-50"
                   >
                     {APPOINTMENT_CURRENCIES.map((cur) => (
                       <option key={cur} value={cur}>
@@ -268,7 +291,7 @@ export function AppointmentDetailDialog({
                     disabled={!appointment.canManage || isPending}
                     checked={isPaid}
                     onChange={(e) => setIsPaid(e.target.checked)}
-                    className="h-4 w-4 rounded border-input"
+                    className="h-4 w-4 rounded border-input disabled:opacity-50"
                   />
                   <span>
                     {labels.markAsPaid}
@@ -287,11 +310,13 @@ export function AppointmentDetailDialog({
 
               {appointment.canManage && (
                 <DialogFooter className="gap-2 border-t pt-3 sm:justify-between">
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     disabled={isPending}
                     onClick={() => onDelete(appointment.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-500/20 disabled:opacity-50 dark:text-rose-300"
+                    className="h-8 gap-1.5 rounded-lg border-rose-500/30 bg-rose-500/10 px-3 text-xs font-medium text-rose-700 hover:bg-rose-500/20 hover:text-rose-800 dark:text-rose-300"
                   >
                     {isPending ? (
                       <Spinner className="h-3.5 w-3.5" />
@@ -299,27 +324,30 @@ export function AppointmentDetailDialog({
                       <Trash2 className="h-3.5 w-3.5" />
                     )}
                     <span>{labels.remove}</span>
-                  </button>
+                  </Button>
 
                   <div className="flex items-center gap-2">
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       disabled={isPending}
                       onClick={onClose}
-                      className="rounded-xl border px-3.5 py-2 text-xs font-medium hover:bg-muted disabled:opacity-50"
+                      className="h-8 rounded-xl px-3.5 text-xs font-medium"
                     >
                       {labels.cancel}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="submit"
+                      size="sm"
                       disabled={isPending}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                      className="h-8 gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800"
                     >
                       {isPending && <Spinner className="h-3.5 w-3.5" />}
                       <span>
                         {isPending ? labels.saving : labels.updateAction}
                       </span>
-                    </button>
+                    </Button>
                   </div>
                 </DialogFooter>
               )}
