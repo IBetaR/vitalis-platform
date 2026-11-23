@@ -256,6 +256,7 @@
     "noPatients": "No hay pacientes registrados en esta vista.",
     "defaultSpecialistName": "Especialista",
     "sessionBadge": "{patient} (Sesión #{session})",
+    "searchPatientsPlaceholder": "Filtrar pacientes asignados...",
     "financialSection": {
       "loading": "Cargando tu libro contable, ingresos y auditoría de pagos...",
       "title": "Mi Libro Contable, Ingresos y Auditoría de Pagos",
@@ -269,10 +270,33 @@
     },
     "tabs": {
       "overview": "Vista Global",
+      "myPatients": "Mis Pacientes Asignados",
       "psychology": "Psicología y Neurodesarrollo",
       "generalPractice": "Medicina General",
       "financials": "Libro Financiero",
-      "audits": "Registros de Auditoría"
+      "audits": "Registros de Auditoría",
+      "clinicalWorkspace": "Espacio Clínico",
+      "earningsAndLedger": "Ingresos y Libro Contable",
+      "recentActivity": "Actividad Reciente"
+    },
+    "activityTab": {
+      "title": "Actividad Reciente",
+      "subtitle": "Historial cronológico de registros clínicos, pacientes asignados y movimientos de pago.",
+      "empty": "No hay actividad reciente con este filtro.",
+      "viewRecord": "Ver registro",
+      "clinicalNote": "Registro de sesión clínica",
+      "patientAssigned": "Paciente asignado",
+      "filters": {
+        "all": "Todo",
+        "clinical": "Clínica",
+        "patients": "Pacientes",
+        "payments": "Pagos"
+      },
+      "categories": {
+        "clinical": "Clínica",
+        "patients": "Paciente",
+        "payments": "Pago"
+      }
     },
     "psychologySection": {
       "patientsTitle": "Pacientes de Psicología y Neurodesarrollo",

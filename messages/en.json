@@ -256,6 +256,7 @@
     "noPatients": "No patients registered in this view.",
     "defaultSpecialistName": "Specialist",
     "sessionBadge": "{patient} (Session #{session})",
+    "searchPatientsPlaceholder": "Filter assigned patients...",
     "financialSection": {
       "loading": "Loading your financial ledger, earnings, and payment audit...",
       "title": "My Financial Ledger, Earnings & Payment Audit",
@@ -269,10 +270,33 @@
     },
     "tabs": {
       "overview": "Global Overview",
+      "myPatients": "My Assigned Patients",
       "psychology": "Psychology & Neurodevelopment",
       "generalPractice": "General Medicine",
       "financials": "Financial Ledger",
-      "audits": "Audit Logs"
+      "audits": "Audit Logs",
+      "clinicalWorkspace": "Clinical Workspace",
+      "earningsAndLedger": "Earnings & Ledger",
+      "recentActivity": "Recent Activity"
+    },
+    "activityTab": {
+      "title": "Recent Activity",
+      "subtitle": "Chronological feed of clinical records, assigned patients, and payment movements.",
+      "empty": "No recent activity matches this filter.",
+      "viewRecord": "Open record",
+      "clinicalNote": "Clinical session record",
+      "patientAssigned": "Assigned patient record",
+      "filters": {
+        "all": "All",
+        "clinical": "Clinical",
+        "patients": "Patients",
+        "payments": "Payments"
+      },
+      "categories": {
+        "clinical": "Clinical",
+        "patients": "Patient",
+        "payments": "Payment"
+      }
     },
     "psychologySection": {
       "patientsTitle": "Psychology & Neurodevelopment Patients",
