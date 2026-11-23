@@ -25,6 +25,7 @@ import {
   CreditCard,
   Building2,
 } from "lucide-react"
+import { hydrateClinicalRecordRow } from "@/lib/security/clinical-hydrator"
 
 interface PatientDetailPageProps {
   params: Promise<{ id: string }>
@@ -106,18 +107,19 @@ export default async function PatientDetailPage({
 
   const isAdmin = ["ADMIN", "SUPER_ADMIN"].includes(normalizedRole)
   const isOdontologist =
-    ["ODONTOLOGY", "DENTISTRY", "ORTHODONTICS"].includes(
-      normalizedSpecialty
-    ) || ["ODONTOLOGY", "DENTISTRY", "ORTHODONTICS"].includes(normalizedRole)
+    ["ODONTOLOGY", "DENTISTRY", "ORTHODONTICS"].includes(normalizedSpecialty) ||
+    ["ODONTOLOGY", "DENTISTRY", "ORTHODONTICS"].includes(normalizedRole)
 
   // Filter out PSYCHOLOGY records for odontologists (unless ADMIN)
-  const visibleRecords = isAdmin
-    ? records
-    : isOdontologist
-      ? records.filter(
-          (r) => String(r.specialty ?? "").toUpperCase() !== "PSYCHOLOGY"
-        )
-      : records
+  const visibleRecords = (
+    isAdmin
+      ? records
+      : isOdontologist
+        ? records.filter(
+            (r) => String(r.specialty ?? "").toUpperCase() !== "PSYCHOLOGY"
+          )
+        : records
+  ).map(hydrateClinicalRecordRow)
 
   const uiLocale: "en" | "es" = locale === "es" ? "es" : "en"
   const practitionerDisplayName =

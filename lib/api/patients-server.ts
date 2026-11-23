@@ -61,6 +61,19 @@ interface RawRecordRow {
   custom_metadata?: unknown
 }
 
+function hydrateMetaObject(
+  meta: Record<string, unknown>
+): Record<string, unknown> {
+  if (typeof meta.treatment_plan === "string") {
+    return {
+      ...meta,
+      treatment_plan:
+        safeDecryptField(meta.treatment_plan) ?? meta.treatment_plan,
+    }
+  }
+  return meta
+}
+
 const SUPPORTED_CURRENCIES: CurrencyCode[] = [
   "USD",
   "USDT",
@@ -210,8 +223,10 @@ export async function getPatientByIdServer(
   const rawRecords = (recordsData || []) as unknown as RawRecordRow[]
 
   const records: ClinicalRecordItem[] = rawRecords.map((rec) => {
-    const parsedPrimaryMeta = parseJsonObject(rec.metadata)
-    const parsedCustomMeta = parseJsonObject(rec.custom_metadata)
+    const parsedPrimaryMeta = hydrateMetaObject(parseJsonObject(rec.metadata))
+    const parsedCustomMeta = hydrateMetaObject(
+      parseJsonObject(rec.custom_metadata)
+    )
 
     const effectiveMeta: Record<string, unknown> =
       Object.keys(parsedPrimaryMeta).length > 0

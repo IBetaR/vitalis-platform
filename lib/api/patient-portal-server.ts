@@ -4,6 +4,7 @@
  */
 
 import { requireActiveActor } from "@/lib/auth/server-guard"
+import { decryptClinicalData } from "../security/encryption"
 
 export interface AssignedPractitionerItem {
   assignmentId: string
@@ -223,7 +224,7 @@ export async function getPatientPortalData(
       id: inv.id,
       invoiceNumber: inv.invoice_number,
       status: inv.status,
-      concept: inv.concept,
+      concept: decryptClinicalData(inv.concept),
       subtotalAmount: Number(inv.subtotal_amount ?? 0),
       taxAmount: Number(inv.tax_amount ?? 0),
       totalAmount: Number(inv.total_amount ?? 0),

@@ -1,7 +1,7 @@
 /**
  * @file dental-consents.ts
  * @description Server actions for creating and signing dental informed consents
- * with deterministic SHA-256 integrity hashing, RBAC/specialty guards, and PII encryption support.
+ * with deterministic SHA-256 integrity hashing, RBAC/specialty guards, and AES-256-GCM encryption.
  */
 
 "use server"
@@ -15,8 +15,36 @@ import {
   requireDomainOperation,
 } from "@/lib/auth/server-guard"
 import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
+import {
+  decryptClinicalData,
+  decryptNullableClinicalData,
+  encryptClinicalData,
+} from "@/lib/security/encryption"
 import type { DentalInformedConsent } from "@/lib/types/dental"
 import type { DentalActionResult } from "@/app/actions/dental-records"
+
+function encryptOptionalConsentField(
+  value: string | null | undefined
+): string | null {
+  if (!value) return null
+  return encryptClinicalData(value)
+}
+
+function hydrateConsentForReturn(
+  row: DentalInformedConsent
+): DentalInformedConsent {
+  return {
+    ...row,
+    identification_number: decryptClinicalData(row.identification_number),
+    consent_main_content: decryptClinicalData(row.consent_main_content),
+    recommendations: decryptNullableClinicalData(row.recommendations) ?? null,
+    indications: decryptNullableClinicalData(row.indications) ?? null,
+    observations: decryptNullableClinicalData(row.observations) ?? null,
+    treatment_abandonment:
+      decryptNullableClinicalData(row.treatment_abandonment) ?? null,
+    consent_final_content: decryptClinicalData(row.consent_final_content),
+  }
+}
 
 /**
  * Persists a dental informed consent and computes a SHA-256 integrity digest
@@ -95,6 +123,7 @@ export async function signDentalInformedConsentAction(
 
   const signedAt = values.giveConsent ? new Date().toISOString() : null
 
+  // Compute SHA-256 over plain-text canonical payload before encrypting fields at rest
   const canonicalPayload = JSON.stringify({
     dentalRecordId: values.dentalRecordId,
     patientId: values.patientId,
@@ -127,16 +156,20 @@ export async function signDentalInformedConsentAction(
       practitioner_id: actor.id,
       treatment_place: values.treatmentPlace,
       patient_name: values.patientName,
-      identification_number: values.identificationNumber,
+      identification_number: encryptClinicalData(values.identificationNumber),
       medical_staff_name: values.medicalStaffName,
       medical_staff_license_code: values.medicalStaffLicenseCode,
-      consent_main_content: values.consentMainContent,
-      recommendations: values.recommendations ?? null,
-      indications: values.indications ?? null,
-      observations: values.observations ?? null,
+      consent_main_content: encryptClinicalData(values.consentMainContent),
+      recommendations: encryptOptionalConsentField(values.recommendations),
+      indications: encryptOptionalConsentField(values.indications),
+      observations: encryptOptionalConsentField(values.observations),
       still_on_treatment: values.stillOnTreatment,
-      treatment_abandonment: values.treatmentAbandonment ?? null,
-      consent_final_content: values.consentFinalContent ?? "",
+      treatment_abandonment: encryptOptionalConsentField(
+        values.treatmentAbandonment
+      ),
+      consent_final_content: values.consentFinalContent
+        ? encryptClinicalData(values.consentFinalContent)
+        : "",
       give_consent: values.giveConsent,
       signed_at: signedAt,
       signature_hash: signatureHash,
@@ -171,5 +204,8 @@ export async function signDentalInformedConsentAction(
   )
 
   revalidatePath(`/dashboard/patients/${values.patientId}`)
-  return { success: true, data: data as DentalInformedConsent }
+  return {
+    success: true,
+    data: hydrateConsentForReturn(data as DentalInformedConsent),
+  }
 }

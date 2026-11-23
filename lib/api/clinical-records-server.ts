@@ -121,6 +121,19 @@ function parseJsonObject(source: unknown): Record<string, unknown> {
   return {}
 }
 
+function hydrateMetadataFields(
+  meta: Record<string, unknown>
+): Record<string, unknown> {
+  if (typeof meta.treatment_plan === "string") {
+    return {
+      ...meta,
+      treatment_plan:
+        safeDecryptField(meta.treatment_plan) ?? meta.treatment_plan,
+    }
+  }
+  return meta
+}
+
 export async function getClinicalRecordByIdServer(
   recordId: string
 ): Promise<ClinicalRecordItem | null> {
@@ -211,10 +224,11 @@ export async function getClinicalRecordByIdServer(
   const parsedPrimaryMeta = parseJsonObject(rawRecord.metadata)
   const parsedCustomMeta = parseJsonObject(rawRecord.custom_metadata)
 
-  const parsedMetadata: Record<string, unknown> =
+  const parsedMetadata: Record<string, unknown> = hydrateMetadataFields(
     Object.keys(parsedPrimaryMeta).length > 0
       ? parsedPrimaryMeta
       : parsedCustomMeta
+  )
 
   const recordDate = rawRecord.date || new Date().toISOString().split("T")[0]
   const computedAge = calculateAgeFromBirthDate(patientBirthDate, recordDate)
@@ -300,8 +314,9 @@ export async function getClinicalRecordByIdServer(
       ? parsedPrice
       : 0
 
-  const effectiveCustomMeta =
+  const effectiveCustomMeta = hydrateMetadataFields(
     Object.keys(parsedCustomMeta).length > 0 ? parsedCustomMeta : parsedMetadata
+  )
 
   const resolvedCurrency = rawRecord.currency || linkedTx?.currency || "USD"
 

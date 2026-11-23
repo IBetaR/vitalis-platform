@@ -256,7 +256,17 @@ export async function upsertClinicalRecordAction(input: unknown) {
   const recordDate = new Date().toISOString().split("T")[0]
 
   // Hydrate general_data and practitioner_credentials for psychology records
-  let finalMetadata: Record<string, unknown> = incomingMeta
+  let finalMetadata: Record<string, unknown> = { ...incomingMeta }
+
+  if (
+    typeof finalMetadata.treatment_plan === "string" &&
+    finalMetadata.treatment_plan.trim()
+  ) {
+    finalMetadata.treatment_plan = encryptClinicalData(
+      finalMetadata.treatment_plan
+    )
+  }
+
   if (lookupSpecialty === "PSYCHOLOGY") {
     const existingGeneralData =
       incomingMeta.general_data && typeof incomingMeta.general_data === "object"
@@ -271,6 +281,11 @@ export async function upsertClinicalRecordAction(input: unknown) {
       (existingGeneralData.age as string | undefined) ||
       computeAgeLabel(birthDate, recordDate)
 
+    const rawConsultationReason =
+      (existingGeneralData.consultation_reason as string | undefined) ||
+      (incomingMeta.motive_of_consultation as string | undefined) ||
+      ""
+
     const existingCreds =
       incomingMeta.practitioner_credentials &&
       typeof incomingMeta.practitioner_credentials === "object"
@@ -278,7 +293,7 @@ export async function upsertClinicalRecordAction(input: unknown) {
         : {}
 
     finalMetadata = {
-      ...incomingMeta,
+      ...finalMetadata,
       general_data: {
         ...existingGeneralData,
         birth_date: birthDate,
@@ -293,10 +308,9 @@ export async function upsertClinicalRecordAction(input: unknown) {
           (existingGeneralData.schooling as string | undefined) ||
           (incomingMeta.education_level as string | undefined) ||
           "",
-        consultation_reason:
-          (existingGeneralData.consultation_reason as string | undefined) ||
-          (incomingMeta.motive_of_consultation as string | undefined) ||
-          "",
+        consultation_reason: rawConsultationReason
+          ? encryptClinicalData(rawConsultationReason)
+          : "",
         exploration_methods: Array.isArray(
           existingGeneralData.exploration_methods
         )

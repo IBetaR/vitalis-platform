@@ -10,6 +10,7 @@ import type { UserRole } from "@/lib/types/user"
 import type { DashboardData, ClinicalRecordItem } from "@/lib/types/dashboard"
 import type { CurrencyCode } from "@/lib/types/clinical"
 import { PatientItem } from "@/lib/types/patient"
+import { decryptNullableClinicalData } from "../security/encryption"
 
 interface RawPatientRow {
   id: string
@@ -49,6 +50,19 @@ interface RawRecordRow {
   partner_id?: string | null
   metadata?: unknown
   deleted_at?: string | null
+}
+
+function decryptMetadata(meta: unknown): Record<string, unknown> | undefined {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) {
+    return undefined
+  }
+  const record = { ...(meta as Record<string, unknown>) }
+  if (typeof record.treatment_plan === "string") {
+    record.treatment_plan =
+      decryptNullableClinicalData(record.treatment_plan) ??
+      record.treatment_plan
+  }
+  return record
 }
 
 export async function getDashboardData(
@@ -234,14 +248,15 @@ export async function getDashboardData(
         session_number: rec.session_number,
         status: rec.status,
         date: rec.date,
-        diagnosis: rec.diagnosis || undefined,
-        clinical_notes: rec.clinical_notes || undefined,
+        diagnosis: decryptNullableClinicalData(rec.diagnosis) || undefined,
+        clinical_notes:
+          decryptNullableClinicalData(rec.clinical_notes) || undefined,
         price:
           rec.price !== null && rec.price !== undefined ? Number(rec.price) : 0,
         currency: (rec.currency as CurrencyCode | undefined) || "USD",
         is_paid: Boolean(rec.is_paid),
         partner_id: rec.partner_id || undefined,
-        metadata: (rec.metadata as Record<string, unknown>) || undefined,
+        metadata: decryptMetadata(rec.metadata),
       }
     }
   )
@@ -293,5 +308,20 @@ export async function getPatientRecords(
   }
 
   const { data: records } = await query
-  return records || []
+  return (records || []).map((row) => ({
+    ...row,
+    diagnosis:
+      typeof row.diagnosis === "string"
+        ? decryptNullableClinicalData(row.diagnosis)
+        : row.diagnosis,
+    diagnosis_summary:
+      typeof row.diagnosis_summary === "string"
+        ? decryptNullableClinicalData(row.diagnosis_summary)
+        : row.diagnosis_summary,
+    clinical_notes:
+      typeof row.clinical_notes === "string"
+        ? decryptNullableClinicalData(row.clinical_notes)
+        : row.clinical_notes,
+    metadata: decryptMetadata(row.metadata) ?? row.metadata,
+  }))
 }

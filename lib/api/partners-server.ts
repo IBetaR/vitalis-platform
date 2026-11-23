@@ -1,6 +1,6 @@
 /**
  * @file partners-server.ts
- * @description Server-side data fetching for partner organizations and 
+ * @description Server-side data fetching for partner organizations and
  * pending invoice totals.
  */
 
@@ -25,53 +25,65 @@ export async function getPartnerOrganizationsServer(): Promise<
     return []
   }
 
-  // 2. Enrich with active patient counts and pending invoice amounts
-  const enrichedPartners: PartnerOrganizationItem[] = await Promise.all(
-    partners.map(async (partner) => {
-      // Count affiliated patients (exclude archived/inactive if applicable)
-      const { count: patientCount, error: countError } = await supabase
-        .from("patients")
-        .select("id", { count: "exact", head: true })
-        .eq("partner_id", partner.id)
-        .neq("status", "INACTIVE")
+  if (partners.length === 0) {
+    return []
+  }
 
-      if (countError) {
-        console.error(
-          `Error counting patients for partner ${partner.id}:`,
-          countError.message
-        )
-      }
+  const partnerIds = partners.map((p) => p.id)
 
-      // Sum unbilled pending financial transactions for this partner
-      const { data: pendingTx, error: txError } = await supabase
-        .from("financial_transactions")
-        .select("amount, invoice_id, payment_status")
-        .eq("billed_to_partner_id", partner.id)
-        .eq("payment_status", "PENDING")
+  // 2. Batch-fetch active patients and unbilled pending transactions
+  const [patientsRes, pendingTxRes] = await Promise.all([
+    supabase
+      .from("patients")
+      .select("id, partner_id, status")
+      .in("partner_id", partnerIds)
+      .neq("status", "INACTIVE"),
+    supabase
+      .from("financial_transactions")
+      .select("amount, invoice_id, payment_status, billed_to_partner_id")
+      .in("billed_to_partner_id", partnerIds)
+      .eq("payment_status", "PENDING"),
+  ])
 
-      if (txError) {
-        console.error(
-          `Error fetching pending transactions for partner ${partner.id}:`,
-          txError.message
-        )
-      }
+  if (patientsRes.error) {
+    console.error(
+      "Error fetching affiliated patients for partners:",
+      patientsRes.error.message
+    )
+  }
 
-      const unbilledTx = (pendingTx || []).filter(
-        (tx) => !(tx as { invoice_id?: string | null }).invoice_id
-      )
+  if (pendingTxRes.error) {
+    console.error(
+      "Error fetching pending transactions for partners:",
+      pendingTxRes.error.message
+    )
+  }
 
-      const pendingTotal = unbilledTx.reduce((sum, tx) => {
-        const parsed = Number(tx.amount)
-        return sum + (Number.isFinite(parsed) ? parsed : 0)
-      }, 0)
+  const patientCountByPartner = new Map<string, number>()
+  for (const row of patientsRes.data ?? []) {
+    if (!row.partner_id) continue
+    patientCountByPartner.set(
+      row.partner_id,
+      (patientCountByPartner.get(row.partner_id) ?? 0) + 1
+    )
+  }
 
-      return {
-        ...partner,
-        active_patients_count: patientCount ?? 0,
-        pending_invoice_amount: Number(pendingTotal.toFixed(2)),
-      }
-    })
-  )
+  const pendingAmountByPartner = new Map<string, number>()
+  for (const tx of pendingTxRes.data ?? []) {
+    if (!tx.billed_to_partner_id || tx.invoice_id) continue
+    const parsed = Number(tx.amount)
+    if (!Number.isFinite(parsed)) continue
+    pendingAmountByPartner.set(
+      tx.billed_to_partner_id,
+      (pendingAmountByPartner.get(tx.billed_to_partner_id) ?? 0) + parsed
+    )
+  }
 
-  return enrichedPartners
+  return partners.map((partner) => ({
+    ...partner,
+    active_patients_count: patientCountByPartner.get(partner.id) ?? 0,
+    pending_invoice_amount: Number(
+      (pendingAmountByPartner.get(partner.id) ?? 0).toFixed(2)
+    ),
+  }))
 }

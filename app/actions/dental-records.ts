@@ -2,7 +2,7 @@
  * @file dental-records.ts
  * @description Server actions for managing master dental and orthodontic expedients
  * and their 1:1 craniofacial, functional, cephalometric (Ricketts/McNamara),
- * facial biotype, and VTO/APO sub-analyses.
+ * facial biotype, and VTO/APO sub-analyses with AES-256-GCM field encryption.
  */
 
 "use server"
@@ -17,10 +17,16 @@ import {
   resolveCrudScope,
   hasExecutiveClinicalAccess,
 } from "@/lib/auth/permissions"
+import {
+  decryptClinicalData,
+  decryptNullableClinicalData,
+  encryptClinicalData,
+} from "@/lib/security/encryption"
 import type {
   DentalFacialAnalysis,
   DentalFacialType,
   DentalFunctionalAnalysis,
+  DentalInformedConsent,
   DentalMcNamaraAnalysis,
   DentalRecord,
   DentalRickettsCephalogram,
@@ -37,6 +43,42 @@ export interface DentalActionResult<T = unknown> {
 export interface PatientIdentitySummary {
   fullName: string | null
   identificationNumber: string | null
+}
+
+function encryptOptionalField(value: string | null | undefined): string | null {
+  if (!value) return null
+  return encryptClinicalData(value)
+}
+
+function hydrateDentalRecordRow<
+  T extends {
+    background_summary?: string | null
+    treatment_plan?: string | null
+    prognosis?: string | null
+  },
+>(row: T): T {
+  return {
+    ...row,
+    background_summary:
+      row.background_summary !== undefined
+        ? decryptNullableClinicalData(row.background_summary)
+        : row.background_summary,
+    treatment_plan:
+      row.treatment_plan !== undefined
+        ? decryptNullableClinicalData(row.treatment_plan)
+        : row.treatment_plan,
+    prognosis:
+      row.prognosis !== undefined
+        ? decryptNullableClinicalData(row.prognosis)
+        : row.prognosis,
+  }
+}
+
+function hydrateConsentRow(row: DentalInformedConsent): DentalInformedConsent {
+  return {
+    ...row,
+    consent_main_content: decryptClinicalData(row.consent_main_content),
+  }
 }
 
 /**
@@ -154,17 +196,22 @@ export async function getDentalRecordByPatientAction(
       .order("created_at", { ascending: false }),
   ])
 
+  const hydratedRecord = hydrateDentalRecordRow(record as DentalRecord)
+  const hydratedConsents = (consents ?? []).map((c) =>
+    hydrateConsentRow(c as DentalInformedConsent)
+  )
+
   return {
     success: true,
     data: {
-      ...(record as DentalRecord),
+      ...hydratedRecord,
       facial: facial ?? null,
       functional: functional ?? null,
       ricketts: ricketts ?? null,
       mcnamara: mcnamara ?? null,
       facialType: facialType ?? null,
       vtoPlanning: vtoPlanning ?? null,
-      consents: consents ?? [],
+      consents: hydratedConsents,
     },
   }
 }
@@ -173,7 +220,7 @@ export async function getDentalRecordByPatientAction(
  * Creates or updates a master dental/orthodontic expedient.
  *
  * @param input - Validated or raw expedient payload.
- * @returns Persisted `DentalRecord` row.
+ * @returns Persisted `DentalRecord` row with decrypted clinical text fields.
  */
 export async function upsertDentalRecordAction(
   input: unknown
@@ -271,13 +318,13 @@ export async function upsertDentalRecordAction(
     patient_id: values.patientId,
     practitioner_id: practitionerId,
     specialty: values.specialty,
-    background_summary: values.backgroundSummary ?? null,
+    background_summary: encryptOptionalField(values.backgroundSummary),
     treatment_start_date: values.treatmentStartDate ?? null,
-    treatment_plan: values.treatmentPlan ?? null,
+    treatment_plan: encryptOptionalField(values.treatmentPlan),
     techniques: values.techniques,
     equipments: values.equipments,
     estimated_treatment_time: values.estimatedTreatmentTime ?? null,
-    prognosis: values.prognosis ?? null,
+    prognosis: encryptOptionalField(values.prognosis),
     status: values.status,
     updated_at: new Date().toISOString(),
   }
@@ -302,7 +349,10 @@ export async function upsertDentalRecordAction(
 
   revalidatePath(`/dashboard/patients/${values.patientId}`)
   revalidatePath("/dashboard/records")
-  return { success: true, data: data as DentalRecord }
+  return {
+    success: true,
+    data: hydrateDentalRecordRow(data as DentalRecord),
+  }
 }
 
 /**
