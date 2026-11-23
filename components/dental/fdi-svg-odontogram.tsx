@@ -7,11 +7,15 @@
  * localized strings, shadcn/ui Card/Badge/Separator primitives, and light/dark themes.
  */
 
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import {
+  ODONTOGRAM_UI_COLORS,
+  resolveDentalConditionColor,
+} from "@/lib/dental/odontogram-palette"
 import {
   FDI_QUADRANTS,
   getToothSurfaceOrientation,
@@ -20,6 +24,45 @@ import {
   type OdontogramEntryInput,
   type ToothSurface,
 } from "@/lib/types/dental"
+
+export type OdontogramPieceSize = "sm" | "md" | "lg"
+
+const PIECE_SIZE_CLASSES: Record<
+  OdontogramPieceSize,
+  {
+    cardPadding: string
+    svgClass: string
+    labelClass: string
+    wholeBtnClass: string
+    dividerClass: string
+    rowGapClass: string
+  }
+> = {
+  sm: {
+    cardPadding: "p-1.5",
+    svgClass: "h-11 w-11",
+    labelClass: "mb-0.5 text-[11px]",
+    wholeBtnClass: "mt-0.5 px-1 text-[9px]",
+    dividerClass: "h-12",
+    rowGapClass: "gap-1",
+  },
+  md: {
+    cardPadding: "p-2",
+    svgClass: "h-12 w-12 sm:h-13 sm:w-13",
+    labelClass: "mb-0.5 text-xs",
+    wholeBtnClass: "mt-0.5 px-1.5 py-0.5 text-[10px]",
+    dividerClass: "h-14",
+    rowGapClass: "gap-1",
+  },
+  lg: {
+    cardPadding: "p-2",
+    svgClass: "h-14 w-14 sm:h-[60px] sm:w-[60px]",
+    labelClass: "mb-1 text-xs",
+    wholeBtnClass: "mt-1 px-1.5 py-0.5 text-[10px]",
+    dividerClass: "h-16",
+    rowGapClass: "gap-1.5",
+  },
+}
 
 /** Props for the interactive FDI SVG odontogram component. */
 export interface FdiSvgOdontogramProps {
@@ -37,6 +80,8 @@ export interface FdiSvgOdontogramProps {
   locale?: "en" | "es"
   /** Read-only mode for historical session comparison views. */
   readOnly?: boolean
+  /** Optional initial or controlled tooth piece size (`sm` by default). */
+  pieceSize?: OdontogramPieceSize
   /** Callback when a tooth surface or whole-tooth area is selected. */
   onSelectSurface?: (toothFdi: number, surface: ToothSurface) => void
 }
@@ -49,6 +94,7 @@ interface ToothSvgCardProps {
   selectedSurface: ToothSurface | null
   locale: "en" | "es"
   readOnly: boolean
+  pieceSize: OdontogramPieceSize
   wholeLabel: string
   toothAriaLabel: string
   formatSurfaceTitle: (
@@ -78,6 +124,11 @@ function getQuadrantSideAccent(fdi: number): {
   }
 }
 
+function isInProgressStatus(status?: string | null): boolean {
+  const normalized = String(status ?? "").toUpperCase()
+  return normalized === "IN_PROGRESS" || normalized === "PROGRESS"
+}
+
 function ToothSvgCard({
   fdi,
   entries,
@@ -85,17 +136,32 @@ function ToothSvgCard({
   isSelectedTooth,
   selectedSurface,
   readOnly,
+  pieceSize,
   wholeLabel,
   toothAriaLabel,
   formatSurfaceTitle,
   onSelectSurface,
 }: ToothSvgCardProps) {
+  const sizeStyles = PIECE_SIZE_CLASSES[pieceSize]
   const orientation = getToothSurfaceOrientation(fdi)
-  const toothEntries = entries.filter((e) => e.tooth_fdi === fdi)
-  const wholeEntry = toothEntries.find((e) => e.surface === "WHOLE")
-  const wholeColor = wholeEntry
-    ? conditionMap.get(wholeEntry.condition_id)?.color_hex
-    : undefined
+  const toothEntries = useMemo(
+    () => entries.filter((e) => e.tooth_fdi === fdi),
+    [entries, fdi]
+  )
+  const wholeEntry = useMemo(
+    () => toothEntries.find((e) => e.surface === "WHOLE"),
+    [toothEntries]
+  )
+  const wholeResolved = useMemo(
+    () =>
+      wholeEntry
+        ? resolveDentalConditionColor(
+            conditionMap.get(wholeEntry.condition_id),
+            wholeEntry.status
+          )
+        : undefined,
+    [wholeEntry, conditionMap]
+  )
   const sideAccent = getQuadrantSideAccent(fdi)
 
   const getSurfaceMatch = (surface: ToothSurface) =>
@@ -108,36 +174,59 @@ function ToothSvgCard({
   const getSurfaceFill = (surface: ToothSurface): string => {
     const match = toothEntries.find((e) => e.surface === surface)
     if (match) {
-      return conditionMap.get(match.condition_id)?.color_hex ?? "#ef4444"
+      return resolveDentalConditionColor(
+        conditionMap.get(match.condition_id),
+        match.status
+      ).fillHex
     }
-    return wholeColor ?? "var(--color-card, #ffffff)"
+    return wholeResolved?.fillHex ?? ODONTOGRAM_UI_COLORS.defaultFill
+  }
+
+  const getSurfaceFillOpacity = (surface: ToothSurface): number => {
+    const hasCondition =
+      toothEntries.some((e) => e.surface === surface) || Boolean(wholeResolved)
+    return hasCondition ? ODONTOGRAM_UI_COLORS.surfaceFillOpacity : 1
   }
 
   const getSurfaceStroke = (surface: ToothSurface): string => {
     if (isSelectedTooth && selectedSurface === surface) {
-      return "var(--color-primary, #2563eb)"
+      return ODONTOGRAM_UI_COLORS.selectedStroke
     }
     const match = toothEntries.find((e) => e.surface === surface)
-    if (match?.status === "COMPLETED") {
-      return "#059669"
+    const status = String(match?.status ?? "").toUpperCase()
+    if (status === "COMPLETED") {
+      return ODONTOGRAM_UI_COLORS.completedStroke
     }
-    if (match?.status === "IN_PROGRESS") {
-      return "#d97706"
+    if (isInProgressStatus(status)) {
+      return ODONTOGRAM_UI_COLORS.inProgressStroke
     }
-    return "var(--color-border, #94a3b8)"
+    // Keep soft neutral borders on diagnosed/colored surfaces so 3+ same-color zones don't merge into one block
+    return ODONTOGRAM_UI_COLORS.defaultStroke
   }
 
   const getSurfaceStrokeWidth = (surface: ToothSurface): number => {
-    if (isSelectedTooth && selectedSurface === surface) return 2.3
+    if (isSelectedTooth && selectedSurface === surface) return 2.4
     const match = toothEntries.find((e) => e.surface === surface)
-    if (match) return 1.75
-    return 1.1
+    const status = String(match?.status ?? "").toUpperCase()
+    if (status === "COMPLETED" || isInProgressStatus(status)) return 1.6
+    return 1.25
   }
 
   const getSurfaceDashArray = (surface: ToothSurface): string | undefined => {
     if (isSelectedTooth && selectedSurface === surface) return undefined
     const match = toothEntries.find((e) => e.surface === surface)
-    return match?.status === "IN_PROGRESS" ? "3 2" : undefined
+    return isInProgressStatus(match?.status) ? "4 2.5" : undefined
+  }
+
+  const getWholeStroke = (status?: string | null): string => {
+    const normalized = String(status ?? "").toUpperCase()
+    if (normalized === "COMPLETED") {
+      return ODONTOGRAM_UI_COLORS.completedStroke
+    }
+    if (isInProgressStatus(normalized)) {
+      return ODONTOGRAM_UI_COLORS.inProgressStroke
+    }
+    return ODONTOGRAM_UI_COLORS.defaultFill
   }
 
   const handleClick = (surface: ToothSurface) => {
@@ -150,119 +239,211 @@ function ToothSvgCard({
     ? "cursor-default"
     : "cursor-pointer transition-opacity hover:opacity-85"
 
+  const renderSurfaceShape = (
+    surface: ToothSurface,
+    shapeProps: {
+      keyPrefix: string
+      fill: string
+      fillOpacity?: number
+      stroke: string
+      strokeWidth: number
+      strokeDasharray?: string
+      className: string
+      onClick: () => void
+      title: string
+    }
+  ) => {
+    if (surface === orientation.top) {
+      return (
+        <polygon
+          key={`${shapeProps.keyPrefix}-${surface}`}
+          points="0,0 60,0 45,15 15,15"
+          fill={shapeProps.fill}
+          fillOpacity={shapeProps.fillOpacity}
+          stroke={shapeProps.stroke}
+          strokeWidth={shapeProps.strokeWidth}
+          strokeDasharray={shapeProps.strokeDasharray}
+          className={shapeProps.className}
+          onClick={shapeProps.onClick}
+        >
+          <title>{shapeProps.title}</title>
+        </polygon>
+      )
+    }
+    if (surface === orientation.bottom) {
+      return (
+        <polygon
+          key={`${shapeProps.keyPrefix}-${surface}`}
+          points="15,45 45,45 60,60 0,60"
+          fill={shapeProps.fill}
+          fillOpacity={shapeProps.fillOpacity}
+          stroke={shapeProps.stroke}
+          strokeWidth={shapeProps.strokeWidth}
+          strokeDasharray={shapeProps.strokeDasharray}
+          className={shapeProps.className}
+          onClick={shapeProps.onClick}
+        >
+          <title>{shapeProps.title}</title>
+        </polygon>
+      )
+    }
+    if (surface === orientation.left) {
+      return (
+        <polygon
+          key={`${shapeProps.keyPrefix}-${surface}`}
+          points="0,0 15,15 15,45 0,60"
+          fill={shapeProps.fill}
+          fillOpacity={shapeProps.fillOpacity}
+          stroke={shapeProps.stroke}
+          strokeWidth={shapeProps.strokeWidth}
+          strokeDasharray={shapeProps.strokeDasharray}
+          className={shapeProps.className}
+          onClick={shapeProps.onClick}
+        >
+          <title>{shapeProps.title}</title>
+        </polygon>
+      )
+    }
+    if (surface === orientation.right) {
+      return (
+        <polygon
+          key={`${shapeProps.keyPrefix}-${surface}`}
+          points="45,15 60,0 60,60 45,45"
+          fill={shapeProps.fill}
+          fillOpacity={shapeProps.fillOpacity}
+          stroke={shapeProps.stroke}
+          strokeWidth={shapeProps.strokeWidth}
+          strokeDasharray={shapeProps.strokeDasharray}
+          className={shapeProps.className}
+          onClick={shapeProps.onClick}
+        >
+          <title>{shapeProps.title}</title>
+        </polygon>
+      )
+    }
+    return (
+      <rect
+        key={`${shapeProps.keyPrefix}-${surface}`}
+        x="15"
+        y="15"
+        width="30"
+        height="30"
+        rx="4"
+        fill={shapeProps.fill}
+        fillOpacity={shapeProps.fillOpacity}
+        stroke={shapeProps.stroke}
+        strokeWidth={shapeProps.strokeWidth}
+        strokeDasharray={shapeProps.strokeDasharray}
+        className={shapeProps.className}
+        onClick={shapeProps.onClick}
+      >
+        <title>{shapeProps.title}</title>
+      </rect>
+    )
+  }
+
+  const orderedSurfaces: ToothSurface[] = [
+    orientation.top,
+    orientation.bottom,
+    orientation.left,
+    orientation.right,
+    orientation.center,
+  ]
+
+  const inProgressSurfaces = orderedSurfaces.filter((surface) => {
+    if (isSelectedTooth && selectedSurface === surface) return false
+    const match = toothEntries.find((e) => e.surface === surface)
+    return isInProgressStatus(match?.status)
+  })
+
   return (
     <div
-      className={`flex flex-col items-center rounded-lg border p-1.5 transition-all ${
+      className={`flex flex-col items-center rounded-lg border transition-all ${
+        sizeStyles.cardPadding
+      } ${
         isSelectedTooth
-          ? "border-primary bg-primary/10 shadow-xs ring-2 ring-primary/35"
+          ? ODONTOGRAM_UI_COLORS.selectedCardBorder
           : `bg-card ${sideAccent.cardBorder}`
       }`}
     >
       <span
-        className={`mb-0.5 text-[11px] font-semibold tabular-nums ${
-          isSelectedTooth ? "text-primary" : sideAccent.badgeClass
+        className={`font-semibold tabular-nums ${sizeStyles.labelClass} ${
+          isSelectedTooth
+            ? ODONTOGRAM_UI_COLORS.selectedToothNumber
+            : sideAccent.badgeClass
         }`}
       >
         {fdi}
       </span>
       <svg
         viewBox="0 0 60 60"
-        className={`h-11 w-11 ${readOnly ? "cursor-default" : "cursor-pointer"}`}
+        className={`overflow-hidden rounded-md ${sizeStyles.svgClass} ${
+          readOnly ? "cursor-default" : "cursor-pointer"
+        }`}
         role="img"
         aria-label={toothAriaLabel}
       >
-        {/* Top surface */}
-        <polygon
-          points="0,0 60,0 45,15 15,15"
-          fill={getSurfaceFill(orientation.top)}
-          stroke={getSurfaceStroke(orientation.top)}
-          strokeWidth={getSurfaceStrokeWidth(orientation.top)}
-          strokeDasharray={getSurfaceDashArray(orientation.top)}
-          className={interactiveSurfaceClass}
-          onClick={() => handleClick(orientation.top)}
-        >
-          <title>{getSurfaceTitle(orientation.top)}</title>
-        </polygon>
-        {/* Bottom surface */}
-        <polygon
-          points="15,45 45,45 60,60 0,60"
-          fill={getSurfaceFill(orientation.bottom)}
-          stroke={getSurfaceStroke(orientation.bottom)}
-          strokeWidth={getSurfaceStrokeWidth(orientation.bottom)}
-          strokeDasharray={getSurfaceDashArray(orientation.bottom)}
-          className={interactiveSurfaceClass}
-          onClick={() => handleClick(orientation.bottom)}
-        >
-          <title>{getSurfaceTitle(orientation.bottom)}</title>
-        </polygon>
-        {/* Left surface */}
-        <polygon
-          points="0,0 15,15 15,45 0,60"
-          fill={getSurfaceFill(orientation.left)}
-          stroke={getSurfaceStroke(orientation.left)}
-          strokeWidth={getSurfaceStrokeWidth(orientation.left)}
-          strokeDasharray={getSurfaceDashArray(orientation.left)}
-          className={interactiveSurfaceClass}
-          onClick={() => handleClick(orientation.left)}
-        >
-          <title>{getSurfaceTitle(orientation.left)}</title>
-        </polygon>
-        {/* Right surface */}
-        <polygon
-          points="45,15 60,0 60,60 45,45"
-          fill={getSurfaceFill(orientation.right)}
-          stroke={getSurfaceStroke(orientation.right)}
-          strokeWidth={getSurfaceStrokeWidth(orientation.right)}
-          strokeDasharray={getSurfaceDashArray(orientation.right)}
-          className={interactiveSurfaceClass}
-          onClick={() => handleClick(orientation.right)}
-        >
-          <title>{getSurfaceTitle(orientation.right)}</title>
-        </polygon>
-        {/* Center (Occlusal / Incisal) surface */}
-        <rect
-          x="15"
-          y="15"
-          width="30"
-          height="30"
-          fill={getSurfaceFill(orientation.center)}
-          stroke={getSurfaceStroke(orientation.center)}
-          strokeWidth={getSurfaceStrokeWidth(orientation.center)}
-          strokeDasharray={getSurfaceDashArray(orientation.center)}
-          className={interactiveSurfaceClass}
-          onClick={() => handleClick(orientation.center)}
-        >
-          <title>{getSurfaceTitle(orientation.center)}</title>
-        </rect>
-        {/* Whole-tooth status indicator badge */}
-        {wholeEntry && (
-          <circle
-            cx="30"
-            cy="30"
-            r="8"
-            fill={wholeColor ?? "#ef4444"}
-            stroke={
-              wholeEntry.status === "COMPLETED"
-                ? "#059669"
-                : wholeEntry.status === "IN_PROGRESS"
-                  ? "#d97706"
-                  : "var(--color-card, #ffffff)"
-            }
-            strokeWidth="1.75"
-            className={interactiveSurfaceClass}
-            onClick={() => handleClick("WHOLE")}
-          >
-            <title>{getSurfaceTitle("WHOLE")}</title>
-          </circle>
-        )}
+        <g strokeLinejoin="round" strokeLinecap="round">
+          {/* Base layer: slightly translucent fills and base borders for all surfaces */}
+          {orderedSurfaces.map((surface) =>
+            renderSurfaceShape(surface, {
+              keyPrefix: "base",
+              fill: getSurfaceFill(surface),
+              fillOpacity: getSurfaceFillOpacity(surface),
+              stroke: getSurfaceStroke(surface),
+              strokeWidth: getSurfaceStrokeWidth(surface),
+              strokeDasharray: getSurfaceDashArray(surface),
+              className: interactiveSurfaceClass,
+              onClick: () => handleClick(surface),
+              title: getSurfaceTitle(surface),
+            })
+          )}
+
+          {/* Top overlay layer: gray dashed border for IN_PROGRESS / PROGRESS surfaces */}
+          {inProgressSurfaces.map((surface) =>
+            renderSurfaceShape(surface, {
+              keyPrefix: "progress-dash",
+              fill: "none",
+              fillOpacity: 0,
+              stroke: ODONTOGRAM_UI_COLORS.inProgressStroke,
+              strokeWidth: 2.1,
+              strokeDasharray: "4 2.5",
+              className: interactiveSurfaceClass,
+              onClick: () => handleClick(surface),
+              title: getSurfaceTitle(surface),
+            })
+          )}
+
+          {/* Whole-tooth status indicator badge */}
+          {wholeEntry && wholeResolved && (
+            <circle
+              cx="30"
+              cy="30"
+              r="8"
+              fill={wholeResolved.fillHex}
+              fillOpacity={ODONTOGRAM_UI_COLORS.wholeFillOpacity}
+              stroke={getWholeStroke(wholeEntry.status)}
+              strokeDasharray={
+                isInProgressStatus(wholeEntry.status) ? "3.5 2" : undefined
+              }
+              strokeWidth="1.85"
+              className={interactiveSurfaceClass}
+              onClick={() => handleClick("WHOLE")}
+            >
+              <title>{getSurfaceTitle("WHOLE")}</title>
+            </circle>
+          )}
+        </g>
       </svg>
       {!readOnly && (
         <button
           type="button"
           onClick={() => handleClick("WHOLE")}
-          className={`mt-0.5 rounded px-1 text-[9px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+          className={`rounded font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+            sizeStyles.wholeBtnClass
+          } ${
             isSelectedTooth && selectedSurface === "WHOLE"
-              ? "bg-primary/15 text-primary"
+              ? "bg-green-600/15 font-semibold text-green-700 dark:text-green-300"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
           }`}
         >
@@ -284,18 +465,35 @@ export function FdiSvgOdontogram({
   selectedSurface,
   locale = "en",
   readOnly = false,
+  pieceSize: initialPieceSize = "sm",
   onSelectSurface,
 }: FdiSvgOdontogramProps) {
   const tDental = useTranslations("DentalSuite")
+  const [pieceSize, setPieceSize] =
+    useState<OdontogramPieceSize>(initialPieceSize)
+
+  const sizeStyles = PIECE_SIZE_CLASSES[pieceSize]
+
   const conditionMap = useMemo(
     () => new Map(conditions.map((c) => [c.id, c])),
     [conditions]
   )
 
+  const activeConditionStatuses = useMemo(() => {
+    const statusByConditionId = new Map<string, string | undefined>()
+    for (const entry of entries) {
+      const prev = statusByConditionId.get(entry.condition_id)
+      const current = String(entry.status ?? "").toUpperCase()
+      if (!prev || prev === "COMPLETED") {
+        statusByConditionId.set(entry.condition_id, current)
+      }
+    }
+    return statusByConditionId
+  }, [entries])
+
   const activeConditions = useMemo(() => {
-    const usedIds = new Set(entries.map((e) => e.condition_id))
-    return conditions.filter((c) => usedIds.has(c.id))
-  }, [entries, conditions])
+    return conditions.filter((c) => activeConditionStatuses.has(c.id))
+  }, [conditions, activeConditionStatuses])
 
   const safeT = (
     key: string,
@@ -303,6 +501,9 @@ export function FdiSvgOdontogram({
     values?: Record<string, string | number>
   ) => {
     try {
+      if (typeof tDental.has === "function" && !tDental.has(key as never)) {
+        return fallback
+      }
       const msg = values
         ? tDental(key as never, values as never)
         : tDental(key as never)
@@ -365,6 +566,10 @@ export function FdiSvgOdontogram({
     "statusDiagnosed",
     locale === "es" ? "Diagnosticado" : "Diagnosed"
   )
+  const pieceSizeAria = safeT(
+    "pieceSizeAria",
+    locale === "es" ? "Tamaño de piezas" : "Tooth size"
+  )
 
   const formatSurfaceTitle = (
     fdi: number,
@@ -395,7 +600,7 @@ export function FdiSvgOdontogram({
     rightTeeth: readonly number[]
   ) => (
     <div className="flex flex-wrap items-center justify-center gap-2.5">
-      <div className="flex flex-wrap gap-1">
+      <div className={`flex flex-wrap ${sizeStyles.rowGapClass}`}>
         {leftTeeth.map((fdi) => (
           <ToothSvgCard
             key={fdi}
@@ -406,6 +611,7 @@ export function FdiSvgOdontogram({
             selectedSurface={selectedTooth === fdi ? selectedSurface : null}
             locale={locale}
             readOnly={readOnly}
+            pieceSize={pieceSize}
             wholeLabel={wholeLabel}
             toothAriaLabel={safeT(
               "toothAriaLabel",
@@ -418,9 +624,13 @@ export function FdiSvgOdontogram({
         ))}
       </div>
 
-      <Separator orientation="vertical" className="h-12" aria-hidden="true" />
+      <Separator
+        orientation="vertical"
+        className={sizeStyles.dividerClass}
+        aria-hidden="true"
+      />
 
-      <div className="flex flex-wrap gap-1">
+      <div className={`flex flex-wrap ${sizeStyles.rowGapClass}`}>
         {rightTeeth.map((fdi) => (
           <ToothSvgCard
             key={fdi}
@@ -431,6 +641,7 @@ export function FdiSvgOdontogram({
             selectedSurface={selectedTooth === fdi ? selectedSurface : null}
             locale={locale}
             readOnly={readOnly}
+            pieceSize={pieceSize}
             wholeLabel={wholeLabel}
             toothAriaLabel={safeT(
               "toothAriaLabel",
@@ -457,7 +668,7 @@ export function FdiSvgOdontogram({
           {chartTitle}
         </CardTitle>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-sky-500" />
             {rightSideLabel}
@@ -472,6 +683,27 @@ export function FdiSvgOdontogram({
             <span className="h-2 w-2 rounded-full bg-violet-500" />
             {leftSideLabel}
           </span>
+
+          <div
+            role="group"
+            aria-label={pieceSizeAria}
+            className="inline-flex rounded-md border border-border bg-muted/60 p-0.5 text-[10px]"
+          >
+            {(["sm", "md", "lg"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setPieceSize(option)}
+                className={`rounded px-1.5 py-0.5 font-semibold uppercase transition-colors ${
+                  pieceSize === option
+                    ? "bg-background text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
         </div>
       </CardHeader>
 
@@ -522,37 +754,43 @@ export function FdiSvgOdontogram({
         <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rounded-xs border-[1.5px] border-emerald-600 bg-card" />
+              <span className="inline-block h-2.5 w-2.5 rounded-xs border-[1.5px] border-emerald-700 bg-card" />
               {completedLabel}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rounded-xs border-[1.5px] border-dashed border-amber-600 bg-card" />
+              <span className="inline-block h-2.5 w-2.5 rounded-xs border-[1.5px] border-dashed border-slate-600 bg-card dark:border-slate-400" />
               {inProgressLabel}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rounded-xs border border-border bg-card" />
+              <span className="inline-block h-2.5 w-2.5 rounded-xs border border-slate-500 bg-card" />
               {diagnosedLabel}
             </span>
           </div>
 
           {activeConditions.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              {activeConditions.map((cond) => (
-                <Badge
-                  key={cond.id}
-                  variant="secondary"
-                  className="gap-1.5 font-normal"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full ring-1 ring-black/15 dark:ring-white/20"
-                    style={{ backgroundColor: cond.color_hex ?? "#ef4444" }}
-                  />
-                  <span className="font-semibold text-foreground">
-                    {cond.code}
-                  </span>
-                  <span>{locale === "es" ? cond.name_es : cond.name_en}</span>
-                </Badge>
-              ))}
+              {activeConditions.map((cond) => {
+                const resolved = resolveDentalConditionColor(
+                  cond,
+                  activeConditionStatuses.get(cond.id)
+                )
+                return (
+                  <Badge
+                    key={cond.id}
+                    variant="secondary"
+                    className="gap-1.5 font-normal"
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full ring-1 ring-black/15 dark:ring-white/20"
+                      style={{ backgroundColor: resolved.fillHex }}
+                    />
+                    <span className="font-semibold text-foreground">
+                      {cond.code}
+                    </span>
+                    <span>{locale === "es" ? cond.name_es : cond.name_en}</span>
+                  </Badge>
+                )
+              })}
             </div>
           )}
         </div>

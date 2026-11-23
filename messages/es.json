@@ -674,7 +674,20 @@
     "mcnamaraVerticalPoLabel": "Vertical Po ({norm})",
     "mcnamaraSkeletalSynthesisLabel": "Síntesis esqueletal",
     "copySha256Button": "Copiar SHA-256",
-    "copiedSha256Button": "Copiado"
+    "copiedSha256Button": "Copiado",
+    "readOnlyBadge": "Solo lectura",
+    "suiteAriaLabel": "Secciones de odontología",
+    "fdiPlaceholder": "FDI (ej. 16)",
+    "noFindingsYet": "Aún no hay hallazgos agregados a esta sesión.",
+    "sessionSummaryTitle": "Resumen de sesión y facturación opcional",
+    "diagnosisLabel": "Resumen de diagnóstico",
+    "clinicalNotesLabel": "Notas de sesión",
+    "defaultPatientName": "Paciente",
+    "defaultPractitionerName": "Profesional",
+    "noMatchingDeltas": "No hay diferencias que coincidan con el filtro actual.",
+    "clearFilters": "Limpiar filtros",
+    "vertBadgePrefix": "VERT",
+    "rickettsBadgePrefix": "Ricketts"
   },
   "Patients": {
     "title": "Gestión de Pacientes",
@@ -1200,5 +1213,15 @@
       "clearFilters": "Limpiar Filtros",
       "scheduleAction": "Programar Primera Cita"
     }
+  },
+  "NotFound": {
+    "title": "Página o registro no encontrado",
+    "description": "El recurso solicitado no existe o no está disponible. Vuelve a la página anterior o regresa al panel.",
+    "dashboardAction": "Ir al panel",
+    "backAction": "Volver",
+    "publicTitle": "Página no encontrada",
+    "publicDescription": "La página que buscas no existe o fue movida.",
+    "homeAction": "Ir al inicio",
+    "loginAction": "Iniciar sesión"
   }
 }

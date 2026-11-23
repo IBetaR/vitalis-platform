@@ -103,15 +103,10 @@ function NormStatusPill({
   )
 }
 
-/** Props for the orthodontic workup form. */
 export interface OrthodonticWorkupFormProps {
-  /** Parent master dental record. */
   record: DentalRecord
-  /** Patient UUID. */
   patientId: string
-  /** Locale (`en` or `es`). */
   locale?: "en" | "es"
-  /** Optional callback after successful persistence. */
   onSaved?: () => void
 }
 
@@ -216,10 +211,6 @@ function buildInitialState(record: DentalRecord) {
   }
 }
 
-/**
- * Orthodontic diagnostic workspace for 1:1 facial, functional, cephalometric,
- * biotype discrepancy, and VTO/APO planning tables.
- */
 export function OrthodonticWorkupForm({
   record,
   patientId,
@@ -243,6 +234,9 @@ export function OrthodonticWorkupForm({
       values?: Record<string, string | number>
     ) => {
       try {
+        if (typeof tDental.has === "function" && !tDental.has(key as never)) {
+          return fallback
+        }
         const msg = values
           ? tDental(key as never, values as never)
           : tDental(key as never)
@@ -260,6 +254,16 @@ export function OrthodonticWorkupForm({
     return () => window.clearTimeout(timer)
   }, [savePulse])
 
+  useEffect(() => {
+    if (!isDirty) return
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ""
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload)
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload)
+  }, [isDirty])
+
   const initial = useMemo(() => buildInitialState(record), [record])
 
   const [facial, setFacial] = useState(initial.facial)
@@ -268,6 +272,16 @@ export function OrthodonticWorkupForm({
   const [mcnamara, setMcnamara] = useState(initial.mcnamara)
   const [facialType, setFacialType] = useState(initial.facialType)
   const [vtoPlanning, setVtoPlanning] = useState(initial.vtoPlanning)
+
+  useEffect(() => {
+    if (isDirty) return
+    setFacial(initial.facial)
+    setFunctional(initial.functional)
+    setRicketts(initial.ricketts)
+    setMcnamara(initial.mcnamara)
+    setFacialType(initial.facialType)
+    setVtoPlanning(initial.vtoPlanning)
+  }, [initial, isDirty])
 
   const handleReset = useCallback(() => {
     const fresh = buildInitialState(record)
@@ -418,7 +432,7 @@ export function OrthodonticWorkupForm({
       onSubmit={handleSubmit}
       className={`space-y-6 rounded-xl border bg-card p-5 text-foreground shadow-2xs transition-all duration-300 ${formBorderClass}`}
     >
-      {/* Top Toolbar: Biotype Summary + Expand Toggle + Unsaved Badge */}
+      {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <Badge
@@ -431,7 +445,7 @@ export function OrthodonticWorkupForm({
             variant="outline"
             className="rounded-md bg-muted/50 px-2.5 py-1 text-xs font-normal text-muted-foreground tabular-nums"
           >
-            VERT:{" "}
+            {safeT("vertBadgePrefix", "VERT")}:{" "}
             <strong className="ml-1 text-foreground">
               {Number(facialType.vert_indicator || 0).toFixed(2)}
             </strong>
@@ -450,7 +464,7 @@ export function OrthodonticWorkupForm({
             variant="outline"
             className="rounded-md bg-muted/50 px-2.5 py-1 text-xs font-normal text-muted-foreground tabular-nums"
           >
-            Ricketts:{" "}
+            {safeT("rickettsBadgePrefix", "Ricketts")}:{" "}
             <strong className="ml-1 text-emerald-700 dark:text-emerald-300">
               {rickettsNormStats.inNorm}
             </strong>{" "}
@@ -507,13 +521,17 @@ export function OrthodonticWorkupForm({
           <CardContent className="space-y-3">
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="ortho-facial-pattern"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "facialPatternLabel",
                     locale === "es" ? "Patrón Facial" : "Facial Pattern"
                   )}
                 </Label>
                 <Input
+                  id="ortho-facial-pattern"
                   type="text"
                   value={facial.facial_pattern ?? ""}
                   onChange={(e) => {
@@ -524,13 +542,17 @@ export function OrthodonticWorkupForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="ortho-facial-profile"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "facialProfileLabel",
                     locale === "es" ? "Perfil Facial" : "Facial Profile"
                   )}
                 </Label>
                 <Input
+                  id="ortho-facial-profile"
                   type="text"
                   value={facial.facial_profile ?? ""}
                   onChange={(e) => {
@@ -541,13 +563,17 @@ export function OrthodonticWorkupForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="ortho-respiration"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "respirationLabel",
                     locale === "es" ? "Respiración" : "Respiration"
                   )}
                 </Label>
                 <Input
+                  id="ortho-respiration"
                   type="text"
                   value={functional.respiration ?? ""}
                   onChange={(e) => {
@@ -561,13 +587,17 @@ export function OrthodonticWorkupForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="ortho-swallowing"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "swallowingLabel",
                     locale === "es" ? "Deglución" : "Swallowing"
                   )}
                 </Label>
                 <Input
+                  id="ortho-swallowing"
                   type="text"
                   value={functional.swallowing ?? ""}
                   onChange={(e) => {
@@ -584,13 +614,17 @@ export function OrthodonticWorkupForm({
                 <Separator />
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">
+                    <Label
+                      htmlFor="ortho-lips-rest"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
                       {safeT(
                         "lipsAtRestLabel",
                         locale === "es" ? "Labios en reposo" : "Lips at Rest"
                       )}
                     </Label>
                     <Input
+                      id="ortho-lips-rest"
                       type="text"
                       value={facial.lips_at_rest ?? ""}
                       onChange={(e) => {
@@ -601,7 +635,10 @@ export function OrthodonticWorkupForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">
+                    <Label
+                      htmlFor="ortho-lingual-activity"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
                       {safeT(
                         "lingualActivityLabel",
                         locale === "es"
@@ -610,6 +647,7 @@ export function OrthodonticWorkupForm({
                       )}
                     </Label>
                     <Input
+                      id="ortho-lingual-activity"
                       type="text"
                       value={functional.lingual_activity ?? ""}
                       onChange={(e) => {
@@ -623,13 +661,17 @@ export function OrthodonticWorkupForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">
+                    <Label
+                      htmlFor="ortho-sucking-habit"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
                       {safeT(
                         "suckingHabitLabel",
                         locale === "es" ? "Hábito de succión" : "Sucking Habit"
                       )}
                     </Label>
                     <Input
+                      id="ortho-sucking-habit"
                       type="text"
                       value={functional.sucking_habit ?? ""}
                       onChange={(e) => {
@@ -643,7 +685,10 @@ export function OrthodonticWorkupForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">
+                    <Label
+                      htmlFor="ortho-functional-notes"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
                       {safeT(
                         "functionalNotesLabel",
                         locale === "es"
@@ -652,6 +697,7 @@ export function OrthodonticWorkupForm({
                       )}
                     </Label>
                     <Input
+                      id="ortho-functional-notes"
                       type="text"
                       value={functional.notes ?? ""}
                       onChange={(e) => {
@@ -681,7 +727,10 @@ export function OrthodonticWorkupForm({
           <CardContent className="space-y-3">
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="ortho-dental-discrepancy"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "dentalDiscrepancyLabel",
                     locale === "es"
@@ -690,6 +739,7 @@ export function OrthodonticWorkupForm({
                   )}
                 </Label>
                 <Input
+                  id="ortho-dental-discrepancy"
                   type="number"
                   step="0.1"
                   value={facialType.dental_discrepancy}
@@ -704,7 +754,10 @@ export function OrthodonticWorkupForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="ortho-nance-space"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "nanceFreeSpaceLabel",
                     locale === "es"
@@ -713,6 +766,7 @@ export function OrthodonticWorkupForm({
                   )}
                 </Label>
                 <Input
+                  id="ortho-nance-space"
                   type="number"
                   step="0.1"
                   value={facialType.nance_free_space}
@@ -727,7 +781,10 @@ export function OrthodonticWorkupForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="ortho-ceph-discrepancy"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "cephDiscrepancyLabel",
                     locale === "es"
@@ -736,6 +793,7 @@ export function OrthodonticWorkupForm({
                   )}
                 </Label>
                 <Input
+                  id="ortho-ceph-discrepancy"
                   type="number"
                   step="0.1"
                   value={facialType.cephalometric_discrepancy}
@@ -770,13 +828,17 @@ export function OrthodonticWorkupForm({
 
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="ortho-vto-facial-axis"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "vtoFacialAxisLabel",
                     locale === "es" ? "Eje Facial VTO" : "VTO Facial Axis"
                   )}
                 </Label>
                 <Input
+                  id="ortho-vto-facial-axis"
                   type="text"
                   value={vtoPlanning.vto_facial_axis ?? ""}
                   onChange={(e) => {
@@ -790,13 +852,17 @@ export function OrthodonticWorkupForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="ortho-apo-net"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "apoNetLabel",
                     locale === "es" ? "APO Neto (mm)" : "APO Net (mm)"
                   )}
                 </Label>
                 <Input
+                  id="ortho-apo-net"
                   type="number"
                   step="0.1"
                   value={vtoPlanning.apo_net}
@@ -817,13 +883,17 @@ export function OrthodonticWorkupForm({
                 <Separator />
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">
+                    <Label
+                      htmlFor="ortho-facial-biotype"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
                       {safeT(
                         "facialBiotypeLabel",
                         locale === "es" ? "Biotipo facial" : "Facial Biotype"
                       )}
                     </Label>
                     <Input
+                      id="ortho-facial-biotype"
                       type="text"
                       value={facialType.facial_biotype ?? ""}
                       onChange={(e) => {
@@ -837,13 +907,17 @@ export function OrthodonticWorkupForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">
+                    <Label
+                      htmlFor="ortho-vert-indicator"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
                       {safeT(
                         "vertIndicatorLabel",
                         locale === "es" ? "Indicador VERT" : "VERT Indicator"
                       )}
                     </Label>
                     <Input
+                      id="ortho-vert-indicator"
                       type="number"
                       step="0.01"
                       value={facialType.vert_indicator}
@@ -858,13 +932,17 @@ export function OrthodonticWorkupForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">
+                    <Label
+                      htmlFor="ortho-vto-convexity"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
                       {safeT(
                         "vtoConvexityLabel",
                         locale === "es" ? "Convexidad VTO" : "VTO Convexity"
                       )}
                     </Label>
                     <Input
+                      id="ortho-vto-convexity"
                       type="text"
                       value={vtoPlanning.vto_facial_convexity ?? ""}
                       onChange={(e) => {
@@ -878,7 +956,10 @@ export function OrthodonticWorkupForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">
+                    <Label
+                      htmlFor="ortho-vto-lower-lip"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
                       {safeT(
                         "vtoLowerLipEPlaneLabel",
                         locale === "es"
@@ -887,6 +968,7 @@ export function OrthodonticWorkupForm({
                       )}
                     </Label>
                     <Input
+                      id="ortho-vto-lower-lip"
                       type="text"
                       value={vtoPlanning.vto_lower_lip_e_plane ?? ""}
                       onChange={(e) => {
@@ -923,7 +1005,10 @@ export function OrthodonticWorkupForm({
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-1">
-                  <Label className="text-xs font-medium text-muted-foreground">
+                  <Label
+                    htmlFor="ricketts-facial-axis"
+                    className="text-xs font-medium text-muted-foreground"
+                  >
                     {safeT(
                       "rickettsFacialAxisLabel",
                       locale === "es"
@@ -940,6 +1025,7 @@ export function OrthodonticWorkupForm({
                   />
                 </div>
                 <Input
+                  id="ricketts-facial-axis"
                   type="number"
                   step="0.1"
                   value={ricketts.lj_facial_axis_actual}
@@ -956,7 +1042,10 @@ export function OrthodonticWorkupForm({
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-1">
-                  <Label className="text-xs font-medium text-muted-foreground">
+                  <Label
+                    htmlFor="ricketts-interincisal"
+                    className="text-xs font-medium text-muted-foreground"
+                  >
                     {safeT(
                       "rickettsInterincisalLabel",
                       locale === "es"
@@ -973,6 +1062,7 @@ export function OrthodonticWorkupForm({
                   />
                 </div>
                 <Input
+                  id="ricketts-interincisal"
                   type="number"
                   step="0.1"
                   value={ricketts.angle_interincisal_actual}
@@ -994,7 +1084,10 @@ export function OrthodonticWorkupForm({
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-1">
-                      <Label className="text-xs font-medium text-muted-foreground">
+                      <Label
+                        htmlFor="ricketts-facial-profile"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
                         {safeT(
                           "rickettsFacialProfileLabel",
                           locale === "es"
@@ -1011,6 +1104,7 @@ export function OrthodonticWorkupForm({
                       />
                     </div>
                     <Input
+                      id="ricketts-facial-profile"
                       type="number"
                       step="0.1"
                       value={ricketts.lj_facial_profile_actual}
@@ -1027,7 +1121,10 @@ export function OrthodonticWorkupForm({
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-1">
-                      <Label className="text-xs font-medium text-muted-foreground">
+                      <Label
+                        htmlFor="ricketts-mandibular-plane"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
                         {safeT(
                           "rickettsMandibularPlaneLabel",
                           locale === "es"
@@ -1044,6 +1141,7 @@ export function OrthodonticWorkupForm({
                       />
                     </div>
                     <Input
+                      id="ricketts-mandibular-plane"
                       type="number"
                       step="0.1"
                       value={ricketts.lj_mandibular_plane_actual}
@@ -1060,7 +1158,10 @@ export function OrthodonticWorkupForm({
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-1">
-                      <Label className="text-xs font-medium text-muted-foreground">
+                      <Label
+                        htmlFor="ricketts-lower-face-height"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
                         {safeT(
                           "rickettsLowerFaceHeightLabel",
                           locale === "es"
@@ -1077,6 +1178,7 @@ export function OrthodonticWorkupForm({
                       />
                     </div>
                     <Input
+                      id="ricketts-lower-face-height"
                       type="number"
                       step="0.1"
                       value={ricketts.lj_inferior_face_height_actual}
@@ -1095,7 +1197,10 @@ export function OrthodonticWorkupForm({
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-1">
-                      <Label className="text-xs font-medium text-muted-foreground">
+                      <Label
+                        htmlFor="ricketts-mandibular-arc"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
                         {safeT(
                           "rickettsMandibularArcLabel",
                           locale === "es"
@@ -1112,6 +1217,7 @@ export function OrthodonticWorkupForm({
                       />
                     </div>
                     <Input
+                      id="ricketts-mandibular-arc"
                       type="number"
                       step="0.1"
                       value={ricketts.lj_mandibular_arc_actual}
@@ -1128,7 +1234,10 @@ export function OrthodonticWorkupForm({
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-1">
-                      <Label className="text-xs font-medium text-muted-foreground">
+                      <Label
+                        htmlFor="ricketts-convexity"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
                         {safeT(
                           "rickettsConvexityLabel",
                           locale === "es"
@@ -1145,6 +1254,7 @@ export function OrthodonticWorkupForm({
                       />
                     </div>
                     <Input
+                      id="ricketts-convexity"
                       type="number"
                       step="0.1"
                       value={ricketts.uj_facial_convexity_actual}
@@ -1160,7 +1270,10 @@ export function OrthodonticWorkupForm({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">
+                    <Label
+                      htmlFor="ricketts-upper-molar-ptv"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
                       {safeT(
                         "rickettsUpperMolarPtvLabel",
                         locale === "es"
@@ -1170,6 +1283,7 @@ export function OrthodonticWorkupForm({
                       )}
                     </Label>
                     <Input
+                      id="ricketts-upper-molar-ptv"
                       type="number"
                       step="0.1"
                       value={ricketts.first_molar_upper_ptv_actual}
@@ -1203,13 +1317,17 @@ export function OrthodonticWorkupForm({
           <CardContent className="space-y-3">
             <div className="grid grid-cols-3 gap-3 text-sm">
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="mcnamara-maxillary"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "mcnamaraMaxillaryLabel",
                     locale === "es" ? "Maxilar (mm)" : "Maxillary (mm)"
                   )}
                 </Label>
                 <Input
+                  id="mcnamara-maxillary"
                   type="number"
                   step="0.1"
                   value={mcnamara.maxillary_length}
@@ -1224,13 +1342,17 @@ export function OrthodonticWorkupForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="mcnamara-mandibular"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "mcnamaraMandibularLabel",
                     locale === "es" ? "Mandibular (mm)" : "Mandibular (mm)"
                   )}
                 </Label>
                 <Input
+                  id="mcnamara-mandibular"
                   type="number"
                   step="0.1"
                   value={mcnamara.mandibular_length}
@@ -1245,13 +1367,17 @@ export function OrthodonticWorkupForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">
+                <Label
+                  htmlFor="mcnamara-height"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {safeT(
                     "mcnamaraHeightLabel",
                     locale === "es" ? "Altura (mm)" : "Height (mm)"
                   )}
                 </Label>
                 <Input
+                  id="mcnamara-height"
                   type="number"
                   step="0.1"
                   value={mcnamara.height}
@@ -1270,7 +1396,10 @@ export function OrthodonticWorkupForm({
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-1">
-                      <Label className="text-xs font-medium text-muted-foreground">
+                      <Label
+                        htmlFor="mcnamara-vertical-a"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
                         {safeT(
                           "mcnamaraVerticalALabel",
                           locale === "es"
@@ -1287,6 +1416,7 @@ export function OrthodonticWorkupForm({
                       />
                     </div>
                     <Input
+                      id="mcnamara-vertical-a"
                       type="number"
                       step="0.1"
                       value={mcnamara.vertical_a_actual}
@@ -1303,7 +1433,10 @@ export function OrthodonticWorkupForm({
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-1">
-                      <Label className="text-xs font-medium text-muted-foreground">
+                      <Label
+                        htmlFor="mcnamara-vertical-po"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
                         {safeT(
                           "mcnamaraVerticalPoLabel",
                           locale === "es"
@@ -1320,6 +1453,7 @@ export function OrthodonticWorkupForm({
                       />
                     </div>
                     <Input
+                      id="mcnamara-vertical-po"
                       type="number"
                       step="0.1"
                       value={mcnamara.vertical_po_actual}
@@ -1335,7 +1469,10 @@ export function OrthodonticWorkupForm({
                   </div>
 
                   <div className="col-span-2 space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">
+                    <Label
+                      htmlFor="mcnamara-skeletal-synthesis"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
                       {safeT(
                         "mcnamaraSkeletalSynthesisLabel",
                         locale === "es"
@@ -1344,6 +1481,7 @@ export function OrthodonticWorkupForm({
                       )}
                     </Label>
                     <Input
+                      id="mcnamara-skeletal-synthesis"
                       type="text"
                       value={mcnamara.skeletal_analysis ?? ""}
                       onChange={(e) => {
@@ -1365,6 +1503,8 @@ export function OrthodonticWorkupForm({
 
       {feedback && (
         <p
+          role="status"
+          aria-live="polite"
           className={`text-sm font-medium ${
             feedback.type === "ok"
               ? "text-emerald-600 dark:text-emerald-400"

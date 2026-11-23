@@ -9,7 +9,7 @@
 
 import React, { useEffect, useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
-import { ArrowLeftRight, Sparkles } from "lucide-react"
+import { ArrowLeftRight, RotateCcw, Sparkles } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -30,6 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { resolveDentalConditionColor } from "@/lib/dental/odontogram-palette"
 import { diffOdontogramSessions } from "@/lib/types/dental"
 import type {
   DentalCondition,
@@ -39,19 +40,12 @@ import { FdiSvgOdontogram } from "@/components/dental/fdi-svg-odontogram"
 
 type ChangeFilter = "ALL" | "ADDED" | "UPDATED" | "REMOVED"
 
-/** Props for the odontogram session comparator component. */
 export interface SessionComparatorProps {
-  /** Available session snapshots ordered by session number. */
   sessions: OdontogramSessionRecord[]
-  /** Catalog of dental conditions for label and color resolution. */
   conditions: DentalCondition[]
-  /** Active UI locale (`en` or `es`). */
   locale?: "en" | "es"
 }
 
-/**
- * Compares a baseline odontogram session against a later session snapshot.
- */
 export function SessionComparator({
   sessions,
   conditions,
@@ -65,6 +59,9 @@ export function SessionComparator({
     values?: Record<string, string | number>
   ) => {
     try {
+      if (typeof tDental.has === "function" && !tDental.has(key as never)) {
+        return fallback
+      }
       const msg = values
         ? tDental(key as never, values as never)
         : tDental(key as never)
@@ -72,6 +69,12 @@ export function SessionComparator({
     } catch {
       return fallback
     }
+  }
+
+  const formatSessionDate = (isoDate: string) => {
+    const parsed = new Date(isoDate)
+    if (Number.isNaN(parsed.getTime())) return isoDate
+    return parsed.toLocaleDateString(locale === "es" ? "es-AR" : "en-US")
   }
 
   const [baselineId, setBaselineId] = useState<string>(
@@ -83,6 +86,7 @@ export function SessionComparator({
   const [changeFilter, setChangeFilter] = useState<ChangeFilter>("ALL")
   const [toothFilter, setToothFilter] = useState<string>("")
   const [highlightedTooth, setHighlightedTooth] = useState<number | null>(null)
+  const [blinkToken, setBlinkToken] = useState<number>(0)
   const [blinkActive, setBlinkActive] = useState<boolean>(false)
 
   useEffect(() => {
@@ -97,31 +101,25 @@ export function SessionComparator({
     )
   }, [sessions])
 
-  const triggerDeltaBlink = (toothFdi: number | null = null) => {
-    setHighlightedTooth(toothFdi)
-    setBlinkActive(false)
-    window.requestAnimationFrame(() => {
-      setBlinkActive(true)
-    })
-  }
-
   useEffect(() => {
-    if (!blinkActive) return
+    if (blinkToken === 0) return
+    setBlinkActive(true)
     const timer = window.setTimeout(() => {
       setBlinkActive(false)
-    }, 1600)
+    }, 1500)
     return () => window.clearTimeout(timer)
-  }, [blinkActive])
+  }, [blinkToken])
 
   useEffect(() => {
     if (!baselineId || !comparisonId) return
     setHighlightedTooth(null)
-    setBlinkActive(true)
-    const timer = window.setTimeout(() => {
-      setBlinkActive(false)
-    }, 1200)
-    return () => window.clearTimeout(timer)
+    setBlinkToken((t) => t + 1)
   }, [baselineId, comparisonId])
+
+  const triggerDeltaBlink = (toothFdi: number | null = null) => {
+    setHighlightedTooth(toothFdi)
+    setBlinkToken((t) => t + 1)
+  }
 
   const conditionMap = useMemo(
     () => new Map(conditions.map((c) => [c.id, c])),
@@ -168,6 +166,11 @@ export function SessionComparator({
     if (!baselineId || !comparisonId) return
     setBaselineId(comparisonId)
     setComparisonId(baselineId)
+  }
+
+  const handleClearFilters = () => {
+    setChangeFilter("ALL")
+    setToothFilter("")
   }
 
   const getSessionSubtitle = (session: OdontogramSessionRecord): string => {
@@ -223,6 +226,16 @@ export function SessionComparator({
     locale === "es"
       ? "Sin diferencias entre las sesiones seleccionadas."
       : "No differences detected between the selected sessions."
+  )
+  const noMatchingFilterText = safeT(
+    "noMatchingDeltas",
+    locale === "es"
+      ? "No hay diferencias que coincidan con el filtro actual."
+      : "No deltas match the current filter."
+  )
+  const clearFiltersLabel = safeT(
+    "clearFilters",
+    locale === "es" ? "Limpiar filtros" : "Clear filters"
   )
   const surfaceHeader = safeT(
     "surface",
@@ -301,9 +314,11 @@ export function SessionComparator({
     )
   }
 
+  const hasActiveFilter = changeFilter !== "ALL" || toothFilter.trim() !== ""
+
   return (
     <div className="space-y-6 text-foreground">
-      {/* Session Selector Bar with Distinct Version Colors */}
+      {/* Session Selector Bar */}
       <Card className="border-border bg-card shadow-2xs">
         <CardContent className="p-4">
           <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto_1fr]">
@@ -326,8 +341,7 @@ export function SessionComparator({
                   <SelectGroup>
                     {sessions.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
-                        #{s.session_number} -{" "}
-                        {new Date(s.recorded_at).toLocaleDateString()}
+                        #{s.session_number} - {formatSessionDate(s.recorded_at)}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -373,8 +387,7 @@ export function SessionComparator({
                   <SelectGroup>
                     {sessions.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
-                        #{s.session_number} -{" "}
-                        {new Date(s.recorded_at).toLocaleDateString()}
+                        #{s.session_number} - {formatSessionDate(s.recorded_at)}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -390,7 +403,7 @@ export function SessionComparator({
         </CardContent>
       </Card>
 
-      {/* Side-by-Side Color-Coded Odontograms */}
+      {/* Side-by-Side Odontograms */}
       {baselineSession && comparisonSession && (
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="space-y-2 rounded-xl border border-indigo-500/30 bg-card/70 p-3 shadow-2xs">
@@ -400,7 +413,7 @@ export function SessionComparator({
                 {baselineShortLabel}: #{baselineSession.session_number}
               </h4>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {new Date(baselineSession.recorded_at).toLocaleDateString()} ·{" "}
+                {formatSessionDate(baselineSession.recorded_at)} ·{" "}
                 {baselineSession.entries.length}
               </span>
             </div>
@@ -422,7 +435,7 @@ export function SessionComparator({
                 {comparisonShortLabel}: #{comparisonSession.session_number}
               </h4>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {new Date(comparisonSession.recorded_at).toLocaleDateString()} ·{" "}
+                {formatSessionDate(comparisonSession.recorded_at)} ·{" "}
                 {comparisonSession.entries.length}
               </span>
             </div>
@@ -439,7 +452,7 @@ export function SessionComparator({
         </div>
       )}
 
-      {/* Detected Clinical Deltas with Blink Highlight & Filters */}
+      {/* Detected Clinical Deltas */}
       <Card className="border-border bg-card shadow-2xs">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -520,7 +533,23 @@ export function SessionComparator({
 
         <CardContent>
           {filteredDeltas.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{noDeltasText}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+              <span>
+                {hasActiveFilter ? noMatchingFilterText : noDeltasText}
+              </span>
+              {hasActiveFilter && deltas.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleClearFilters}
+                  className="h-7 gap-1 text-xs"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden />
+                  {clearFiltersLabel}
+                </Button>
+              )}
+            </div>
           ) : (
             <div className="overflow-hidden rounded-lg border">
               <Table className="text-sm">
@@ -546,6 +575,9 @@ export function SessionComparator({
                 <TableBody className="divide-y divide-border/60">
                   {filteredDeltas.map((d) => {
                     const cond = conditionMap.get(d.condition_id)
+                    const resolvedColor = cond
+                      ? resolveDentalConditionColor(cond)
+                      : null
                     const condLabel = cond
                       ? locale === "es"
                         ? cond.name_es
@@ -580,24 +612,33 @@ export function SessionComparator({
                         ? "bg-muted/70 ring-1 ring-inset ring-primary/40"
                         : "hover:bg-muted/40"
 
+                    const handleRowToggle = () => {
+                      triggerDeltaBlink(
+                        highlightedTooth === d.tooth_fdi ? null : d.tooth_fdi
+                      )
+                    }
+
                     return (
                       <TableRow
-                        key={d.key}
-                        onClick={() =>
-                          triggerDeltaBlink(
-                            highlightedTooth === d.tooth_fdi
-                              ? null
-                              : d.tooth_fdi
-                          )
-                        }
+                        key={`${d.key}-${d.tooth_fdi}-${d.surface}-${d.change_type}`}
+                        tabIndex={0}
+                        onClick={handleRowToggle}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault()
+                            handleRowToggle()
+                          }
+                        }}
                         className={`cursor-pointer transition-colors ${rowBorderClass} ${rowHighlightClass}`}
                       >
                         <TableCell className="py-2 pr-3 pl-3 font-semibold text-foreground tabular-nums">
                           <span className="inline-flex items-center gap-1.5">
-                            {cond?.color_hex && (
+                            {resolvedColor && (
                               <span
                                 className="h-2 w-2 rounded-full ring-1 ring-black/15 dark:ring-white/20"
-                                style={{ backgroundColor: cond.color_hex }}
+                                style={{
+                                  backgroundColor: resolvedColor.fillHex,
+                                }}
                               />
                             )}
                             {d.tooth_fdi}

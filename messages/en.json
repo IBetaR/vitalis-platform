@@ -674,7 +674,20 @@
     "mcnamaraVerticalPoLabel": "Vertical Po ({norm})",
     "mcnamaraSkeletalSynthesisLabel": "Skeletal Synthesis",
     "copySha256Button": "Copy SHA-256",
-    "copiedSha256Button": "Copied"
+    "copiedSha256Button": "Copied",
+    "readOnlyBadge": "Read-only",
+    "suiteAriaLabel": "Odontology suite sections",
+    "fdiPlaceholder": "FDI (e.g. 16)",
+    "noFindingsYet": "No tooth findings added to this session yet.",
+    "sessionSummaryTitle": "Session summary & optional billing",
+    "diagnosisLabel": "Diagnosis summary",
+    "clinicalNotesLabel": "Session notes",
+    "defaultPatientName": "Patient",
+    "defaultPractitionerName": "Practitioner",
+    "noMatchingDeltas": "No deltas match the current filter.",
+    "clearFilters": "Clear filters",
+    "vertBadgePrefix": "VERT",
+    "rickettsBadgePrefix": "Ricketts"
   },
   "Patients": {
     "title": "Patient Management",
@@ -1200,5 +1213,15 @@
       "clearFilters": "Clear Filters",
       "scheduleAction": "Schedule First Appointment"
     }
+  },
+  "NotFound": {
+    "title": "Page or record not found",
+    "description": "The requested resource does not exist or is unavailable. Return to your previous page or go to the dashboard.",
+    "dashboardAction": "Go to Dashboard",
+    "backAction": "Go Back",
+    "publicTitle": "Page not found",
+    "publicDescription": "The page you are looking for does not exist or may have been moved.",
+    "homeAction": "Go to Home",
+    "loginAction": "Sign In"
   }
 }
