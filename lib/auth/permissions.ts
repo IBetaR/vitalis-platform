@@ -10,6 +10,7 @@ export type ClinicalDomain =
   | "LICENSES"
   | "PATIENTS"
   | "CLINICAL_RECORDS"
+  | "PSYCHOLOGY_SUITE"
   | "DENTAL_SUITE"
   | "ORTHODONTICS_SUITE"
   | "BILLING"
@@ -30,16 +31,29 @@ export interface ActorContext {
   email?: string | null
   role: UserRole | string
   specialty?: string | null
+  specialties?: string[]
   is_active?: boolean
   is_department_head?: boolean
 }
 
-const DENTAL_ROLES = new Set(["DENTIST", "ORTHODONTIST", "ODONTOLOGIST"])
-const DENTAL_SPECIALTIES = new Set(["DENTISTRY", "ORTHODONTICS", "ODONTOLOGY"])
-const PSYCH_SPECIALTIES = new Set(["PSYCHOLOGY", "CLINICAL_REPORT"])
+export const DENTAL_ROLES = new Set(["DENTIST", "ORTHODONTIST", "ODONTOLOGIST"])
+export const DENTAL_SPECIALTIES = new Set([
+  "DENTISTRY",
+  "ORTHODONTICS",
+  "ODONTOLOGY",
+])
+
+export const PSYCH_ROLES = new Set(["PSYCHOLOGIST", "PSYCHIATRIST"])
+export const PSYCH_SPECIALTIES = new Set([
+  "PSYCHOLOGY",
+  "NEURODEVELOPMENT",
+  "PSYCHIATRY",
+  "CLINICAL_REPORT",
+])
 
 const CLINICAL_PRACTITIONER_ROLES = new Set([
   "PSYCHOLOGIST",
+  "PSYCHIATRIST",
   "PHYSICIAN",
   "DENTIST",
   "ORTHODONTIST",
@@ -47,34 +61,120 @@ const CLINICAL_PRACTITIONER_ROLES = new Set([
 ])
 const AUDIT_ONLY_ROLES = new Set(["AUDITOR", "CLIENT_VIEWER"])
 
+function collectSpecialties(
+  actor: Pick<ActorContext, "specialty" | "specialties"> & {
+    primarySpecialty?: string | null
+    additionalSpecialties?: Array<string | null | undefined>
+  }
+): string[] {
+  return [
+    actor.primarySpecialty,
+    actor.specialty,
+    ...(actor.specialties ?? []),
+    ...(actor.additionalSpecialties ?? []),
+  ]
+    .map((s) =>
+      String(s ?? "")
+        .trim()
+        .toUpperCase()
+    )
+    .filter(Boolean)
+}
+
 export function resolveSpecialtyCluster(
   role?: string | null,
-  specialty?: string | null
+  specialty?: string | null,
+  additionalSpecialties?: Array<string | null | undefined>
 ): SpecialtyCluster {
-  const r = (role ?? "").trim().toUpperCase()
-  const s = (specialty ?? "").trim().toUpperCase()
+  const r = String(role ?? "")
+    .trim()
+    .toUpperCase()
+  const candidates = [
+    String(specialty ?? "")
+      .trim()
+      .toUpperCase(),
+    ...(additionalSpecialties ?? [])
+      .map((s) =>
+        String(s ?? "")
+          .trim()
+          .toUpperCase()
+      )
+      .filter(Boolean),
+  ]
 
-  if (DENTAL_ROLES.has(r) || DENTAL_SPECIALTIES.has(s)) return "DENTAL"
-  if (r === "PSYCHOLOGIST" || PSYCH_SPECIALTIES.has(s)) return "PSYCHOLOGY"
-  if (r === "PHYSICIAN" || s === "MEDICINE" || s === "GENERAL_MEDICINE") {
+  if (
+    DENTAL_ROLES.has(r) ||
+    candidates.some((s) => DENTAL_SPECIALTIES.has(s))
+  ) {
+    return "DENTAL"
+  }
+  if (PSYCH_ROLES.has(r) || candidates.some((s) => PSYCH_SPECIALTIES.has(s))) {
+    return "PSYCHOLOGY"
+  }
+  if (
+    r === "PHYSICIAN" ||
+    candidates.some((s) => s === "MEDICINE" || s === "GENERAL_MEDICINE")
+  ) {
     return "MEDICAL"
   }
   return "UNSCOPED"
 }
 
+export function isDentalSpecialist(
+  actor: Pick<ActorContext, "role" | "specialty" | "specialties"> & {
+    primarySpecialty?: string | null
+    additionalSpecialties?: Array<string | null | undefined>
+  }
+): boolean {
+  const roleUpper = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
+  if (DENTAL_ROLES.has(roleUpper)) return true
+
+  return collectSpecialties(actor).some((s) => DENTAL_SPECIALTIES.has(s))
+}
+
+export function isPsychologySpecialist(
+  actor: Pick<ActorContext, "role" | "specialty" | "specialties"> & {
+    primarySpecialty?: string | null
+    additionalSpecialties?: Array<string | null | undefined>
+  }
+): boolean {
+  const roleUpper = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
+  if (PSYCH_ROLES.has(roleUpper)) return true
+
+  return collectSpecialties(actor).some((s) => PSYCH_SPECIALTIES.has(s))
+}
+
 export function isDentalPractitioner(actor: ActorContext): boolean {
-  return resolveSpecialtyCluster(actor.role, actor.specialty) === "DENTAL"
+  return (
+    resolveSpecialtyCluster(actor.role, actor.specialty, actor.specialties) ===
+    "DENTAL"
+  )
+}
+
+export function isPsychologyPractitioner(actor: ActorContext): boolean {
+  return (
+    resolveSpecialtyCluster(actor.role, actor.specialty, actor.specialties) ===
+    "PSYCHOLOGY"
+  )
 }
 
 export function isOrthodonticPractitioner(actor: ActorContext): boolean {
-  const role = (actor.role ?? "").trim().toUpperCase()
-  const specialty = (actor.specialty ?? "").trim().toUpperCase()
-  return role === "ORTHODONTIST" || specialty === "ORTHODONTICS"
+  const role = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
+  const allSpecs = collectSpecialties(actor)
+  return role === "ORTHODONTIST" || allSpecs.includes("ORTHODONTICS")
 }
 
 export function hasExecutiveClinicalAccess(actor: ActorContext): boolean {
   if (!actor || actor.is_active === false) return false
-  const role = (actor.role ?? "").trim().toUpperCase()
+  const role = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
   return (
     role === "SYSTEM_ADMIN" ||
     role === "CLINICAL_DIRECTOR" ||
@@ -86,7 +186,11 @@ export function matchesAssistantSpecialty(
   actor: ActorContext,
   targetSpecialty?: string | null
 ): boolean {
-  const actorCluster = resolveSpecialtyCluster(actor.role, actor.specialty)
+  const actorCluster = resolveSpecialtyCluster(
+    actor.role,
+    actor.specialty,
+    actor.specialties
+  )
   if (actorCluster === "UNSCOPED") return false
 
   const recordCluster = resolveSpecialtyCluster(null, targetSpecialty)
@@ -113,7 +217,9 @@ export function resolveCrudScope(
 
   if (!actor || actor.is_active === false) return deny
 
-  const role = (actor.role ?? "").trim().toUpperCase()
+  const role = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
   const isOwner =
     Boolean(options?.ownerPractitionerId) &&
     options?.ownerPractitionerId === actor.id
@@ -153,21 +259,41 @@ export function resolveCrudScope(
         isReadOnlyAudit: false,
       }
 
-    case "DENTAL_SUITE":
-    case "ORTHODONTICS_SUITE": {
+    case "PSYCHOLOGY_SUITE": {
       if (role === "CLINICAL_ASSISTANT") {
-        const allowed = isAssigned && isDentalPractitioner(actor)
+        const allowed = isAssigned && isPsychologySpecialist(actor)
         return allowed
           ? { ...deny, canView: true, isReadOnlyAudit: true }
           : deny
       }
 
-      const hasDentalScope = isDentalPractitioner(actor)
-      if (!hasDentalScope) {
-        return isAssigned
+      if (!isPsychologySpecialist(actor)) {
+        return deny
+      }
+
+      const canMutate = isOwner || isAssigned || !options?.ownerPractitionerId
+      return {
+        canView: isOwner || isAssigned || !options?.ownerPractitionerId,
+        canCreate: canMutate,
+        canUpdate: canMutate,
+        canDelete: false,
+        isReadOnlyAudit: !canMutate,
+      }
+    }
+
+    case "DENTAL_SUITE":
+    case "ORTHODONTICS_SUITE": {
+      if (role === "CLINICAL_ASSISTANT") {
+        const allowed = isAssigned && isDentalSpecialist(actor)
+        return allowed
           ? { ...deny, canView: true, isReadOnlyAudit: true }
           : deny
       }
+
+      if (!isDentalSpecialist(actor)) {
+        return deny
+      }
+
       const canMutate = isOwner || isAssigned || !options?.ownerPractitionerId
       return {
         canView: true,
