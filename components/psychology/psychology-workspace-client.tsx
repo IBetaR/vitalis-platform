@@ -1,0 +1,1159 @@
+/**
+ * @file psychology-workspace-client.tsx
+ * @description Psychologist-context client workspace for managing the patient's
+ * longitudinal psychology record, creating/editing F.P.V.-structured reports, and
+ * inspecting the complete report via PsychologyReportView.
+ */
+
+"use client"
+
+import { useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useTranslations } from "next-intl"
+import { Controller, useForm, type Resolver } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import {
+  Brain,
+  Eye,
+  FilePlus2,
+  FileText,
+  Loader2,
+  Save,
+  ShieldCheck,
+  User,
+} from "lucide-react"
+
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+
+import { PsychologyReportView } from "@/components/clinical/psychology-report-view"
+import {
+  createPsychologyReportSchema,
+  PSYCHOLOGY_RECORD_STATUSES,
+  PSYCHOLOGY_REPORT_STATUSES,
+  PSYCHOLOGY_REPORT_TYPES,
+  PSYCHOLOGY_SPECIALTIES,
+  REPORT_COUNTRY_CODES,
+  upsertPsychologyRecordSchema,
+  type CreatePsychologyReportInput,
+  type UpsertPsychologyRecordInput,
+} from "@/lib/schemas/psychology"
+import {
+  createPsychologyReportAction,
+  upsertPsychologyRecordAction,
+} from "@/app/actions/psychology"
+import type { CrudScope } from "@/lib/auth/permissions"
+import type { PsychologyReportMetadata } from "@/lib/types/dashboard"
+import type {
+  PsychologyPatientSummary,
+  PsychologyReport,
+  PsychologyWorkspaceData,
+} from "@/lib/types/psychology"
+
+interface PsychologyWorkspaceClientProps {
+  workspace: PsychologyWorkspaceData
+  currentUserId: string
+  scope: CrudScope
+}
+
+type WorkspaceTab = "record" | "reports" | "preview"
+
+function splitLines(raw?: string | null): string[] {
+  if (!raw) return []
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+function joinLines(items?: string[] | null): string {
+  return Array.isArray(items) ? items.join("\n") : ""
+}
+
+function formatAreaMapLines(
+  raw?: Record<string, string | undefined> | null
+): string {
+  if (!raw || typeof raw !== "object") return ""
+  return Object.entries(raw)
+    .filter(([, val]) => typeof val === "string" && val.trim().length > 0)
+    .map(([key, val]) => `${key.replace(/_/g, " ")}: ${String(val).trim()}`)
+    .join("\n")
+}
+
+function mapReportToViewMetadata(
+  rep: PsychologyReport,
+  patient: PsychologyPatientSummary,
+  appliedTestsPrefix: string
+): PsychologyReportMetadata {
+  const cognitiveLines = formatAreaMapLines(rep.cognitive_affective_areas)
+  const testsCombined = [
+    rep.tests_summary?.trim(),
+    rep.applied_tests.length > 0
+      ? `${appliedTestsPrefix} ${rep.applied_tests.join(", ")}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n")
+
+  return {
+    report_code: rep.report_code,
+    evaluation_date: rep.evaluation_date,
+    patient_birth_date: patient.date_of_birth ?? undefined,
+    patient_age: rep.patient_age_at_eval ?? patient.computed_age ?? undefined,
+    education_level: rep.education_level ?? undefined,
+    motive_of_consultation: rep.motive_of_consultation ?? undefined,
+    exploration_methods: rep.exploration_methods,
+    physical_appearance: rep.physical_appearance ?? undefined,
+    behavior_during_evaluation: rep.behavior_during_evaluation ?? undefined,
+    cognitive_affective_areas: cognitiveLines || undefined,
+    tests_summary: testsCombined || undefined,
+    primary_diagnosis: rep.primary_diagnosis ?? undefined,
+    general_conclusion: rep.general_conclusion ?? undefined,
+    recommendations: rep.recommendations,
+    intervention_areas: {
+      cognitive_academic: rep.intervention_areas?.cognitive_academic,
+      communicative_social: rep.intervention_areas?.communicative_social,
+      environmental_guidelines:
+        rep.intervention_areas?.environmental_guidelines,
+      follow_up_and_goals: rep.intervention_areas?.follow_up_and_goals,
+    },
+    professional_signature: {
+      name: rep.professional_signature?.name,
+      credential: rep.professional_signature?.credential,
+      location: rep.professional_signature?.location,
+    },
+    general_data: {
+      evaluation_date: rep.evaluation_date,
+      report_date: rep.report_date,
+      birth_date: patient.date_of_birth ?? undefined,
+      age: rep.patient_age_at_eval ?? patient.computed_age ?? undefined,
+      schooling: rep.education_level ?? undefined,
+      consultation_reason: rep.motive_of_consultation ?? undefined,
+      exploration_methods: rep.exploration_methods,
+    },
+    psychological_exploration: {
+      physical_appearance: rep.physical_appearance ?? undefined,
+      behavior_during_evaluation: rep.behavior_during_evaluation ?? undefined,
+      cognitive_and_affective_areas: cognitiveLines || undefined,
+    },
+    tests_and_results: {
+      test_summary: testsCombined || undefined,
+    },
+    conclusions_and_suggestions: {
+      general_conclusion: rep.general_conclusion ?? undefined,
+      recommendations: rep.recommendations,
+    },
+  }
+}
+
+export function PsychologyWorkspaceClient({
+  workspace,
+  scope,
+}: PsychologyWorkspaceClientProps) {
+  const t = useTranslations("PsychologyWorkspace")
+  const router = useRouter()
+  const { patient, record, reports, nextSessionNumber } = workspace
+
+  const canWrite = scope.canCreate || scope.canUpdate
+  const todayIso = new Date().toISOString().slice(0, 10)
+
+  const formatReportStatus = (rawStatus: string) => {
+    const normalized = rawStatus.trim().toUpperCase()
+    try {
+      return t(`reportStatuses.${normalized}` as never)
+    } catch {
+      return rawStatus
+    }
+  }
+
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(
+    record ? "reports" : "record"
+  )
+  const [editingReport, setEditingReport] = useState<PsychologyReport | null>(
+    null
+  )
+  const [selectedPreviewReportId, setSelectedPreviewReportId] = useState<
+    string | null
+  >(reports[0]?.id ?? null)
+
+  const activePreviewReport = useMemo(() => {
+    if (reports.length === 0) return null
+    return reports.find((r) => r.id === selectedPreviewReportId) ?? reports[0]
+  }, [reports, selectedPreviewReportId])
+
+  // --- Longitudinal Record Form ---
+  const [recordSaving, setRecordSaving] = useState(false)
+  const [recordMessage, setRecordMessage] = useState<{
+    type: "success" | "error"
+    text: string
+  } | null>(null)
+
+  const recordForm = useForm<UpsertPsychologyRecordInput>({
+    resolver: zodResolver(
+      upsertPsychologyRecordSchema
+    ) as Resolver<UpsertPsychologyRecordInput>,
+    defaultValues: {
+      id: record?.id,
+      patient_id: patient.id,
+      specialty: record?.specialty ?? "PSYCHOLOGY",
+      country_code: record?.country_code ?? "VE",
+      regulatory_body: record?.regulatory_body ?? "FPV",
+      motive_of_consultation: record?.motive_of_consultation ?? "",
+      background_summary: record?.background_summary ?? "",
+      education_level: record?.education_level ?? "",
+      occupation: record?.occupation ?? "",
+      therapeutic_approach: record?.therapeutic_approach ?? "",
+      treatment_plan: record?.treatment_plan ?? "",
+      treatment_goals: record?.treatment_goals ?? [],
+      current_diagnosis: record?.current_diagnosis ?? "",
+      secondary_diagnoses: record?.secondary_diagnoses ?? [],
+      status: record?.status ?? "ACTIVE",
+      metadata: record?.metadata ?? {},
+    },
+  })
+
+  const [goalsText, setGoalsText] = useState<string>(
+    joinLines(record?.treatment_goals)
+  )
+  const [secondaryDiagText, setSecondaryDiagText] = useState<string>(
+    joinLines(record?.secondary_diagnoses)
+  )
+
+  const handleRecordSubmit = async (values: UpsertPsychologyRecordInput) => {
+    if (!canWrite) return
+    setRecordSaving(true)
+    setRecordMessage(null)
+
+    try {
+      await upsertPsychologyRecordAction({
+        ...values,
+        id: record?.id,
+        patient_id: patient.id,
+        treatment_goals: splitLines(goalsText),
+        secondary_diagnoses: splitLines(secondaryDiagText),
+      })
+      setRecordMessage({
+        type: "success",
+        text: t("recordForm.savedSuccess"),
+      })
+      router.refresh()
+    } catch (err) {
+      setRecordMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : t("recordForm.saveError"),
+      })
+    } finally {
+      setRecordSaving(false)
+    }
+  }
+
+  // --- F.P.V. Report Form ---
+  const [reportSaving, setReportSaving] = useState(false)
+  const [reportMessage, setReportMessage] = useState<{
+    type: "success" | "error"
+    text: string
+  } | null>(null)
+
+  const buildReportDefaults = (
+    target?: PsychologyReport | null
+  ): CreatePsychologyReportInput => ({
+    id: target?.id,
+    psychology_record_id: record?.id ?? "",
+    appointment_id: target?.appointment_id ?? null,
+    patient_id: patient.id,
+    country_code: target?.country_code ?? record?.country_code ?? "VE",
+    regulatory_body:
+      target?.regulatory_body ?? record?.regulatory_body ?? "FPV",
+    session_number: target?.session_number ?? nextSessionNumber,
+    report_type: target?.report_type ?? "SESSION_REPORT",
+    evaluation_date: target?.evaluation_date?.slice(0, 10) ?? todayIso,
+    evaluation_period: target?.evaluation_period ?? "",
+    report_date: target?.report_date?.slice(0, 10) ?? todayIso,
+    education_level: target?.education_level ?? record?.education_level ?? "",
+    motive_of_consultation:
+      target?.motive_of_consultation ?? record?.motive_of_consultation ?? "",
+    exploration_methods: target?.exploration_methods ?? [],
+    physical_appearance: target?.physical_appearance ?? "",
+    behavior_during_evaluation: target?.behavior_during_evaluation ?? "",
+    cognitive_affective_areas: target?.cognitive_affective_areas ?? {},
+    applied_tests: target?.applied_tests ?? [],
+    tests_summary: target?.tests_summary ?? "",
+    primary_diagnosis:
+      target?.primary_diagnosis ?? record?.current_diagnosis ?? "",
+    secondary_diagnoses:
+      target?.secondary_diagnoses ?? record?.secondary_diagnoses ?? [],
+    general_conclusion: target?.general_conclusion ?? "",
+    recommendations: target?.recommendations ?? [],
+    intervention_areas: {
+      cognitive_academic: target?.intervention_areas?.cognitive_academic ?? "",
+      communicative_social:
+        target?.intervention_areas?.communicative_social ?? "",
+      environmental_guidelines:
+        target?.intervention_areas?.environmental_guidelines ?? "",
+      follow_up_and_goals:
+        target?.intervention_areas?.follow_up_and_goals ?? "",
+    },
+    practice_location: target?.professional_signature?.location ?? "",
+    status: target?.status ?? "FINALIZED",
+  })
+
+  const reportForm = useForm<CreatePsychologyReportInput>({
+    resolver: zodResolver(
+      createPsychologyReportSchema
+    ) as Resolver<CreatePsychologyReportInput>,
+    defaultValues: buildReportDefaults(null),
+  })
+
+  const [methodsText, setMethodsText] = useState("")
+  const [testsText, setTestsText] = useState("")
+  const [recommendationsText, setRecommendationsText] = useState("")
+
+  const handleSelectReportForEdit = (rep: PsychologyReport) => {
+    setEditingReport(rep)
+    setReportMessage(null)
+    reportForm.reset(buildReportDefaults(rep))
+    setMethodsText(joinLines(rep.exploration_methods))
+    setTestsText(joinLines(rep.applied_tests))
+    setRecommendationsText(joinLines(rep.recommendations))
+    setActiveTab("reports")
+  }
+
+  const handleOpenReportPreview = (rep: PsychologyReport) => {
+    setSelectedPreviewReportId(rep.id)
+    setActiveTab("preview")
+  }
+
+  const handleStartNewReport = () => {
+    setEditingReport(null)
+    setReportMessage(null)
+    reportForm.reset(buildReportDefaults(null))
+    setMethodsText("")
+    setTestsText("")
+    setRecommendationsText("")
+  }
+
+  const handleReportSubmit = async (values: CreatePsychologyReportInput) => {
+    if (!canWrite) return
+    if (!record?.id) {
+      setReportMessage({
+        type: "error",
+        text: t("reportForm.requireRecordFirst"),
+      })
+      setActiveTab("record")
+      return
+    }
+
+    setReportSaving(true)
+    setReportMessage(null)
+
+    try {
+      const res = await createPsychologyReportAction({
+        ...values,
+        id: editingReport?.id,
+        psychology_record_id: record.id,
+        patient_id: patient.id,
+        exploration_methods: splitLines(methodsText),
+        applied_tests: splitLines(testsText),
+        recommendations: splitLines(recommendationsText),
+        intervention_areas: {
+          cognitive_academic:
+            values.intervention_areas?.cognitive_academic?.trim() || undefined,
+          communicative_social:
+            values.intervention_areas?.communicative_social?.trim() ||
+            undefined,
+          environmental_guidelines:
+            values.intervention_areas?.environmental_guidelines?.trim() ||
+            undefined,
+          follow_up_and_goals:
+            values.intervention_areas?.follow_up_and_goals?.trim() || undefined,
+        },
+      })
+      if (res?.reportId) {
+        setSelectedPreviewReportId(res.reportId)
+      }
+      setReportMessage({
+        type: "success",
+        text: editingReport
+          ? t("reportForm.updatedSuccess")
+          : t("reportForm.createdSuccess"),
+      })
+      handleStartNewReport()
+      router.refresh()
+    } catch (err) {
+      setReportMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : t("reportForm.saveError"),
+      })
+    } finally {
+      setReportSaving(false)
+    }
+  }
+
+  const defaultRegulatoryBody = t("defaults.regulatoryBody")
+
+  const formatRecordStatus = (rawStatus: string) => {
+    const normalized = rawStatus.trim().toUpperCase()
+    const key = `recordStatuses.${normalized}` as never
+    return t.has(key) ? t(key) : rawStatus
+  }
+
+  const formatReportType = (rawType: string) => {
+    const normalized = rawType.trim().toUpperCase()
+    const key = `reportTypes.${normalized}` as never
+    return t.has(key) ? t(key) : rawType
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-4 sm:gap-6">
+      {/* Patient Context Header */}
+      <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-600/10 text-teal-700 sm:h-11 sm:w-11 dark:text-teal-300">
+            <Brain className="h-5 w-5" aria-hidden />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-lg font-bold text-foreground sm:text-xl">
+                {patient.full_name}
+              </h1>
+              <Badge variant="outline" className="font-mono text-[11px]">
+                {patient.document_type}: {patient.document_number}
+              </Badge>
+              {patient.computed_age && (
+                <Badge variant="secondary" className="text-[11px]">
+                  <User className="mr-1 h-3 w-3" aria-hidden />
+                  {patient.computed_age}
+                </Badge>
+              )}
+            </div>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {record
+                ? t("recordSummary", {
+                    code: record.record_code,
+                    country: record.country_code,
+                    body: record.regulatory_body ?? defaultRegulatoryBody,
+                  })
+                : t("noRecordYet")}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 self-start sm:self-center">
+          <Badge className="bg-teal-600 text-white hover:bg-teal-600">
+            <ShieldCheck className="mr-1 h-3.5 w-3.5" aria-hidden />
+            {t("suiteBadge")}
+          </Badge>
+        </div>
+      </div>
+
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as WorkspaceTab)}
+        className="w-full space-y-4 sm:space-y-6"
+      >
+        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl p-1 sm:w-fit">
+          <TabsTrigger
+            value="record"
+            className="gap-2 px-3 py-2 text-xs sm:text-sm"
+          >
+            <FileText className="h-4 w-4 shrink-0" aria-hidden />
+            <span>{t("tabs.record")}</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="reports"
+            className="gap-2 px-3 py-2 text-xs sm:text-sm"
+          >
+            <FilePlus2 className="h-4 w-4 shrink-0" aria-hidden />
+            <span>{t("tabs.reports", { count: reports.length })}</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="preview"
+            className="gap-2 px-3 py-2 text-xs sm:text-sm"
+          >
+            <Eye className="h-4 w-4 shrink-0" aria-hidden />
+            <span>{t("tabs.preview")}</span>
+          </TabsTrigger>
+        </TabsList>
+
+        {/* --- TAB 1: LONGITUDINAL PSYCHOLOGY RECORD --- */}
+        <TabsContent value="record" className="mt-0">
+          <form
+            onSubmit={recordForm.handleSubmit(handleRecordSubmit)}
+            className="space-y-5 rounded-2xl border bg-card p-4 shadow-xs sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+              <div>
+                <h2 className="text-base font-bold text-foreground">
+                  {t("recordForm.title")}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {t("recordForm.subtitle")}
+                </p>
+              </div>
+              {record?.record_code && (
+                <Badge variant="outline" className="font-mono text-xs">
+                  {record.record_code}
+                </Badge>
+              )}
+            </div>
+
+            {recordMessage && (
+              <div
+                role="alert"
+                className={
+                  recordMessage.type === "success"
+                    ? "rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+                    : "rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive"
+                }
+              >
+                {recordMessage.text}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="space-y-1.5">
+                <Label>{t("recordForm.specialty")}</Label>
+                <Controller
+                  control={recordForm.control}
+                  name="specialty"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={!canWrite}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PSYCHOLOGY_SPECIALTIES.map((sp) => (
+                          <SelectItem key={sp} value={sp}>
+                            {sp}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>{t("recordForm.countryCode")}</Label>
+                <Controller
+                  control={recordForm.control}
+                  name="country_code"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={!canWrite}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {REPORT_COUNTRY_CODES.map((code) => (
+                          <SelectItem key={code} value={code}>
+                            {code}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>{t("recordForm.regulatoryBody")}</Label>
+                <Input
+                  {...recordForm.register("regulatory_body")}
+                  disabled={!canWrite}
+                  placeholder={t("recordForm.regulatoryBodyPlaceholder")}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>{t("recordForm.status")}</Label>
+                <Controller
+                  control={recordForm.control}
+                  name="status"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={!canWrite}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PSYCHOLOGY_RECORD_STATUSES.map((st) => (
+                          <SelectItem key={st} value={st}>
+                            {formatRecordStatus(st)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>{t("recordForm.educationLevel")}</Label>
+                <Input
+                  {...recordForm.register("education_level")}
+                  disabled={!canWrite}
+                  placeholder={t("recordForm.educationLevelPlaceholder")}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>{t("recordForm.occupation")}</Label>
+                <Input
+                  {...recordForm.register("occupation")}
+                  disabled={!canWrite}
+                  placeholder={t("recordForm.occupationPlaceholder")}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>{t("recordForm.therapeuticApproach")}</Label>
+                <Input
+                  {...recordForm.register("therapeutic_approach")}
+                  disabled={!canWrite}
+                  placeholder={t("recordForm.therapeuticApproachPlaceholder")}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>{t("recordForm.motiveOfConsultation")}</Label>
+                <Textarea
+                  rows={3}
+                  {...recordForm.register("motive_of_consultation")}
+                  disabled={!canWrite}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>{t("recordForm.backgroundSummary")}</Label>
+                <Textarea
+                  rows={3}
+                  {...recordForm.register("background_summary")}
+                  disabled={!canWrite}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>{t("recordForm.currentDiagnosis")}</Label>
+                <Textarea
+                  rows={2}
+                  {...recordForm.register("current_diagnosis")}
+                  disabled={!canWrite}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>{t("recordForm.treatmentPlan")}</Label>
+                <Textarea
+                  rows={2}
+                  {...recordForm.register("treatment_plan")}
+                  disabled={!canWrite}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>{t("recordForm.treatmentGoals")}</Label>
+                <Textarea
+                  rows={3}
+                  value={goalsText}
+                  onChange={(e) => setGoalsText(e.target.value)}
+                  disabled={!canWrite}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>{t("recordForm.secondaryDiagnoses")}</Label>
+                <Textarea
+                  rows={3}
+                  value={secondaryDiagText}
+                  onChange={(e) => setSecondaryDiagText(e.target.value)}
+                  disabled={!canWrite}
+                />
+              </div>
+            </div>
+
+            {canWrite && (
+              <div className="flex justify-end border-t pt-4">
+                <Button type="submit" disabled={recordSaving}>
+                  {recordSaving ? (
+                    <Loader2
+                      className="mr-2 h-4 w-4 animate-spin"
+                      aria-hidden
+                    />
+                  ) : (
+                    <Save className="mr-2 h-4 w-4" aria-hidden />
+                  )}
+                  <span>{t("recordForm.saveButton")}</span>
+                </Button>
+              </div>
+            )}
+          </form>
+        </TabsContent>
+
+        {/* --- TAB 2: F.P.V. EVALUATION & SESSION REPORTS --- */}
+        <TabsContent value="reports" className="mt-0">
+          <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12 lg:items-start">
+            {/* Compact Existing Reports List */}
+            <aside className="space-y-2.5 rounded-2xl border bg-card p-3.5 shadow-xs sm:p-4 lg:sticky lg:top-4 lg:col-span-3">
+              <div className="flex items-center justify-between gap-2 border-b pb-2.5">
+                <h3 className="text-xs font-bold tracking-wide text-foreground uppercase">
+                  {t("reportForm.registeredReportsTitle")}
+                </h3>
+                {canWrite && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={handleStartNewReport}
+                  >
+                    {t("reportForm.newSessionButton", {
+                      session: nextSessionNumber,
+                    })}
+                  </Button>
+                )}
+              </div>
+
+              {reports.length === 0 ? (
+                <p className="py-5 text-center text-xs text-muted-foreground">
+                  {t("reportForm.emptyReports")}
+                </p>
+              ) : (
+                <ul className="max-h-[70vh] divide-y divide-border overflow-y-auto pr-0.5 text-xs">
+                  {reports.map((rep) => {
+                    const isSelected = editingReport?.id === rep.id
+                    return (
+                      <li
+                        key={rep.id}
+                        className={`rounded-lg px-2 py-2.5 transition-colors first:pt-1 last:pb-1 ${
+                          isSelected ? "bg-teal-500/10" : "hover:bg-muted/40"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="truncate font-mono text-[11px] font-semibold text-foreground">
+                            {t("reportForm.sessionPrefix", {
+                              session: rep.session_number,
+                            })}{" "}
+                            · {rep.report_code}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 px-1.5 py-0 text-[10px]"
+                          >
+                            {formatReportStatus(rep.status)}
+                          </Badge>
+                        </div>
+                        <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                          {rep.report_type} ·{" "}
+                          {rep.evaluation_date?.slice(0, 10)}
+                        </p>
+                        {rep.general_conclusion && (
+                          <p className="mt-1 line-clamp-2 text-[11px] text-foreground/85">
+                            {rep.general_conclusion}
+                          </p>
+                        )}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-6 px-2 text-[11px]"
+                            onClick={() => handleOpenReportPreview(rep)}
+                          >
+                            <Eye className="mr-1 h-3 w-3" aria-hidden />
+                            {t("reportForm.viewReportButton")}
+                          </Button>
+                          {canWrite && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 px-2 text-[11px]"
+                              onClick={() => handleSelectReportForEdit(rep)}
+                            >
+                              {t("reportForm.editReportButton")}
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </aside>
+
+            {/* Wide Create / Edit F.P.V. Report Form */}
+            <form
+              onSubmit={reportForm.handleSubmit(handleReportSubmit)}
+              className="space-y-5 rounded-2xl border bg-card p-4 shadow-xs sm:p-6 lg:col-span-9"
+            >
+              <div className="flex items-center justify-between border-b pb-3">
+                <div>
+                  <h2 className="text-base font-bold text-foreground">
+                    {editingReport
+                      ? t("reportForm.editTitle", {
+                          code: editingReport.report_code,
+                        })
+                      : t("reportForm.createTitle", {
+                          session: nextSessionNumber,
+                        })}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t("reportForm.subtitle")}
+                  </p>
+                </div>
+              </div>
+
+              {reportMessage && (
+                <div
+                  role="alert"
+                  className={
+                    reportMessage.type === "success"
+                      ? "rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+                      : "rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive"
+                  }
+                >
+                  {reportMessage.text}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label>{t("reportForm.sessionNumber")}</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    {...reportForm.register("session_number")}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{t("reportForm.reportType")}</Label>
+                  <Controller
+                    control={reportForm.control}
+                    name="report_type"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        disabled={!canWrite}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {PSYCHOLOGY_REPORT_TYPES.map((rt) => (
+                            <SelectItem key={rt} value={rt}>
+                              {formatReportType(rt)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{t("reportForm.status")}</Label>
+                  <Controller
+                    control={reportForm.control}
+                    name="status"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        disabled={!canWrite}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {PSYCHOLOGY_REPORT_STATUSES.map((st) => (
+                            <SelectItem key={st} value={st}>
+                              {formatReportStatus(st)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{t("reportForm.evaluationDate")}</Label>
+                  <Input
+                    type="date"
+                    {...reportForm.register("evaluation_date")}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{t("reportForm.reportDate")}</Label>
+                  <Input
+                    type="date"
+                    {...reportForm.register("report_date")}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{t("reportForm.practiceLocation")}</Label>
+                  <Input
+                    {...reportForm.register("practice_location")}
+                    disabled={!canWrite}
+                    placeholder={t("reportForm.practiceLocationPlaceholder")}
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2 xl:col-span-3">
+                  <Label>{t("reportForm.motiveOfConsultation")}</Label>
+                  <Textarea
+                    rows={2}
+                    {...reportForm.register("motive_of_consultation")}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{t("reportForm.physicalAppearance")}</Label>
+                  <Textarea
+                    rows={2}
+                    {...reportForm.register("physical_appearance")}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-1 xl:col-span-2">
+                  <Label>{t("reportForm.behaviorDuringEvaluation")}</Label>
+                  <Textarea
+                    rows={2}
+                    {...reportForm.register("behavior_during_evaluation")}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{t("reportForm.explorationMethods")}</Label>
+                  <Textarea
+                    rows={3}
+                    value={methodsText}
+                    onChange={(e) => setMethodsText(e.target.value)}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{t("reportForm.appliedTests")}</Label>
+                  <Textarea
+                    rows={3}
+                    value={testsText}
+                    onChange={(e) => setTestsText(e.target.value)}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{t("reportForm.recommendations")}</Label>
+                  <Textarea
+                    rows={3}
+                    value={recommendationsText}
+                    onChange={(e) => setRecommendationsText(e.target.value)}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2 xl:col-span-3">
+                  <Label>{t("reportForm.testsSummary")}</Label>
+                  <Textarea
+                    rows={2}
+                    {...reportForm.register("tests_summary")}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2 xl:col-span-3">
+                  <Label>{t("reportForm.primaryDiagnosis")}</Label>
+                  <Textarea
+                    rows={2}
+                    {...reportForm.register("primary_diagnosis")}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2 xl:col-span-3">
+                  <Label>{t("reportForm.generalConclusion")}</Label>
+                  <Textarea
+                    rows={3}
+                    {...reportForm.register("general_conclusion")}
+                    disabled={!canWrite}
+                  />
+                </div>
+
+                <div className="space-y-3 rounded-xl border bg-muted/20 p-3.5 sm:col-span-2 xl:col-span-3">
+                  <h3 className="border-b pb-1.5 text-xs font-bold tracking-wide text-teal-800 uppercase dark:text-teal-300">
+                    {t("reportForm.interventionAreasTitle")}
+                  </h3>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>{t("reportForm.areaCognitiveAcademic")}</Label>
+                      <Textarea
+                        rows={2}
+                        {...reportForm.register(
+                          "intervention_areas.cognitive_academic"
+                        )}
+                        disabled={!canWrite}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label>{t("reportForm.areaCommunicativeSocial")}</Label>
+                      <Textarea
+                        rows={2}
+                        {...reportForm.register(
+                          "intervention_areas.communicative_social"
+                        )}
+                        disabled={!canWrite}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label>{t("reportForm.areaEnvironmental")}</Label>
+                      <Textarea
+                        rows={2}
+                        {...reportForm.register(
+                          "intervention_areas.environmental_guidelines"
+                        )}
+                        disabled={!canWrite}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label>{t("reportForm.areaFollowUp")}</Label>
+                      <Textarea
+                        rows={2}
+                        {...reportForm.register(
+                          "intervention_areas.follow_up_and_goals"
+                        )}
+                        disabled={!canWrite}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {canWrite && (
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+                  {editingReport && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleStartNewReport}
+                    >
+                      {t("reportForm.cancelEdit")}
+                    </Button>
+                  )}
+                  <Button type="submit" disabled={reportSaving}>
+                    {reportSaving ? (
+                      <Loader2
+                        className="mr-2 h-4 w-4 animate-spin"
+                        aria-hidden
+                      />
+                    ) : (
+                      <Save className="mr-2 h-4 w-4" aria-hidden />
+                    )}
+                    <span>
+                      {editingReport
+                        ? t("reportForm.updateButton")
+                        : t("reportForm.createButton")}
+                    </span>
+                  </Button>
+                </div>
+              )}
+            </form>
+          </div>
+        </TabsContent>
+
+        {/* --- TAB 3: FULL PSYCHOLOGY REPORT PREVIEW --- */}
+        <TabsContent value="preview" className="mt-0 space-y-4">
+          <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <Eye
+                className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300"
+                aria-hidden
+              />
+              <span className="text-xs font-semibold text-foreground sm:text-sm">
+                {t("previewTab.selectorLabel")}
+              </span>
+            </div>
+
+            {reports.length > 0 && activePreviewReport && (
+              <Select
+                value={activePreviewReport.id}
+                onValueChange={(val) => setSelectedPreviewReportId(val)}
+              >
+                <SelectTrigger className="w-full sm:w-80">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {reports.map((rep) => (
+                    <SelectItem key={rep.id} value={rep.id}>
+                      {t("reportForm.sessionPrefix", {
+                        session: rep.session_number,
+                      })}{" "}
+                      · {rep.report_code} ({rep.report_type})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+
+          {activePreviewReport ? (
+            <div className="rounded-2xl border bg-card p-4 shadow-xs sm:p-6">
+              <PsychologyReportView
+                recordId={activePreviewReport.id}
+                patientName={patient.full_name}
+                specialty={record?.specialty ?? "PSYCHOLOGY"}
+                serviceType={activePreviewReport.report_type}
+                status={activePreviewReport.status}
+                metadata={mapReportToViewMetadata(
+                  activePreviewReport,
+                  patient,
+                  t("previewTab.appliedTestsPrefix")
+                )}
+                notes={activePreviewReport.general_conclusion ?? undefined}
+              />
+            </div>
+          ) : (
+            <div className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">
+              {t("previewTab.empty")}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
