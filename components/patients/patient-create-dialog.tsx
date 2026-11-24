@@ -81,7 +81,7 @@ interface PractitionerOption {
   id: string
   full_name: string
   role: string
-  specialty?: string
+  specialty?: string | null
 }
 
 interface PartnerOption {
@@ -94,6 +94,7 @@ interface PatientCreateDialogProps {
   isOpen: boolean
   onClose: () => void
   patientToEdit?: PatientItem | null
+  defaultSpecialty?: Specialty
 }
 
 const PRIVATE_PARTNER_VALUE = "__PRIVATE__"
@@ -134,6 +135,7 @@ export function PatientCreateDialog({
   isOpen,
   onClose,
   patientToEdit,
+  defaultSpecialty,
 }: PatientCreateDialogProps) {
   const t = useTranslations()
   const [loading, setLoading] = useState(false)
@@ -145,7 +147,7 @@ export function PatientCreateDialog({
 
   // Practitioner / specialty default state
   const [userDefaultSpecialty, setUserDefaultSpecialty] = useState<Specialty>(
-    Specialty.PSYCHOLOGY
+    defaultSpecialty ?? Specialty.PSYCHOLOGY
   )
   const [specialtyTouched, setSpecialtyTouched] = useState(false)
 
@@ -196,7 +198,9 @@ export function PatientCreateDialog({
       emergency_contact_relation:
         patientToEdit?.emergency_contact_relation || "",
       specialty:
-        (patientToEdit?.specialty as Specialty) || Specialty.PSYCHOLOGY,
+        (patientToEdit?.specialty as Specialty) ||
+        defaultSpecialty ||
+        Specialty.PSYCHOLOGY,
       status: (patientToEdit?.status as "ACTIVE" | "INACTIVE") || "ACTIVE",
       partner_id: patientToEdit?.partner_id || null,
       affiliation_code: patientToEdit?.affiliation_code || "",
@@ -238,7 +242,9 @@ export function PatientCreateDialog({
       emergency_contact_relation:
         patientToEdit?.emergency_contact_relation || "",
       specialty:
-        (patientToEdit?.specialty as Specialty) || Specialty.PSYCHOLOGY,
+        (patientToEdit?.specialty as Specialty) ||
+        defaultSpecialty ||
+        Specialty.PSYCHOLOGY,
       status: currentStatus,
       partner_id: patientToEdit?.partner_id || null,
       affiliation_code: patientToEdit?.affiliation_code || "",
@@ -252,25 +258,37 @@ export function PatientCreateDialog({
       } = await supabase.auth.getUser()
       if (!user) return
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role, specialty, is_active, is_department_head")
-        .eq("id", user.id)
-        .single()
+      const [{ data: profile }, { data: specRows }] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("role, specialty, is_active, is_department_head")
+          .eq("id", user.id)
+          .single(),
+        supabase
+          .from("practitioner_specialties")
+          .select("specialty")
+          .eq("practitioner_id", user.id),
+      ])
+
+      const extraSpecialties = (specRows ?? [])
+        .map((r) => String(r.specialty ?? "").trim())
+        .filter(Boolean)
 
       const adminOrHead = hasExecutiveClinicalAccess({
         id: user.id,
         role: profile?.role,
         specialty: profile?.specialty,
+        specialties: extraSpecialties,
         is_active: profile?.is_active ?? true,
         is_department_head: profile?.is_department_head,
       })
 
       setIsAdminOrHead(adminOrHead)
 
-      const mappedDefaultSpec = mapProfileSpecialtyToFormSpecialty(
-        profile?.specialty
-      )
+      const resolvedRawSpecialty =
+        defaultSpecialty ?? profile?.specialty ?? extraSpecialties[0] ?? null
+      const mappedDefaultSpec =
+        mapProfileSpecialtyToFormSpecialty(resolvedRawSpecialty)
       setUserDefaultSpecialty(mappedDefaultSpec)
 
       if (!patientToEdit) {
@@ -305,7 +323,7 @@ export function PatientCreateDialog({
     }
 
     fetchData()
-  }, [isOpen, patientToEdit, reset, setValue])
+  }, [isOpen, patientToEdit, defaultSpecialty, reset, setValue])
 
   // Debounced lookup when Document Type / Document Number changes in create mode
   useEffect(() => {
@@ -902,6 +920,7 @@ export function PatientCreateDialog({
                             </span>
                             <span className="text-[10px] text-muted-foreground uppercase">
                               {prac.role}
+                              {prac.specialty ? ` · ${prac.specialty}` : ""}
                             </span>
                           </div>
                         </label>

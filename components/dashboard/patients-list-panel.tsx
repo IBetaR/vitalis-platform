@@ -1,20 +1,29 @@
 "use client"
 
+/**
+ * @file patients-list-panel.tsx
+ * @description Searchable patient directory panel for dashboard views,
+ * operating on lightweight DashboardPatientSummary DTOs with direct links
+ * to full patient profiles and clinical/dental workspaces.
+ */
+
 import { useMemo, useState } from "react"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
-import type { PatientItem } from "@/lib/types/patient"
+import type { DashboardPatientSummary } from "@/lib/types/dashboard"
 
 interface PatientsListPanelProps {
-  patients: PatientItem[]
+  patients: DashboardPatientSummary[]
   title?: string
 }
 
-function getPatientCreatedDate(patient: PatientItem): string | null {
-  const record = patient as unknown as Record<string, unknown>
-  const raw = record.created_at
-  if (typeof raw !== "string" || !raw) return null
+function getPatientCreatedDate(
+  patient: DashboardPatientSummary
+): string | null {
+  const raw = patient.created_at
+  if (!raw) return null
   const date = new Date(raw)
   return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString()
 }
@@ -26,12 +35,21 @@ export function PatientsListPanel({ patients, title }: PatientsListPanelProps) {
   const filteredPatients = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return patients
-    return patients.filter(
-      (p) =>
+    return patients.filter((p) => {
+      const email =
+        "email" in p && typeof p.email === "string" ? p.email.toLowerCase() : ""
+      return (
         p.full_name.toLowerCase().includes(q) ||
-        (p.specialty && p.specialty.toLowerCase().includes(q)) ||
-        (p.email && p.email.toLowerCase().includes(q))
-    )
+        Boolean(p.specialty && p.specialty.toLowerCase().includes(q)) ||
+        Boolean(
+          p.document_number && p.document_number.toLowerCase().includes(q)
+        ) ||
+        Boolean(
+          p.affiliation_code && p.affiliation_code.toLowerCase().includes(q)
+        ) ||
+        email.includes(q)
+      )
+    })
   }, [patients, query])
 
   return (
@@ -69,27 +87,42 @@ export function PatientsListPanel({ patients, title }: PatientsListPanelProps) {
         ) : (
           filteredPatients.map((patient) => {
             const formattedDate = getPatientCreatedDate(patient)
-            const isActive = patient.status === "ACTIVE"
+            const isActive = (patient.status || "ACTIVE") === "ACTIVE"
+            const email =
+              "email" in patient && typeof patient.email === "string"
+                ? patient.email
+                : null
 
             return (
-              <div
+              <Link
                 key={patient.id}
-                className="flex items-center justify-between gap-3 py-2 text-xs first:pt-0 last:pb-0"
+                href={`/dashboard/patients/${patient.id}`}
+                className="flex items-center justify-between gap-3 py-2 text-xs transition-colors first:pt-0 last:pb-0 hover:bg-muted/30"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="truncate font-medium text-foreground">
                       {patient.full_name}
                     </p>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
-                      · {patient.specialty}
-                    </span>
+                    {patient.specialty && (
+                      <span className="shrink-0 text-[11px] text-muted-foreground">
+                        · {patient.specialty}
+                      </span>
+                    )}
+                    {patient.has_dental_record && (
+                      <span className="py-0.2 shrink-0 rounded bg-teal-500/10 px-1.5 font-mono text-[10px] font-medium text-teal-700 dark:text-teal-300">
+                        DENTAL
+                      </span>
+                    )}
                   </div>
-                  {patient.email && (
-                    <p className="truncate text-[11px] text-muted-foreground">
-                      {patient.email}
-                    </p>
-                  )}
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {email ||
+                      (patient.document_number
+                        ? `${patient.document_type || "DNI"}: ${patient.document_number}`
+                        : patient.affiliation_code
+                          ? `Ref: ${patient.affiliation_code}`
+                          : "")}
+                  </p>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
@@ -105,10 +138,10 @@ export function PatientsListPanel({ patients, title }: PatientsListPanelProps) {
                         : "rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground"
                     }
                   >
-                    {patient.status}
+                    {patient.status || "ACTIVE"}
                   </span>
                 </div>
-              </div>
+              </Link>
             )
           })
         )}

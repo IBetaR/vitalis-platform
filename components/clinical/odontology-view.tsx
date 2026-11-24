@@ -17,7 +17,7 @@ import React, {
   useTransition,
 } from "react"
 import { useTranslations } from "next-intl"
-import { X } from "lucide-react"
+import { CalendarPlus, X } from "lucide-react"
 import type { GeneralOrOdontologyMetadata } from "@/lib/types/dashboard"
 import type {
   CurrencyCode,
@@ -44,6 +44,11 @@ import {
 import { listDentalQuotesByPatientAction } from "@/app/actions/dental-quotes"
 import { getLicensesByPractitionerServer } from "@/app/actions/practitioner-licenses"
 import { FdiSvgOdontogram } from "@/components/dental/fdi-svg-odontogram"
+import {
+  createAppointmentAction,
+  listPatientAppointmentsForOdontologyAction,
+  type PatientOdontologyAppointmentOption,
+} from "@/app/actions/appointments"
 
 const SessionComparator = lazy(() =>
   import("@/components/dental/session-comparator").then((m) => ({
@@ -63,6 +68,22 @@ const ConsentAndQuotesPanel = lazy(() =>
 
 type SuiteTab = "odontogram" | "comparator" | "orthodontics" | "consents_quotes"
 type SavePulseState = "saving" | "saved" | "error" | null
+
+const CURRENCY_SET = new Set<CurrencyCode>([
+  "USD",
+  "USDT",
+  "USDC",
+  "ARS",
+  "VES",
+  "COP",
+])
+
+function toOdontologyCurrency(raw: unknown): CurrencyCode {
+  const upper = String(raw ?? "USD")
+    .trim()
+    .toUpperCase() as CurrencyCode
+  return CURRENCY_SET.has(upper) ? upper : "USD"
+}
 
 const CONTROL_CLASS =
   "rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
@@ -116,6 +137,7 @@ export interface OdontologyViewProps {
   metadata?: GeneralOrOdontologyMetadata
   notes?: string
   patientId?: string
+  appointmentId?: string
   patientName?: string
   patientIdentificationNumber?: string
   practitionerName?: string
@@ -128,6 +150,7 @@ export function OdontologyView({
   metadata,
   notes,
   patientId,
+  appointmentId,
   patientName,
   patientIdentificationNumber = "",
   practitionerName,
@@ -164,6 +187,7 @@ export function OdontologyView({
   const [activeTab, setActiveTab] = useState<SuiteTab>("odontogram")
   const [isPending, startTransition] = useTransition()
   const [loadingSuite, setLoadingSuite] = useState(false)
+  const [creatingAppointment, setCreatingAppointment] = useState(false)
   const [savePulse, setSavePulse] = useState<SavePulseState>(null)
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err"
@@ -175,6 +199,13 @@ export function OdontologyView({
   const [quotes, setQuotes] = useState<DentalTreatmentQuote[]>([])
   const [conditions, setConditions] = useState<DentalCondition[]>([])
   const [tariffs, setTariffs] = useState<DentalProcedureTariff[]>([])
+  const [patientAppointments, setPatientAppointments] = useState<
+    PatientOdontologyAppointmentOption[]
+  >([])
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string>(
+    appointmentId ?? ""
+  )
+
   const [resolvedPatientName, setResolvedPatientName] =
     useState<string>(fallbackPatientName)
   const [resolvedPatientIdNumber, setResolvedPatientIdNumber] =
@@ -189,6 +220,12 @@ export function OdontologyView({
   const [resolvedLicenseCode, setResolvedLicenseCode] = useState<string>(
     practitionerLicenseCode
   )
+
+  useEffect(() => {
+    if (appointmentId) {
+      setSelectedAppointmentId(appointmentId)
+    }
+  }, [appointmentId])
 
   useEffect(() => {
     if (patientName) {
@@ -237,6 +274,63 @@ export function OdontologyView({
   const [sessionPrice, setSessionPrice] = useState<number>(0)
   const [sessionCurrency, setSessionCurrency] = useState<CurrencyCode>("USD")
   const [sessionPaid, setSessionPaid] = useState<boolean>(false)
+
+  const defaultDiagnosisLabel =
+    data.procedure_type || tDental("defaultDiagnosis")
+
+  const applyAppointmentAutofill = useCallback(
+    (apt: PatientOdontologyAppointmentOption) => {
+      setSessionPrice(Number(apt.price ?? 0))
+      setSessionCurrency(toOdontologyCurrency(apt.currency))
+      setSessionPaid(Boolean(apt.isPaid))
+      if (
+        apt.serviceType &&
+        apt.serviceType !== "APPOINTMENT" &&
+        (!diagnosisSummary || diagnosisSummary === defaultDiagnosisLabel)
+      ) {
+        setDiagnosisSummary(apt.serviceType)
+      }
+    },
+    [diagnosisSummary, defaultDiagnosisLabel]
+  )
+
+  const handleAppointmentSelectChange = (nextAppointmentId: string) => {
+    setSelectedAppointmentId(nextAppointmentId)
+    if (!nextAppointmentId) return
+    const matched = patientAppointments.find((a) => a.id === nextAppointmentId)
+    if (matched) {
+      applyAppointmentAutofill(matched)
+    }
+  }
+
+  useEffect(() => {
+    if (!selectedAppointmentId || patientAppointments.length === 0) return
+    const matched = patientAppointments.find(
+      (a) => a.id === selectedAppointmentId
+    )
+    if (matched && sessionPrice === 0 && !sessionPaid) {
+      applyAppointmentAutofill(matched)
+    }
+  }, [
+    selectedAppointmentId,
+    patientAppointments,
+    sessionPrice,
+    sessionPaid,
+    applyAppointmentAutofill,
+  ])
+
+  const loadPatientAppointments = useCallback(
+    async (targetPatientId: string) => {
+      try {
+        const rows =
+          await listPatientAppointmentsForOdontologyAction(targetPatientId)
+        setPatientAppointments(rows)
+      } catch {
+        // Optional appointment list fallback; emergency walk-ins still work without it
+      }
+    },
+    []
+  )
 
   const applySuitePayload = useCallback(
     (
@@ -302,6 +396,7 @@ export function OdontologyView({
           listDentalQuotesByPatientAction(patientId),
           getDentalCatalogsAction("AR"),
           getPatientIdentificationAction(patientId),
+          loadPatientAppointments(patientId),
         ])
         applySuitePayload(
           { recRes, sessRes, quotesRes, catRes, idRes },
@@ -327,7 +422,12 @@ export function OdontologyView({
         setLoadingSuite(false)
       }
     },
-    [patientId, practitionerLicenseCode, applySuitePayload]
+    [
+      patientId,
+      practitionerLicenseCode,
+      applySuitePayload,
+      loadPatientAppointments,
+    ]
   )
 
   useEffect(() => {
@@ -338,6 +438,9 @@ export function OdontologyView({
     setSessions([])
     setQuotes([])
     setEntries([])
+    if (!appointmentId) {
+      setSelectedAppointmentId("")
+    }
 
     const run = async () => {
       setLoadingSuite(true)
@@ -348,6 +451,7 @@ export function OdontologyView({
           listDentalQuotesByPatientAction(patientId),
           getDentalCatalogsAction("AR"),
           getPatientIdentificationAction(patientId),
+          loadPatientAppointments(patientId),
         ])
 
         if (!active) return
@@ -383,7 +487,13 @@ export function OdontologyView({
     return () => {
       active = false
     }
-  }, [patientId, practitionerLicenseCode, applySuitePayload])
+  }, [
+    patientId,
+    appointmentId,
+    practitionerLicenseCode,
+    applySuitePayload,
+    loadPatientAppointments,
+  ])
 
   const handleSelectSurface = (toothFdi: number, surface: ToothSurface) => {
     if (!canMutate) return
@@ -443,6 +553,64 @@ export function OdontologyView({
     return created.data.id
   }
 
+  const handleCreateAndLinkAppointment = async () => {
+    if (!patientId || !canMutate || creatingAppointment) return
+    setCreatingAppointment(true)
+    setFeedback(null)
+    try {
+      const created = await createAppointmentAction({
+        patientId,
+        serviceType: "APPOINTMENT",
+        status: "SCHEDULED",
+        scheduledAt: new Date().toISOString(),
+        price: sessionPrice > 0 ? sessionPrice : 0,
+        currency: sessionCurrency,
+        isPaid: sessionPaid,
+      })
+
+      if (!created.success || !created.data) {
+        setFeedback({
+          type: "err",
+          msg:
+            created.error ??
+            safeT(
+              "createAppointmentError",
+              locale === "es"
+                ? "No se pudo crear la cita."
+                : "Could not create appointment."
+            ),
+        })
+        return
+      }
+
+      const newApt = created.data
+      setPatientAppointments((prev) => [
+        {
+          id: newApt.id,
+          scheduledAt: newApt.scheduledAt,
+          status: newApt.status,
+          serviceType: newApt.serviceType,
+          price: newApt.price,
+          currency: toOdontologyCurrency(newApt.currency),
+          isPaid: newApt.isPaid,
+        },
+        ...prev,
+      ])
+      setSelectedAppointmentId(newApt.id)
+      setFeedback({
+        type: "ok",
+        msg: safeT(
+          "appointmentCreatedAndLinked",
+          locale === "es"
+            ? "Cita creada y vinculada a la sesión."
+            : "Appointment created and linked to session."
+        ),
+      })
+    } finally {
+      setCreatingAppointment(false)
+    }
+  }
+
   const handleSaveSession = () => {
     if (!patientId || !canMutate) return
     setFeedback(null)
@@ -457,6 +625,7 @@ export function OdontologyView({
       const res = await saveDentalSessionAction({
         dentalRecordId,
         patientId,
+        appointmentId: selectedAppointmentId || null,
         specialty: record?.specialty ?? "DENTISTRY",
         dentitionType,
         diagnosisSummary:
@@ -471,7 +640,7 @@ export function OdontologyView({
                 isPaid: sessionPaid,
               }
             : undefined,
-      })
+      } as Parameters<typeof saveDentalSessionAction>[0])
 
       if (!res.success) {
         setFeedback({ type: "err", msg: res.error ?? tForm("toastError") })
@@ -815,17 +984,73 @@ export function OdontologyView({
                     )}
                   </div>
 
-                  {/* Session Clinical Note & Optional Billing */}
+                  {/* Session Clinical Note, Appointment Link & Optional Billing */}
                   {canMutate && (
                     <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-2xs">
-                      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                        {safeT(
-                          "sessionSummaryTitle",
-                          locale === "es"
-                            ? "Resumen de sesión y facturación opcional"
-                            : "Session summary & optional billing"
-                        )}
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                          {safeT(
+                            "sessionSummaryTitle",
+                            locale === "es"
+                              ? "Resumen de sesión, cita y facturación opcional"
+                              : "Session summary, appointment link & optional billing"
+                          )}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={selectedAppointmentId}
+                            onChange={(e) =>
+                              handleAppointmentSelectChange(e.target.value)
+                            }
+                            aria-label={safeT(
+                              "linkedAppointmentLabel",
+                              locale === "es"
+                                ? "Cita vinculada"
+                                : "Linked appointment"
+                            )}
+                            className={`${CONTROL_CLASS} max-w-xs`}
+                          >
+                            <option value="">
+                              {safeT(
+                                "noAppointmentEmergency",
+                                locale === "es"
+                                  ? "Sin cita (urgencia / walk-in)"
+                                  : "No appointment (emergency / walk-in)"
+                              )}
+                            </option>
+                            {patientAppointments.map((apt) => (
+                              <option key={apt.id} value={apt.id}>
+                                {new Date(apt.scheduledAt).toLocaleDateString()}{" "}
+                                · {apt.serviceType} ({apt.status})
+                              </option>
+                            ))}
+                          </select>
+
+                          {!selectedAppointmentId && (
+                            <button
+                              type="button"
+                              disabled={creatingAppointment || isPending}
+                              onClick={() =>
+                                void handleCreateAndLinkAppointment()
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                            >
+                              <CalendarPlus className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                              <span>
+                                {creatingAppointment
+                                  ? tCommon("loading")
+                                  : safeT(
+                                      "createAppointmentForSession",
+                                      locale === "es"
+                                        ? "Crear y vincular cita"
+                                        : "Create & link appointment"
+                                    )}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
 
                       <div className="grid gap-3 md:grid-cols-3">
                         <label className="space-y-1">

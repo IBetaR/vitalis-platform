@@ -19,14 +19,25 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import type { PatientItem } from "@/lib/types/patient"
+import type { CrudScope, SpecialtyCluster } from "@/lib/auth/permissions"
+import { Specialty, type PatientItem } from "@/lib/types/patient"
 import { PatientCreateDialog } from "./patient-create-dialog"
 
 interface PatientsDataTableProps {
   patients: PatientItem[]
+  canCreate?: boolean
+  canUpdate?: boolean
+  canDelete?: boolean
+  isReadOnlyAudit?: boolean
+  specialtyCluster?: SpecialtyCluster
+  psychologyScope?: CrudScope
 }
 
-export function PatientsDataTable({ patients }: PatientsDataTableProps) {
+export function PatientsDataTable({
+  patients,
+  canCreate = true,
+  specialtyCluster,
+}: PatientsDataTableProps) {
   const t = useTranslations("Patients")
   const [searchQuery, setSearchQuery] = useState("")
   const [isCreateOpen, setIsCreateOpen] = useState(false)
@@ -46,6 +57,7 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
   }, [patients, deferredQuery])
 
   const handleOpenCreate = () => {
+    if (!canCreate) return
     startTransition(() => {
       setIsCreateOpen(true)
     })
@@ -75,15 +87,17 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
               ),
             })}
           </div>
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={handleOpenCreate}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <UserPlus className="h-4 w-4" />
-            {t("newPatient")}
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handleOpenCreate}
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <UserPlus className="h-4 w-4" />
+              {t("newPatient")}
+            </button>
+          )}
         </div>
       </div>
 
@@ -189,10 +203,19 @@ export function PatientsDataTable({ patients }: PatientsDataTableProps) {
       </div>
 
       {/* Modal Dialog Component */}
-      <PatientCreateDialog
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-      />
+      {canCreate && (
+        <PatientCreateDialog
+          isOpen={isCreateOpen}
+          onClose={() => setIsCreateOpen(false)}
+          defaultSpecialty={
+            specialtyCluster === "PSYCHOLOGY"
+              ? Specialty.PSYCHOLOGY
+              : specialtyCluster === "DENTAL"
+                ? Specialty.ODONTOLOGY
+                : undefined
+          }
+        />
+      )}
     </div>
   )
 }

@@ -10,8 +10,8 @@
  * 5) Partner organization (if affiliated)
  */
 
-import React, { useState, useTransition } from "react"
-import { useTranslations } from "next-intl"
+import React, { useMemo, useState, useTransition } from "react"
+import { useLocale, useTranslations } from "next-intl"
 import {
   Building2,
   Calendar,
@@ -31,6 +31,7 @@ interface PatientPortalViewProps {
 
 export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
   const t = useTranslations("PatientPortal")
+  const locale = useLocale()
 
   const [fullName, setFullName] = useState(
     user.full_name || portal.patientFullName || ""
@@ -42,7 +43,24 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
     msg: string
   } | null>(null)
 
-  const handleProfileSave = (e: React.FormEvent) => {
+  const dateTimeFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale === "es" ? "es-AR" : "en-US", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }),
+    [locale]
+  )
+
+  const dateFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale === "es" ? "es-AR" : "en-US", {
+        dateStyle: "medium",
+      }),
+    [locale]
+  )
+
+  const handleProfileSave = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     setFeedback(null)
     startTransition(async () => {
@@ -61,7 +79,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
   return (
     <div className="flex flex-col gap-6">
       {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/20 bg-sky-500/5 px-4 py-3">
+      <div className="flex flex-col gap-3 rounded-xl border border-sky-500/20 bg-sky-500/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             {fullName || t("defaultTitle")}
@@ -70,9 +88,40 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             {user.email}
           </p>
         </div>
-        <span className="rounded-md bg-background/80 px-2.5 py-1 font-mono text-xs font-medium text-muted-foreground ring-1 ring-border">
-          {user.role}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <nav
+            aria-label="Portal sections"
+            className="flex flex-wrap items-center gap-1.5 text-xs"
+          >
+            <a
+              href="#portal-specialists"
+              className="rounded-md bg-background/80 px-2.5 py-1 font-medium text-foreground ring-1 ring-border transition-colors hover:bg-muted"
+            >
+              {t("specialists.title", { count: portal.assignments.length })}
+            </a>
+            <a
+              href="#portal-appointments"
+              className="rounded-md bg-background/80 px-2.5 py-1 font-medium text-foreground ring-1 ring-border transition-colors hover:bg-muted"
+            >
+              {t("appointments.title", { count: portal.appointments.length })}
+            </a>
+            <a
+              href="#portal-invoices"
+              className="rounded-md bg-background/80 px-2.5 py-1 font-medium text-foreground ring-1 ring-border transition-colors hover:bg-muted"
+            >
+              {t("invoices.title", { count: portal.invoices.length })}
+            </a>
+            <a
+              href="#portal-profile"
+              className="rounded-md bg-background/80 px-2.5 py-1 font-medium text-foreground ring-1 ring-border transition-colors hover:bg-muted"
+            >
+              {t("profile.title")}
+            </a>
+          </nav>
+          <span className="rounded-md bg-background/80 px-2.5 py-1 font-mono text-xs font-medium text-muted-foreground ring-1 ring-border">
+            {user.role}
+          </span>
+        </div>
       </div>
 
       {/* Partner Organization (shown if linked) */}
@@ -125,7 +174,10 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
       {/* Grid: Assigned Specialists + Own Profile Update */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Assigned Specialists / Practitioners */}
-        <section className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xs">
+        <section
+          id="portal-specialists"
+          className="scroll-mt-20 space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xs"
+        >
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <UserCheck className="h-4 w-4 text-sky-600 dark:text-sky-400" />
             <h2>
@@ -167,7 +219,10 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
         </section>
 
         {/* Update Own Main Profile Data */}
-        <section className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xs">
+        <section
+          id="portal-profile"
+          className="scroll-mt-20 space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xs"
+        >
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <UserCog className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             <h2>{t("profile.title")}</h2>
@@ -243,7 +298,10 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
       {/* Grid: Appointments + Invoices */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Related Appointments */}
-        <section className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xs">
+        <section
+          id="portal-appointments"
+          className="scroll-mt-20 space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xs"
+        >
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Calendar className="h-4 w-4 text-sky-600 dark:text-sky-400" />
             <h2>
@@ -257,52 +315,61 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             </p>
           ) : (
             <div className="divide-y divide-border/70">
-              {portal.appointments.map((apt) => (
-                <div
-                  key={apt.id}
-                  className="flex items-center justify-between gap-3 py-3 text-xs first:pt-1 last:pb-1"
-                >
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      {new Date(apt.scheduledAt).toLocaleString()} ·{" "}
-                      {apt.practitionerName}
-                    </p>
-                    <p className="text-muted-foreground">
-                      {t("appointments.meta", {
-                        serviceType: apt.serviceType,
-                        status: apt.status,
-                      })}
-                      {apt.partnerName
-                        ? t("appointments.partnerSuffix", {
-                            partnerName: apt.partnerName,
-                          })
-                        : ""}
-                    </p>
+              {portal.appointments.map((apt) => {
+                const parsedDate = Date.parse(apt.scheduledAt)
+                const formattedSchedule = Number.isNaN(parsedDate)
+                  ? apt.scheduledAt
+                  : dateTimeFormatter.format(new Date(parsedDate))
+
+                return (
+                  <div
+                    key={apt.id}
+                    className="flex items-center justify-between gap-3 py-3 text-xs first:pt-1 last:pb-1"
+                  >
+                    <div>
+                      <p className="font-semibold text-foreground">
+                        {formattedSchedule} · {apt.practitionerName}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {t("appointments.meta", {
+                          serviceType: apt.serviceType,
+                          status: apt.status,
+                        })}
+                        {apt.partnerName
+                          ? t("appointments.partnerSuffix", {
+                              partnerName: apt.partnerName,
+                            })
+                          : ""}
+                      </p>
+                    </div>
+                    <div className="text-right tabular-nums">
+                      <p className="font-semibold text-foreground">
+                        {apt.price.toFixed(2)} {apt.currency}
+                      </p>
+                      <p
+                        className={
+                          apt.isPaid
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-amber-600 dark:text-amber-400"
+                        }
+                      >
+                        {apt.isPaid
+                          ? t("appointments.paid")
+                          : t("appointments.unpaid")}
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-right tabular-nums">
-                    <p className="font-semibold text-foreground">
-                      {apt.price.toFixed(2)} {apt.currency}
-                    </p>
-                    <p
-                      className={
-                        apt.isPaid
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-amber-600 dark:text-amber-400"
-                      }
-                    >
-                      {apt.isPaid
-                        ? t("appointments.paid")
-                        : t("appointments.unpaid")}
-                    </p>
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </section>
 
         {/* Own Invoices */}
-        <section className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xs">
+        <section
+          id="portal-invoices"
+          className="scroll-mt-20 space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xs"
+        >
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             <h2>{t("invoices.title", { count: portal.invoices.length })}</h2>
@@ -314,35 +381,42 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             </p>
           ) : (
             <div className="divide-y divide-border/70">
-              {portal.invoices.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="flex items-center justify-between gap-3 py-3 text-xs first:pt-1 last:pb-1"
-                >
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      {inv.invoiceNumber}{" "}
-                      <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                        {inv.status}
-                      </span>
-                    </p>
-                    <p className="text-muted-foreground">
-                      {t("invoices.subtitle", {
-                        concept: inv.concept || t("invoices.defaultConcept"),
-                        practitionerName: inv.practitionerName,
-                      })}
-                    </p>
+              {portal.invoices.map((inv) => {
+                const parsedIssued = Date.parse(inv.issuedAt)
+                const formattedIssued = Number.isNaN(parsedIssued)
+                  ? inv.issuedAt
+                  : dateFormatter.format(new Date(parsedIssued))
+
+                return (
+                  <div
+                    key={inv.id}
+                    className="flex items-center justify-between gap-3 py-3 text-xs first:pt-1 last:pb-1"
+                  >
+                    <div>
+                      <p className="font-semibold text-foreground">
+                        {inv.invoiceNumber}{" "}
+                        <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          {inv.status}
+                        </span>
+                      </p>
+                      <p className="text-muted-foreground">
+                        {t("invoices.subtitle", {
+                          concept: inv.concept || t("invoices.defaultConcept"),
+                          practitionerName: inv.practitionerName,
+                        })}
+                      </p>
+                    </div>
+                    <div className="text-right tabular-nums">
+                      <p className="font-semibold text-foreground">
+                        {inv.totalAmount.toFixed(2)} {inv.currency}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {formattedIssued}
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-right tabular-nums">
-                    <p className="font-semibold text-foreground">
-                      {inv.totalAmount.toFixed(2)} {inv.currency}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {new Date(inv.issuedAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </section>

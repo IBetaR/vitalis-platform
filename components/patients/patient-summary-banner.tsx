@@ -22,6 +22,9 @@ type PatientRecord = ComponentProps<typeof PatientDetailHeader>["patient"]
 interface PatientSummaryBannerProps {
   patient: PatientRecord
   partnerName?: string | null
+  isDentalSpecialist?: boolean
+  actorSpecialty?: string | null
+  canEditPatient?: boolean
   labels: {
     backToList: string
     partnerLabel: string
@@ -36,6 +39,9 @@ interface PatientSummaryBannerProps {
 export function PatientSummaryBanner({
   patient,
   partnerName,
+  isDentalSpecialist = false,
+  actorSpecialty,
+  canEditPatient = true,
   labels,
 }: PatientSummaryBannerProps) {
   const notAvailable = "N/A"
@@ -92,7 +98,13 @@ export function PatientSummaryBanner({
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
-          <PatientDetailHeader patient={patient} />
+          {canEditPatient && (
+            <PatientDetailHeader
+              patient={patient}
+              isDentalSpecialist={isDentalSpecialist}
+              actorSpecialty={actorSpecialty}
+            />
+          )}
           <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-bold tracking-wide text-primary uppercase">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span>{specialtyLabel}</span>

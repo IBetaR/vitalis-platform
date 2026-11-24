@@ -273,7 +273,7 @@ export function ClinicalPaymentDialog({
     }
   }
 
-  const handleSaveClick = async (e: React.FormEvent) => {
+  const handleSaveClick = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     const markingAsPaidNow = Boolean(isPaid) && !wasInitiallyPaid
     if (markingAsPaidNow) {

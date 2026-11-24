@@ -3,12 +3,18 @@
 /**
  * @file admin-dashboard-view.tsx
  * @description Executive and administrative dashboard view for Vitalis Platform,
- * providing institutional overview, specialty records inspection, financials, and audit visibility.
+ * providing institutional overview, specialty summary previews, financials, and audit visibility.
  */
 
 import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Sparkles } from "lucide-react"
+import {
+  ArrowUpRight,
+  CalendarClock,
+  Sparkles,
+  Stethoscope,
+} from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatsGrid } from "@/components/dashboard/stats-grid"
 import { FinancialSummaryPanel } from "@/components/dashboard/financial-summary-panel"
@@ -16,11 +22,14 @@ import { ProfileFinancialAnalytics } from "@/components/dashboard/profile-financ
 import { RecentClinicalRecords } from "@/components/dashboard/recent-clinical-records"
 import { PatientsListPanel } from "@/components/dashboard/patients-list-panel"
 import { QuickActions } from "@/components/dashboard/quick-actions"
-import { ClinicalRecordViewer } from "@/components/dashboard/clinical-record-viewer"
+import { ClinicalRecordSummaryCard } from "@/components/dashboard/clinical-record-summary-card"
 import { getProfileFinancialDataAction } from "@/app/actions/financial-profile"
 import { cn } from "@/lib/utils"
 import type { User } from "@/lib/types/user"
-import type { DashboardData, ClinicalRecordItem } from "@/lib/types/dashboard"
+import type {
+  DashboardClinicalRecordSummary,
+  DashboardData,
+} from "@/lib/types/dashboard"
 import type {
   LedgerBalanceItem,
   ProfileTransactionItem,
@@ -29,6 +38,7 @@ import type {
 interface AdminDashboardViewProps {
   data: DashboardData
   user: User
+  isDentalUser?: boolean
   initialLedgers?: LedgerBalanceItem[]
   initialTransactions?: ProfileTransactionItem[]
 }
@@ -36,6 +46,7 @@ interface AdminDashboardViewProps {
 export function AdminDashboardView({
   data,
   user,
+  isDentalUser = false,
   initialLedgers,
   initialTransactions,
 }: AdminDashboardViewProps) {
@@ -68,11 +79,14 @@ export function AdminDashboardView({
     [data.patients]
   )
 
+  const dentalRecords = data.dental_records ?? []
+  const upcomingAppointments = data.upcoming_appointments ?? []
+
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(
     psychologyRecords[0]?.id ?? data.recent_records[0]?.id ?? null
   )
 
-  const selectedRecord: ClinicalRecordItem | null = useMemo(() => {
+  const selectedRecord: DashboardClinicalRecordSummary | null = useMemo(() => {
     if (psychologyRecords.length === 0) return null
     return (
       psychologyRecords.find((r) => r.id === selectedRecordId) ??
@@ -141,9 +155,16 @@ export function AdminDashboardView({
           />
           <span>{t("welcomeAdmin", { name: displayName })}</span>
         </div>
-        <span className="rounded-md bg-background/80 px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground ring-1 ring-border">
-          {user.role}
-        </span>
+        <div className="flex items-center gap-2">
+          {isDentalUser && (
+            <span className="rounded-md bg-teal-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-teal-700 ring-1 ring-teal-500/20 dark:text-teal-300">
+              DENTAL_SUITE
+            </span>
+          )}
+          <span className="rounded-md bg-background/80 px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground ring-1 ring-border">
+            {user.role}
+          </span>
+        </div>
       </div>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -176,6 +197,90 @@ export function AdminDashboardView({
             />
             <RecentClinicalRecords records={data.recent_records} />
           </div>
+
+          {(dentalRecords.length > 0 || upcomingAppointments.length > 0) && (
+            <div className="grid gap-6 lg:grid-cols-2">
+              {dentalRecords.length > 0 && (
+                <div className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                      <Stethoscope className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                      Active Dental Charts
+                    </h3>
+                    <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                      {dentalRecords.length}
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-border text-xs">
+                    {dentalRecords.slice(0, 5).map((dr) => (
+                      <li
+                        key={dr.id}
+                        className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">
+                            {dr.patient} ·{" "}
+                            <span className="font-mono text-[11px] text-muted-foreground">
+                              {dr.record_code}
+                            </span>
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {dr.specialty} · {dr.status}
+                          </p>
+                        </div>
+                        <Link
+                          href={`/dashboard/patients/${dr.patient_id}`}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+                        >
+                          <span>Open</span>
+                          <ArrowUpRight className="h-3 w-3" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {upcomingAppointments.length > 0 && (
+                <div className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                      <CalendarClock className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                      Upcoming Appointments
+                    </h3>
+                    <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                      {upcomingAppointments.length}
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-border text-xs">
+                    {upcomingAppointments.slice(0, 5).map((apt) => (
+                      <li
+                        key={apt.id}
+                        className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">
+                            {apt.patient} · {apt.service_type}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground tabular-nums">
+                            {new Date(apt.scheduled_at).toLocaleString()} ·{" "}
+                            {apt.status}
+                          </p>
+                        </div>
+                        <Link
+                          href={`/dashboard/patients/${apt.patient_id}`}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+                        >
+                          <span>Patient</span>
+                          <ArrowUpRight className="h-3 w-3" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="psychology" className="space-y-6">
@@ -227,7 +332,7 @@ export function AdminDashboardView({
                     </div>
 
                     {selectedRecord ? (
-                      <ClinicalRecordViewer record={selectedRecord} />
+                      <ClinicalRecordSummaryCard record={selectedRecord} />
                     ) : (
                       <p className="py-6 text-center text-sm text-muted-foreground">
                         {t("psychologySection.selectPrompt")}

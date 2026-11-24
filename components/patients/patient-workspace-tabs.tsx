@@ -2,17 +2,20 @@
  * @file patient-workspace-tabs.tsx
  * @description Top-level tabbed switcher separating a patient's Multi-Specialty
  * Clinical History from the role-gated Dental & Orthodontics Suite, paired with
- * a contextual overview card, specialty guardrails, and persistent tab panels.
+ * a contextual overview card, psychology workspace shortcut, specialty guardrails,
+ * and persistent tab panels.
  */
 
 "use client"
 
 import { Suspense, useMemo, useState, useTransition } from "react"
+import Link from "next/link"
 import type { ClinicalRecordItem } from "@/lib/types/dashboard"
 import { ClinicalRecordsTabs } from "@/components/patients/clinical-records-tabs"
 import { OdontologyView } from "@/components/clinical/odontology-view"
 import { WorkspacePanelSkeleton } from "@/components/patients/patient-workspace-skeleton"
-import { FileText, Info, Smile } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { ArrowUpRight, Brain, FileText, Info, Smile } from "lucide-react"
 
 type PatientWorkspaceTab = "clinical_history" | "dental_suite"
 
@@ -25,6 +28,8 @@ export interface PatientWorkspaceTabsProps {
   canMutateDental: boolean
   /** Whether psychology records may be displayed (false for non-admin odontologists). */
   canViewPsychology?: boolean
+  /** Whether to show the dedicated longitudinal psychology & F.P.V. reports shortcut. */
+  canOpenPsychologyWorkspace?: boolean
   /** Initial workspace tab (`"dental_suite"` or `"clinical_history"`). */
   defaultTab?: PatientWorkspaceTab
   locale: "en" | "es"
@@ -41,6 +46,42 @@ function TotalRecordsBadge({ label, count }: { label: string; count: number }) {
   )
 }
 
+function PsychologyWorkspaceBanner({
+  patientId,
+  isEs,
+}: {
+  patientId: string
+  isEs: boolean
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-500/25 bg-teal-500/5 px-4 py-3">
+      <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+        <Brain
+          className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300"
+          aria-hidden
+        />
+        <span className="font-medium text-foreground">
+          {isEs
+            ? "Historia Clínica Psicológica e Informes F.P.V."
+            : "Longitudinal Psychology Record & F.P.V. Reports"}
+        </span>
+      </div>
+      <Button
+        asChild
+        size="sm"
+        className="bg-teal-600 text-white hover:bg-teal-700"
+      >
+        <Link href={`/dashboard/patients/${patientId}/psychology`}>
+          <span>
+            {isEs ? "Abrir Espacio de Psicología" : "Open Psychology Workspace"}
+          </span>
+          <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden />
+        </Link>
+      </Button>
+    </div>
+  )
+}
+
 export function PatientWorkspaceTabs({
   records,
   patientId,
@@ -49,6 +90,7 @@ export function PatientWorkspaceTabs({
   canViewDental,
   canMutateDental,
   canViewPsychology = true,
+  canOpenPsychologyWorkspace = false,
   defaultTab,
   locale,
   clinicalHistoryTitle,
@@ -101,6 +143,10 @@ export function PatientWorkspaceTabs({
   if (!canViewDental) {
     return (
       <div className="w-full space-y-4">
+        {canOpenPsychologyWorkspace && (
+          <PsychologyWorkspaceBanner patientId={patientId} isEs={isEs} />
+        )}
+
         <div className="flex items-center justify-between px-1">
           <h2 className="flex items-center gap-2 text-lg font-bold text-foreground sm:text-xl">
             <FileText className="h-5 w-5 text-primary" />
@@ -149,6 +195,10 @@ export function PatientWorkspaceTabs({
 
   return (
     <div className="w-full space-y-4">
+      {canOpenPsychologyWorkspace && (
+        <PsychologyWorkspaceBanner patientId={patientId} isEs={isEs} />
+      )}
+
       {/* Top-Level Workspace Switcher Bar */}
       <div className="flex flex-col gap-3 rounded-2xl border bg-card p-3 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div

@@ -1,11 +1,11 @@
-"use client"
-
 /**
  * @file psychology-dashboard-view.tsx
  * @description Specialty-focused workspace for Psychologists and Neurodevelopment
  * specialists, centered on longitudinal psychology records, F.P.V. reports,
- * assigned patients, session activity, and personal financial ledger.
+ * assigned patients, session activity, credentials shortcut, and personal financial ledger.
  */
+
+"use client"
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -13,21 +13,26 @@ import { useTranslations } from "next-intl"
 import {
   Activity,
   ArrowUpRight,
+  Award,
   Brain,
   CalendarClock,
+  FilePlus2,
   FileSpreadsheet,
+  Lock,
   Sparkles,
+  UserPlus,
   Users,
   Wallet,
 } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { StatsGrid } from "@/components/dashboard/stats-grid"
 import { PatientsListPanel } from "@/components/dashboard/patients-list-panel"
-import { QuickActions } from "@/components/dashboard/quick-actions"
 import { ProfileFinancialAnalytics } from "@/components/dashboard/profile-financial-analytics"
 import { FinancialAnalyticsSkeleton } from "@/components/dashboard/specialist-dashboard-skeleton"
 import { getProfileFinancialDataAction } from "@/app/actions/financial-profile"
-import { cn } from "@/lib/utils"
+import type { CrudScope } from "@/lib/auth/permissions"
 import type { User } from "@/lib/types/user"
 import type { DashboardData } from "@/lib/types/dashboard"
 import type {
@@ -38,15 +43,27 @@ import type {
 interface PsychologyDashboardViewProps {
   data: DashboardData
   user: User
+  psychologyScope?: CrudScope
+  patientsScope?: CrudScope
   initialLedgers?: LedgerBalanceItem[]
   initialTransactions?: ProfileTransactionItem[]
 }
 
 type PsychologyTab = "records" | "patients" | "activity" | "financials"
 
+const DEFAULT_READONLY_SCOPE: CrudScope = {
+  canView: true,
+  canCreate: false,
+  canUpdate: false,
+  canDelete: false,
+  isReadOnlyAudit: true,
+}
+
 export function PsychologyDashboardView({
   data,
   user,
+  psychologyScope = DEFAULT_READONLY_SCOPE,
+  patientsScope = DEFAULT_READONLY_SCOPE,
   initialLedgers,
   initialTransactions,
 }: PsychologyDashboardViewProps) {
@@ -61,6 +78,7 @@ export function PsychologyDashboardView({
         return (
           spec === "PSYCHOLOGY" ||
           spec === "NEURODEVELOPMENT" ||
+          spec === "PSYCHIATRY" ||
           spec === "CLINICAL_REPORT"
         )
       }),
@@ -79,7 +97,9 @@ export function PsychologyDashboardView({
     return data.patients.filter((pat) => {
       const spec = String(pat.specialty ?? "").toUpperCase()
       const matchesSpecialty =
-        spec === "PSYCHOLOGY" || spec === "NEURODEVELOPMENT"
+        spec === "PSYCHOLOGY" ||
+        spec === "NEURODEVELOPMENT" ||
+        spec === "PSYCHIATRY"
       return matchesSpecialty || ownedOrRecordPatientIds.has(pat.id)
     })
   }, [data.patients, data.upcoming_appointments, psychologyRecords])
@@ -140,17 +160,29 @@ export function PsychologyDashboardView({
           />
           <span>{t("welcomeSpecialist", { name: displayName })}</span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-md bg-teal-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-teal-800 ring-1 ring-teal-500/30 dark:text-teal-200">
-            PSYCHOLOGY_SUITE · F.P.V.
-          </span>
-          <span className="rounded-md bg-background/80 px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground ring-1 ring-border">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge
+            variant="outline"
+            className="border-teal-500/30 bg-teal-500/15 font-mono text-[11px] font-semibold text-teal-800 dark:text-teal-200"
+          >
+            {t("psychologySection.suiteBadge")}
+          </Badge>
+          <Badge variant="secondary" className="font-mono text-[11px]">
             {user.specialty || user.role}
-          </span>
+          </Badge>
+          {psychologyScope.isReadOnlyAudit && (
+            <Badge
+              variant="outline"
+              className="gap-1 border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300"
+            >
+              <Lock className="h-3 w-3" aria-hidden />
+              <span>{t("psychologySection.readOnlyScope")}</span>
+            </Badge>
+          )}
         </div>
       </div>
 
-      {/* Header + Quick Actions */}
+      {/* Header + Scope-Gated Actions */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
@@ -160,7 +192,38 @@ export function PsychologyDashboardView({
             {t("psychologySection.reportsTitle")} · {displayName}
           </p>
         </div>
-        <QuickActions />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/dashboard/users/${user.id}`}>
+              <Award
+                className="mr-1.5 h-4 w-4 text-teal-700 dark:text-teal-300"
+                aria-hidden
+              />
+              <span>{t("psychologySection.credentialsCta")}</span>
+            </Link>
+          </Button>
+
+          {patientsScope.canCreate && (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard/patients/new?specialty=PSYCHOLOGY">
+                <UserPlus className="mr-1.5 h-4 w-4" aria-hidden />
+                <span>{t("psychologySection.newPatientCta")}</span>
+              </Link>
+            </Button>
+          )}
+
+          {psychologyScope.canCreate && psychologyPatients[0] && (
+            <Button asChild size="sm">
+              <Link
+                href={`/dashboard/patients/${psychologyPatients[0].id}/psychology`}
+              >
+                <FilePlus2 className="mr-1.5 h-4 w-4" aria-hidden />
+                <span>{t("psychologySection.openWorkspaceCta")}</span>
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* KPI Summary */}
@@ -243,7 +306,10 @@ export function PsychologyDashboardView({
                         <p className="truncate font-semibold text-foreground">
                           {rec.patient}{" "}
                           <span className="font-mono text-[11px] font-normal text-muted-foreground">
-                            · Session #{rec.session}
+                            ·{" "}
+                            {t("psychologySection.sessionLabel", {
+                              session: rec.session,
+                            })}
                           </span>
                         </p>
                         <p className="truncate text-[11px] text-muted-foreground">
@@ -251,13 +317,28 @@ export function PsychologyDashboardView({
                         </p>
                       </div>
                       {rec.patient_id && (
-                        <Link
-                          href={`/dashboard/patients/${rec.patient_id}`}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
-                        >
-                          <span>Open Record & Reports</span>
-                          <ArrowUpRight className="h-3 w-3" aria-hidden />
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/dashboard/patients/${rec.patient_id}/psychology`}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-teal-500/30 bg-teal-500/10 px-2.5 py-1 text-[11px] font-medium text-teal-800 transition-colors hover:bg-teal-500/20 dark:text-teal-200"
+                          >
+                            <span>
+                              {psychologyScope.canUpdate
+                                ? t("psychologySection.editRecordAction")
+                                : t("psychologySection.inspectRecordAction")}
+                            </span>
+                            <ArrowUpRight className="h-3 w-3" aria-hidden />
+                          </Link>
+                          <Link
+                            href={`/dashboard/patients/${rec.patient_id}`}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                          >
+                            <span>
+                              {t("psychologySection.patientFileAction")}
+                            </span>
+                            <ArrowUpRight className="h-3 w-3" aria-hidden />
+                          </Link>
+                        </div>
                       )}
                     </li>
                   ))}
@@ -304,10 +385,10 @@ export function PsychologyDashboardView({
                       </p>
                     </div>
                     <Link
-                      href={`/dashboard/patients/${apt.patient_id}`}
+                      href={`/dashboard/patients/${apt.patient_id}/psychology`}
                       className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
                     >
-                      <span>Open</span>
+                      <span>{t("psychologySection.openSessionAction")}</span>
                       <ArrowUpRight className="h-3 w-3" aria-hidden />
                     </Link>
                   </li>
@@ -339,7 +420,7 @@ export function PsychologyDashboardView({
       {/* Subtle footer badge */}
       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <Sparkles className="h-3.5 w-3.5 text-teal-600" aria-hidden />
-        <span>Scoped to Psychology & Neurodevelopment workflows</span>
+        <span>{t("psychologySection.scopedFooter")}</span>
       </div>
     </div>
   )

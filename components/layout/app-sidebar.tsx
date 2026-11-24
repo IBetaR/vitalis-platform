@@ -1,12 +1,11 @@
 /**
  * @file app-sidebar.tsx
  * @description Sidebar navigation component supporting role-based filtering,
- * dynamic paths, localized labels, and hydration-safe rendering.
+ * dynamic paths, localized labels, and clean layout rendering.
  */
 
 "use client"
 
-import { useState, useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -60,27 +59,6 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname()
   const t = useTranslations("Navigation")
-  const [mounted, setMounted] = useState(false)
-
-  // Ensure complete synchronization between server and client during hydration
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  if (!mounted) {
-    return (
-      <aside
-        className={cn(
-          "flex h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
-          className
-        )}
-      >
-        <div className="flex h-14 shrink-0 items-center border-b border-sidebar-border px-4">
-          <div className="h-5 w-32 animate-pulse rounded bg-sidebar-accent/30" />
-        </div>
-      </aside>
-    )
-  }
 
   return (
     <aside
@@ -94,7 +72,7 @@ export function AppSidebar({
       </div>
 
       <ScrollArea className="min-h-0 flex-1">
-        <nav className="flex flex-col gap-6 p-3">
+        <nav aria-label="Primary" className="flex flex-col gap-6 p-3">
           {NAV_SECTIONS.map((section, idx) => {
             const visibleItems = filterVisibleItems(
               section.items,
@@ -105,7 +83,10 @@ export function AppSidebar({
             if (visibleItems.length === 0) return null
 
             return (
-              <div key={idx} className="flex flex-col gap-1">
+              <div
+                key={section.titleKey ?? idx}
+                className="flex flex-col gap-1"
+              >
                 {section.titleKey && (
                   <div className="px-2 text-[10px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
                     {t(section.titleKey)}
