@@ -96,3 +96,16 @@ export function decryptNullableClinicalData(
   if (value === null || value === undefined) return value
   return decryptClinicalData(value)
 }
+
+/**
+ * Safely encrypts an optional/nullable clinical field while preserving null/undefined
+ * and normalizing blank strings to null.
+ */
+export function encryptNullableClinicalData(
+  value: string | null | undefined
+): string | null {
+  if (value === null || value === undefined) return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  return encryptClinicalData(trimmed)
+}

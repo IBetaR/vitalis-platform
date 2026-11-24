@@ -37,6 +37,18 @@ function normalizeToken(value?: string | null): string {
   return (value ?? "").trim().toUpperCase()
 }
 
+function resolveDefaultCountryCode(
+  profileCountry?: string | null,
+  licenses?: Array<{ country_code?: string | null }>
+): string {
+  const fromLicense = licenses?.find((l) =>
+    l.country_code?.trim()
+  )?.country_code
+  const raw = fromLicense || profileCountry || "VE"
+  const normalized = raw.trim().toUpperCase()
+  return normalized.length === 2 ? normalized : "VE"
+}
+
 export default async function SpecialistDetailPage({
   params,
 }: SpecialistDetailPageProps) {
@@ -91,6 +103,10 @@ export default async function SpecialistDetailPage({
 
   // Fetch practitioner licenses associated with this user
   const licenses = await getLicensesByPractitionerServer(id)
+  const defaultCountryCode = resolveDefaultCountryCode(
+    profile.country_code ?? profile.country,
+    licenses
+  )
 
   // Dynamic back navigation depending on viewer role
   const backHref = isAdminOrDirector ? "/dashboard/users" : "/dashboard"
@@ -203,6 +219,13 @@ export default async function SpecialistDetailPage({
       <PractitionerLicensesManager
         practitionerId={profile.id}
         initialLicenses={licenses}
+        canManage={isAdminOrDirector || sessionUser.id === id}
+        isAdminOrCompliance={isAdminOrDirector}
+        defaultCountryCode={defaultCountryCode}
+        sessionSpecialty={
+          normalizedSpecialty ?? fullUser.specialty ?? sessionUser.specialty
+        }
+        sessionRole={normalizedProfileRole || viewerRole}
       />
     </div>
   )

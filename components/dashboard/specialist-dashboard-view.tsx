@@ -3,15 +3,17 @@
 /**
  * @file specialist-dashboard-view.tsx
  * @description Tabbed specialist clinical workspace for Vitalis Platform,
- * separating clinical records & inspection, assigned patients directory,
+ * separating clinical/dental summaries & inspection, assigned patients directory,
  * recent activity stream, and personal financial ledger / earnings analytics.
  */
 
 import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
 import {
   Activity,
   ArrowUpRight,
+  CalendarClock,
   CreditCard,
   FileText,
   Sparkles,
@@ -25,13 +27,17 @@ import { StatsGrid } from "@/components/dashboard/stats-grid"
 import { RecentClinicalRecords } from "@/components/dashboard/recent-clinical-records"
 import { PatientsListPanel } from "@/components/dashboard/patients-list-panel"
 import { QuickActions } from "@/components/dashboard/quick-actions"
-import { ClinicalRecordViewer } from "@/components/dashboard/clinical-record-viewer"
+import { ClinicalRecordSummaryCard } from "@/components/dashboard/clinical-record-summary-card"
 import { ProfileFinancialAnalytics } from "@/components/dashboard/profile-financial-analytics"
 import { FinancialAnalyticsSkeleton } from "@/components/dashboard/specialist-dashboard-skeleton"
 import { getProfileFinancialDataAction } from "@/app/actions/financial-profile"
 import { cn } from "@/lib/utils"
 import type { User } from "@/lib/types/user"
-import type { DashboardData, ClinicalRecordItem } from "@/lib/types/dashboard"
+import type {
+  DashboardClinicalRecordSummary,
+  DashboardData,
+  DashboardPatientSummary,
+} from "@/lib/types/dashboard"
 import type {
   LedgerBalanceItem,
   ProfileTransactionItem,
@@ -40,12 +46,13 @@ import type {
 interface SpecialistDashboardViewProps {
   data: DashboardData
   user: User
+  isDentalUser?: boolean
   initialLedgers?: LedgerBalanceItem[]
   initialTransactions?: ProfileTransactionItem[]
 }
 
 type WorkspaceTab = "clinical" | "patients" | "activity" | "financials"
-type ActivityCategory = "clinical" | "patients" | "payments"
+type ActivityCategory = "clinical" | "patients" | "appointments" | "payments"
 type ActivityFilter = "all" | ActivityCategory
 
 interface ActivityEntry {
@@ -57,6 +64,7 @@ interface ActivityEntry {
   sortTime: number
   badge: string
   recordId?: string
+  patientHref?: string
 }
 
 function parseSortTime(raw?: string | null): number {
@@ -74,13 +82,8 @@ function formatActivityTime(raw: string): string {
   }).format(new Date(ts))
 }
 
-function getOptionalPatientDate(
-  patient: DashboardData["patients"][number]
-): string {
-  const record = patient as unknown as Record<string, unknown>
-  const candidate =
-    record.last_session ?? record.updated_at ?? record.created_at
-  return typeof candidate === "string" ? candidate : ""
+function getPatientActivityDate(patient: DashboardPatientSummary): string {
+  return patient.last_session || patient.updated_at || patient.created_at || ""
 }
 
 function getTxActivityTitle(
@@ -114,6 +117,7 @@ function getTxActivityTitle(
 export function SpecialistDashboardView({
   data,
   user,
+  isDentalUser = false,
   initialLedgers,
   initialTransactions,
 }: SpecialistDashboardViewProps) {
@@ -123,11 +127,14 @@ export function SpecialistDashboardView({
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all")
 
   const specialistRecords = data.recent_records
+  const dentalRecords = data.dental_records ?? []
+  const upcomingAppointments = data.upcoming_appointments ?? []
+
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(
     specialistRecords[0]?.id ?? null
   )
 
-  const selectedRecord: ClinicalRecordItem | null = useMemo(() => {
+  const selectedRecord: DashboardClinicalRecordSummary | null = useMemo(() => {
     if (specialistRecords.length === 0) return null
     return (
       specialistRecords.find((r) => r.id === selectedRecordId) ??
@@ -201,11 +208,46 @@ export function SpecialistDashboardView({
         sortTime: parseSortTime(rawDate),
         badge: rec.status || t("activityTab.categories.clinical"),
         recordId: rec.id,
+        patientHref: rec.patient_id
+          ? `/dashboard/patients/${rec.patient_id}`
+          : undefined,
+      })
+    }
+
+    for (const dr of dentalRecords) {
+      const rawDate = dr.updated_at || ""
+      items.push({
+        id: `dental-${dr.id}`,
+        category: "clinical",
+        title: `${dr.patient} · ${dr.record_code}`,
+        description: `${dr.specialty} · ${dr.status}`,
+        timestamp: rawDate,
+        sortTime: parseSortTime(rawDate),
+        badge: dr.status,
+        patientHref: `/dashboard/patients/${dr.patient_id}`,
+      })
+    }
+
+    for (const apt of upcomingAppointments) {
+      const rawDate = apt.scheduled_at || ""
+      const teethNote =
+        apt.focus_teeth && apt.focus_teeth.length > 0
+          ? ` · FDI [${apt.focus_teeth.join(", ")}]`
+          : ""
+      items.push({
+        id: `apt-${apt.id}`,
+        category: "appointments",
+        title: `${apt.patient} · ${apt.service_type}`,
+        description: `${apt.status}${teethNote}`,
+        timestamp: rawDate,
+        sortTime: parseSortTime(rawDate),
+        badge: apt.status,
+        patientHref: `/dashboard/patients/${apt.patient_id}`,
       })
     }
 
     for (const pat of data.patients) {
-      const rawDate = getOptionalPatientDate(pat)
+      const rawDate = getPatientActivityDate(pat)
       items.push({
         id: `pat-${pat.id}`,
         category: "patients",
@@ -215,6 +257,7 @@ export function SpecialistDashboardView({
         timestamp: rawDate,
         sortTime: parseSortTime(rawDate),
         badge: pat.status || t("activityTab.categories.patients"),
+        patientHref: `/dashboard/patients/${pat.id}`,
       })
     }
 
@@ -237,7 +280,14 @@ export function SpecialistDashboardView({
     }
 
     return items.sort((a, b) => b.sortTime - a.sortTime)
-  }, [specialistRecords, data.patients, transactions, t])
+  }, [
+    specialistRecords,
+    dentalRecords,
+    upcomingAppointments,
+    data.patients,
+    transactions,
+    t,
+  ])
 
   const filteredActivity = useMemo(() => {
     if (activityFilter === "all") return activityEntries
@@ -262,9 +312,16 @@ export function SpecialistDashboardView({
           />
           <span>{t("welcomeSpecialist", { name: displayName })}</span>
         </div>
-        <span className="rounded-md bg-background/80 px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground ring-1 ring-border">
-          {user.specialty || user.role}
-        </span>
+        <div className="flex items-center gap-2">
+          {isDentalUser && (
+            <span className="rounded-md bg-teal-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-teal-700 ring-1 ring-teal-500/20 dark:text-teal-300">
+              DENTAL_SUITE
+            </span>
+          )}
+          <span className="rounded-md bg-background/80 px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground ring-1 ring-border">
+            {user.specialty || user.role}
+          </span>
+        </div>
       </div>
 
       {/* Header + Quick Actions */}
@@ -295,7 +352,7 @@ export function SpecialistDashboardView({
               <Stethoscope className="h-4 w-4" aria-hidden />
               <span>{t("tabs.clinicalWorkspace")}</span>
               <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {specialistRecords.length}
+                {specialistRecords.length + dentalRecords.length}
               </span>
             </TabsTrigger>
 
@@ -327,11 +384,52 @@ export function SpecialistDashboardView({
           </TabsList>
         </div>
 
-        {/* TAB 1: Clinical Workspace (Recent Records + Inspector) */}
+        {/* TAB 1: Clinical / Dental Workspace */}
         <TabsContent value="clinical" className="mt-0 space-y-6">
-          <RecentClinicalRecords records={data.recent_records} />
+          <RecentClinicalRecords records={specialistRecords} />
 
-          {/* Clinical Record Detailed Inspector */}
+          {dentalRecords.length > 0 && (
+            <div className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <Stethoscope
+                    className="h-4 w-4 text-teal-600 dark:text-teal-400"
+                    aria-hidden
+                  />
+                  Dental Records ({dentalRecords.length})
+                </h3>
+              </div>
+              <ul className="divide-y divide-border text-xs">
+                {dentalRecords.map((dr) => (
+                  <li
+                    key={dr.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <div>
+                      <p className="font-medium text-foreground">
+                        {dr.patient} ·{" "}
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {dr.record_code}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {dr.specialty} · {dr.status}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/dashboard/patients/${dr.patient_id}`}
+                      className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                    >
+                      <span>Open Dental Chart</span>
+                      <ArrowUpRight className="h-3 w-3" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Clinical Record Summary Preview */}
           <div className="space-y-4 rounded-xl border bg-card p-6 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -385,7 +483,7 @@ export function SpecialistDashboardView({
                 </div>
 
                 {selectedRecord ? (
-                  <ClinicalRecordViewer record={selectedRecord} />
+                  <ClinicalRecordSummaryCard record={selectedRecord} />
                 ) : (
                   <p className="py-6 text-center text-sm text-muted-foreground">
                     {t("recordInspector.selectPrompt")}
@@ -426,6 +524,7 @@ export function SpecialistDashboardView({
                   [
                     ["all", t("activityTab.filters.all")],
                     ["clinical", t("activityTab.filters.clinical")],
+                    ["appointments", "Appointments"],
                     ["patients", t("activityTab.filters.patients")],
                     ["payments", t("activityTab.filters.payments")],
                   ] as const
@@ -461,9 +560,11 @@ export function SpecialistDashboardView({
                   const Icon =
                     entry.category === "clinical"
                       ? FileText
-                      : entry.category === "patients"
-                        ? UserCheck
-                        : CreditCard
+                      : entry.category === "appointments"
+                        ? CalendarClock
+                        : entry.category === "patients"
+                          ? UserCheck
+                          : CreditCard
 
                   return (
                     <li
@@ -476,6 +577,8 @@ export function SpecialistDashboardView({
                             "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
                             entry.category === "clinical" &&
                               "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+                            entry.category === "appointments" &&
+                              "bg-violet-500/10 text-violet-600 dark:text-violet-400",
                             entry.category === "patients" &&
                               "bg-sky-500/10 text-sky-600 dark:text-sky-400",
                             entry.category === "payments" &&
@@ -508,7 +611,7 @@ export function SpecialistDashboardView({
                             {formatActivityTime(entry.timestamp)}
                           </span>
                         )}
-                        {entry.recordId && (
+                        {entry.recordId ? (
                           <button
                             type="button"
                             onClick={() =>
@@ -519,7 +622,15 @@ export function SpecialistDashboardView({
                             <span>{t("activityTab.viewRecord")}</span>
                             <ArrowUpRight className="h-3 w-3" aria-hidden />
                           </button>
-                        )}
+                        ) : entry.patientHref ? (
+                          <Link
+                            href={entry.patientHref}
+                            className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                          >
+                            <span>Open</span>
+                            <ArrowUpRight className="h-3 w-3" aria-hidden />
+                          </Link>
+                        ) : null}
                       </div>
                     </li>
                   )
