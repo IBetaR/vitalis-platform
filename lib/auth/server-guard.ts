@@ -3,6 +3,7 @@
  * @description Server-side authentication & RBAC scope assertion helpers.
  */
 
+import { headers } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
 import { getClientIpAddress } from "@/lib/api/request-ip"
 import {
@@ -16,6 +17,8 @@ export const AUDIT_ACTIONS = {
   SETTLE_PAYMENT: "SETTLE_PAYMENT",
   VOID_INVOICE: "VOID_INVOICE",
   SIGN_CONSENT: "SIGN_CONSENT",
+  SIGN_PSYCHOLOGY_REPORT: "SIGN_PSYCHOLOGY_REPORT",
+  UPSERT_PSYCHOLOGY_RECORD: "UPSERT_PSYCHOLOGY_RECORD",
   EXPORT_CLINICAL_RECORD: "EXPORT_CLINICAL_RECORD",
   VIEW_SENSITIVE_RECORD: "VIEW_SENSITIVE_RECORD",
   ASSIGN_PATIENT_PRACTITIONER: "ASSIGN_PATIENT_PRACTITIONER",
@@ -30,7 +33,11 @@ export type AuditActionType = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS]
 
 export interface AuthenticatedActorResult {
   supabase: Awaited<ReturnType<typeof createClient>>
-  actor: ActorContext & { full_name: string; ip_address: string | null }
+  actor: ActorContext & {
+    full_name: string
+    ip_address: string | null
+    user_agent: string | null
+  }
 }
 
 export interface AuditEventInput {
@@ -51,6 +58,16 @@ export function isSystemAdminActor(
       .trim()
       .toUpperCase() === "SYSTEM_ADMIN"
   )
+}
+
+async function resolveUserAgent(): Promise<string | null> {
+  try {
+    const hdrs = await headers()
+    const ua = hdrs.get("user-agent")
+    return ua ? ua.slice(0, 512) : null
+  } catch {
+    return null
+  }
 }
 
 export async function requireActiveActor(): Promise<AuthenticatedActorResult> {
@@ -77,7 +94,31 @@ export async function requireActiveActor(): Promise<AuthenticatedActorResult> {
     throw new Error("Forbidden: User profile not found or inactive.")
   }
 
-  const ipAddress = await getClientIpAddress()
+  const { data: extraSpecialties } = await supabase
+    .from("practitioner_specialties")
+    .select("specialty")
+    .eq("practitioner_id", user.id)
+
+  const specialties = Array.from(
+    new Set(
+      [
+        profile.specialty,
+        ...(extraSpecialties ?? []).map((row) => row.specialty),
+      ]
+        .map((s) =>
+          String(s ?? "")
+            .trim()
+            .toUpperCase()
+        )
+        .filter(Boolean)
+    )
+  )
+
+  const [ipAddress, userAgent] = await Promise.all([
+    getClientIpAddress(),
+    resolveUserAgent(),
+  ])
+
   if (ipAddress) {
     try {
       await supabase.rpc("set_audit_client_ip", { p_ip: ipAddress })
@@ -94,9 +135,11 @@ export async function requireActiveActor(): Promise<AuthenticatedActorResult> {
       email: profile.email ?? user.email ?? null,
       role: profile.role,
       specialty: profile.specialty,
+      specialties,
       is_active: profile.is_active,
       is_department_head: Boolean(profile.is_department_head),
       ip_address: ipAddress,
+      user_agent: userAgent,
     },
   }
 }
@@ -157,6 +200,7 @@ export async function requireDomainOperation(
             domain,
             actorRole: auth.actor.role,
             actorSpecialty: auth.actor.specialty,
+            actorSpecialties: auth.actor.specialties,
           },
         },
         auth.actor.ip_address

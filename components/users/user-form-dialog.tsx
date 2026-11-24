@@ -1,16 +1,24 @@
 /**
  * @file user-form-dialog.tsx
  * @description Dialog component for creating and editing system users, managing
- * institutional roles, specialties (including Dentistry & Orthodontics), and operational statuses.
+ * institutional roles, multiple specialties aligned with `public.specialty_enum`,
+ * and operational statuses via server actions.
  */
 
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Loader2, Save, UserCheck, UserX, AlertTriangle } from "lucide-react"
+import {
+  Check,
+  Loader2,
+  Save,
+  UserCheck,
+  UserX,
+  AlertTriangle,
+} from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import {
@@ -42,6 +50,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { cn } from "@/lib/utils"
 import { USER_ROLES } from "@/lib/constants/user-roles"
 import {
   createUserSchema,
@@ -49,7 +58,7 @@ import {
   type CreateUserFormOutput,
 } from "@/lib/schemas/user"
 import type { User } from "@/lib/types/user"
-import { createUser, updateUser } from "@/lib/api/users"
+import { createUserAction, updateUserAction } from "@/app/actions/users"
 
 interface UserFormDialogProps {
   open: boolean
@@ -59,20 +68,22 @@ interface UserFormDialogProps {
         isActive?: boolean
         phone?: string | null
         specialty?: string | null
+        specialties?: string[] | null
       })
     | null
-  onSaved: (user: User) => void
+  onSaved: (user: User & { specialties?: string[] }) => void
 }
 
 const VALID_ROLES = createUserSchema.shape.role.options
 
 const SPECIALTY_OPTIONS = [
-  { value: "PSYCHOLOGY", label: "Psychology & Neurodevelopment" },
-  { value: "DENTISTRY", label: "Dentistry & Oral Surgery" },
-  { value: "ORTHODONTICS", label: "Orthodontics & Maxillofacial Orthopedics" },
-  { value: "ODONTOLOGY", label: "Odontology & Oral Health" },
+  { value: "PSYCHOLOGY", label: "Psychology" },
+  { value: "PSYCHIATRY", label: "Psychiatry" },
+  { value: "DENTISTRY", label: "Dentistry" },
   { value: "GENERAL_MEDICINE", label: "General Medicine" },
-  { value: "PHYSIOTHERAPY", label: "Physiotherapy & Rehabilitation" },
+  { value: "NEURODEVELOPMENT", label: "Neurodevelopment" },
+  { value: "PEDIATRICS", label: "Pediatrics" },
+  { value: "ORTHODONTICS", label: "Orthodontics" },
 ] as const
 
 const normalizeFormRole = (
@@ -85,17 +96,28 @@ const normalizeFormRole = (
   return "PSYCHOLOGIST"
 }
 
-const normalizeFormSpecialty = (
+function resolveInitialSpecialties(
+  rawSpecialties?: string[] | null,
   rawSpecialty?: string | null,
   rawRole?: string | null
-): string => {
-  const spec = (rawSpecialty ?? "").trim().toUpperCase()
-  if (spec) return spec
+): string[] {
+  const list = Array.isArray(rawSpecialties) ? rawSpecialties : []
+  const merged = [...list, ...(rawSpecialty ? [rawSpecialty] : [])]
+    .map((s) =>
+      String(s ?? "")
+        .trim()
+        .toUpperCase()
+    )
+    .filter(Boolean)
+
+  if (merged.length > 0) {
+    return Array.from(new Set(merged))
+  }
 
   const role = (rawRole ?? "").trim().toUpperCase()
-  if (role === "ORTHODONTIST") return "ORTHODONTICS"
-  if (role === "DENTIST" || role === "ODONTOLOGIST") return "DENTISTRY"
-  return "PSYCHOLOGY"
+  if (role === "ORTHODONTIST") return ["ORTHODONTICS"]
+  if (role === "DENTIST" || role === "ODONTOLOGIST") return ["DENTISTRY"]
+  return ["PSYCHOLOGY"]
 }
 
 export function UserFormDialog({
@@ -112,6 +134,9 @@ export function UserFormDialog({
   const isEdit = Boolean(user)
   const [error, setError] = useState<string | null>(null)
   const [isActive, setIsActive] = useState<boolean>(true)
+  const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([
+    "PSYCHOLOGY",
+  ])
 
   const [showStatusAlert, setShowStatusAlert] = useState(false)
   const [pendingActiveState, setPendingActiveState] = useState<boolean>(true)
@@ -140,20 +165,29 @@ export function UserFormDialog({
   })
 
   const role = watch("role")
-  const specialty = watch("specialty")
+  const primarySpecialty =
+    watch("specialty") || selectedSpecialties[0] || "PSYCHOLOGY"
 
   useEffect(() => {
     if (open && user) {
+      const initialSpecs = resolveInitialSpecialties(
+        user.specialties,
+        user.specialty,
+        user.role
+      )
+      setSelectedSpecialties(initialSpecs)
       reset({
         full_name: user.name || "",
         email: user.email || "",
         phone: user.phone || "",
         role: normalizeFormRole(user.role),
-        specialty: normalizeFormSpecialty(user.specialty, user.role),
+        specialty: initialSpecs[0] || "PSYCHOLOGY",
         password: "DummyPassword123!",
       })
       setIsActive(user.isActive ?? true)
+      setError(null)
     } else if (open && !user) {
+      setSelectedSpecialties(["PSYCHOLOGY"])
       reset({
         full_name: "",
         email: "",
@@ -163,6 +197,7 @@ export function UserFormDialog({
         password: "",
       })
       setIsActive(true)
+      setError(null)
     }
   }, [open, user, reset])
 
@@ -179,40 +214,110 @@ export function UserFormDialog({
     const typedRole = nextRole as CreateUserFormOutput["role"]
     setValue("role", typedRole, { shouldValidate: true })
 
-    // Automatically suggest matching specialty when switching to a dental/orthodontic role
     const upper = nextRole.toUpperCase()
-    if (upper === "ORTHODONTIST") {
-      setValue("specialty", "ORTHODONTICS", { shouldValidate: true })
-    } else if (upper === "DENTIST" || upper === "ODONTOLOGIST") {
-      setValue("specialty", "DENTISTRY", { shouldValidate: true })
+    const suggested =
+      upper === "ORTHODONTIST"
+        ? "ORTHODONTICS"
+        : upper === "DENTIST" || upper === "ODONTOLOGIST"
+          ? "DENTISTRY"
+          : null
+
+    if (suggested) {
+      setSelectedSpecialties((prev) => {
+        const next = prev.includes(suggested) ? prev : [suggested, ...prev]
+        setValue("specialty", next[0] || suggested, { shouldValidate: true })
+        return next
+      })
     }
   }
+
+  const toggleSpecialty = (specValue: string) => {
+    const normalized = specValue.trim().toUpperCase()
+    setSelectedSpecialties((prev) => {
+      const exists = prev.includes(normalized)
+      if (exists) {
+        if (prev.length === 1) return prev
+        const next = prev.filter((item) => item !== normalized)
+        setValue("specialty", next[0] ?? "", { shouldValidate: true })
+        return next
+      }
+      const next = [...prev, normalized]
+      setValue("specialty", next[0] ?? normalized, { shouldValidate: true })
+      return next
+    })
+  }
+
+  const setPrimarySpecialty = (specValue: string) => {
+    const normalized = specValue.trim().toUpperCase()
+    setSelectedSpecialties((prev) => {
+      const without = prev.filter((item) => item !== normalized)
+      const next = [normalized, ...without]
+      setValue("specialty", normalized, { shouldValidate: true })
+      return next
+    })
+  }
+
+  const specialtyOptionsList = useMemo(() => {
+    const base: Array<{ value: string; label: string }> = SPECIALTY_OPTIONS.map(
+      (opt) => ({
+        value: opt.value,
+        label: opt.label,
+      })
+    )
+    for (const s of selectedSpecialties) {
+      if (!base.some((o) => o.value === s)) {
+        base.push({ value: s, label: s })
+      }
+    }
+    return base
+  }, [selectedSpecialties])
 
   async function onSubmit(
     data: CreateUserFormOutput & { specialty?: string | null }
   ) {
     setError(null)
     try {
-      let saved: User
+      const specialtiesList =
+        selectedSpecialties.length > 0
+          ? selectedSpecialties
+          : data.specialty
+            ? [String(data.specialty).trim().toUpperCase()]
+            : []
 
-      if (isEdit && user) {
-        const { password: _, ...updatePayload } = data
-        saved = await updateUser({
-          ...updatePayload,
-          id: user.id,
-          is_active: isActive,
-          phone: data.phone || null,
-          specialty: data.specialty || null,
-        })
-      } else {
-        saved = await createUser({
-          ...data,
-          phone: data.phone || null,
-          specialty: data.specialty || null,
-        })
+      const leadSpecialty = specialtiesList[0] || data.specialty || null
+
+      const result =
+        isEdit && user
+          ? await updateUserAction({
+              id: user.id,
+              full_name: data.full_name,
+              email: data.email,
+              phone: data.phone || null,
+              role: data.role,
+              specialty: leadSpecialty,
+              specialties: specialtiesList,
+              is_active: isActive,
+            })
+          : await createUserAction({
+              full_name: data.full_name,
+              email: data.email,
+              phone: data.phone || null,
+              role: data.role,
+              specialty: leadSpecialty,
+              specialties: specialtiesList,
+              password: data.password,
+            })
+
+      if (!result.success || !result.user) {
+        setError(result.error ?? t("errors.saveFailed"))
+        return
       }
 
-      onSaved(saved)
+      onSaved({
+        ...result.user,
+        specialty: result.user.specialty ?? leadSpecialty,
+        specialties: result.user.specialties ?? specialtiesList,
+      })
       onOpenChange(false)
       router.refresh()
     } catch (err) {
@@ -220,16 +325,10 @@ export function UserFormDialog({
     }
   }
 
-  // Ensure any custom/existing specialty value on the profile remains selectable
-  const activeSpecialtyValue = specialty || "PSYCHOLOGY"
-  const hasCustomSpecialty = !SPECIALTY_OPTIONS.some(
-    (opt) => opt.value === activeSpecialtyValue
-  )
-
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{isEdit ? t("titleEdit") : t("titleNew")}</DialogTitle>
             <DialogDescription>
@@ -298,7 +397,10 @@ export function UserFormDialog({
                   }}
                   disabled={isSubmitting}
                 >
-                  <SelectTrigger className="h-auto min-h-9 py-2 text-left">
+                  <SelectTrigger
+                    id="role"
+                    className="h-auto min-h-9 py-2 text-left"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -312,33 +414,66 @@ export function UserFormDialog({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="specialty">{t("specialty")}</Label>
+                <Label htmlFor="primary_specialty">
+                  Primary {t("specialty")}
+                </Label>
                 <Select
-                  value={activeSpecialtyValue}
+                  value={primarySpecialty}
                   onValueChange={(next) => {
-                    if (next !== null)
-                      setValue("specialty", next, {
-                        shouldValidate: true,
-                      })
+                    if (next !== null) setPrimarySpecialty(next)
                   }}
                   disabled={isSubmitting}
                 >
-                  <SelectTrigger className="h-auto min-h-9 py-2 text-left">
+                  <SelectTrigger
+                    id="primary_specialty"
+                    className="h-auto min-h-9 py-2 text-left"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {SPECIALTY_OPTIONS.map((opt) => (
+                    {specialtyOptionsList.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
                       </SelectItem>
                     ))}
-                    {hasCustomSpecialty && (
-                      <SelectItem value={activeSpecialtyValue}>
-                        {activeSpecialtyValue}
-                      </SelectItem>
-                    )}
                   </SelectContent>
                 </Select>
+              </div>
+            </div>
+
+            {/* Multi-specialty selector */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold">
+                  Assigned {t("specialty")} Areas ({selectedSpecialties.length})
+                </Label>
+                <span className="text-[11px] text-muted-foreground">
+                  Select one or more specialties
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 rounded-xl border bg-muted/25 p-2.5">
+                {specialtyOptionsList.map((opt) => {
+                  const active = selectedSpecialties.includes(opt.value)
+                  return (
+                    <Button
+                      key={opt.value}
+                      type="button"
+                      size="sm"
+                      variant={active ? "default" : "outline"}
+                      disabled={isSubmitting}
+                      onClick={() => toggleSpecialty(opt.value)}
+                      className={cn(
+                        "h-7 rounded-lg px-2.5 text-[11px] font-semibold",
+                        active
+                          ? "bg-teal-700 text-white hover:bg-teal-800"
+                          : "bg-background text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {active && <Check className="mr-1 h-3 w-3" aria-hidden />}
+                      {opt.label}
+                    </Button>
+                  )
+                })}
               </div>
             </div>
 
@@ -355,25 +490,30 @@ export function UserFormDialog({
                         : t("statusInactiveDesc")}
                     </p>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => handleStatusToggleClick(!isActive)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                    className={cn(
+                      "h-8 rounded-xl px-3 text-xs font-bold",
                       isActive
-                        ? "border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20"
-                        : "border border-destructive/20 bg-destructive/10 text-destructive hover:bg-destructive/20"
-                    }`}
+                        ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20"
+                        : "border-destructive/20 bg-destructive/10 text-destructive hover:bg-destructive/20"
+                    )}
                   >
                     {isActive ? (
                       <>
-                        <UserCheck className="h-3.5 w-3.5" /> {t("active")}
+                        <UserCheck className="mr-1.5 h-3.5 w-3.5" />
+                        {t("active")}
                       </>
                     ) : (
                       <>
-                        <UserX className="h-3.5 w-3.5" /> {t("inactive")}
+                        <UserX className="mr-1.5 h-3.5 w-3.5" />
+                        {t("inactive")}
                       </>
                     )}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}

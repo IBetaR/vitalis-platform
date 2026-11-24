@@ -8,22 +8,14 @@ import "server-only"
 import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
-import { createClient } from "@/lib/supabase/server"
+import { getUsers } from "@/lib/api/users"
 import { UsersManagementClient } from "@/components/users/users-management-client"
 import { ShieldAlert } from "lucide-react"
-import type { ProfileRow, UserProfile, UserRole } from "@/lib/types/user"
 
 const ADMIN_OR_DIRECTOR_ROLES = new Set<string>([
   "SYSTEM_ADMIN",
   "CLINICAL_DIRECTOR",
 ])
-
-const KNOWN_ROLE_FALLBACK: UserRole = "PSYCHOLOGIST"
-
-function normalizeRole(rawRole?: string | null): UserRole {
-  const normalized = (rawRole ?? "").trim().toUpperCase()
-  return (normalized || KNOWN_ROLE_FALLBACK) as UserRole
-}
 
 export default async function UsersManagementPage() {
   const currentUser = await getCurrentUserServer()
@@ -53,46 +45,8 @@ export default async function UsersManagementPage() {
     )
   }
 
-  const supabase = await createClient()
-
-  const { data: profilesData, error } = await supabase
-    .from("profiles")
-    .select(
-      "id, full_name, email, phone, role, is_active, created_at, specialty, is_department_head"
-    )
-    .order("created_at", { ascending: false })
-
-  if (error) {
-    console.error(
-      "Error fetching user profiles:",
-      JSON.stringify(error, null, 2)
-    )
-  }
-
-  const rows = (profilesData ?? []) as ProfileRow[]
-
-  const users: UserProfile[] = rows.map((p) => {
-    const resolvedName = p.full_name?.trim() || "Unnamed User"
-    const resolvedCreatedAt = p.created_at || new Date().toISOString()
-    const resolvedActive = Boolean(p.is_active ?? true)
-    const resolvedRole = normalizeRole(p.role)
-    const resolvedSpecialty = p.specialty ? String(p.specialty).trim() : null
-
-    return {
-      id: p.id,
-      name: resolvedName,
-      full_name: resolvedName,
-      email: p.email || "",
-      role: resolvedRole,
-      phone: p.phone ?? null,
-      specialty: resolvedSpecialty,
-      is_department_head: Boolean(p.is_department_head),
-      is_active: resolvedActive,
-      isActive: resolvedActive,
-      created_at: resolvedCreatedAt,
-      createdAt: resolvedCreatedAt,
-    }
-  })
+  // Fetches profiles and hydrates `specialties[]` from `practitioner_specialties`
+  const users = await getUsers()
 
   return (
     <div className="max-w-8xl mx-auto flex w-full flex-col gap-6 p-4 sm:p-6 lg:p-8">

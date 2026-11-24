@@ -1,7 +1,7 @@
 /**
  * @file user.ts
  * @description Core RBAC roles, clinical specialties, audit log types,
- * and Zod-inferred DTOs aligned with `public.profiles`.
+ * and Zod-inferred DTOs aligned with `public.profiles` and multi-specialty assignments.
  */
 
 import { z } from "zod"
@@ -35,12 +35,11 @@ export type UserRole = (typeof USER_ROLES)[number]
 export const CLINICAL_SPECIALTIES = [
   "PSYCHOLOGY",
   "PSYCHIATRY",
-  "GENERAL_PRACTICE",
-  "ODONTOLOGY",
   "DENTISTRY",
-  "ORTHODONTICS",
-  "PEDIATRICS",
+  "GENERAL_MEDICINE",
   "NEURODEVELOPMENT",
+  "PEDIATRICS",
+  "ORTHODONTICS",
 ] as const
 
 export type ClinicalSpecialty = (typeof CLINICAL_SPECIALTIES)[number]
@@ -72,6 +71,7 @@ export interface User {
   phone?: string | null
   role: UserRole
   specialty?: ClinicalSpecialty | string | null
+  specialties?: Array<ClinicalSpecialty | string>
   is_department_head?: boolean
   is_active?: boolean
   isActive?: boolean
