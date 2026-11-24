@@ -1,11 +1,11 @@
-"use client"
-
 /**
  * @file specialist-dashboard-view.tsx
  * @description Tabbed specialist clinical workspace for Vitalis Platform,
  * separating clinical/dental summaries & inspection, assigned patients directory,
  * recent activity stream, and personal financial ledger / earnings analytics.
  */
+
+"use client"
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -23,6 +23,7 @@ import {
   Wallet,
 } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Badge } from "@/components/ui/badge"
 import { StatsGrid } from "@/components/dashboard/stats-grid"
 import { RecentClinicalRecords } from "@/components/dashboard/recent-clinical-records"
 import { PatientsListPanel } from "@/components/dashboard/patients-list-panel"
@@ -302,35 +303,40 @@ export function SpecialistDashboardView({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex w-full flex-col gap-3.5 sm:gap-4">
       {/* Compact Welcome Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-2.5 text-xs sm:text-sm">
-        <div className="flex items-center gap-2 text-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-600/20 bg-teal-600/5 px-3.5 py-2 text-xs">
+        <div className="flex min-w-0 items-center gap-2 text-foreground">
           <Sparkles
-            className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+            className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300"
             aria-hidden
           />
-          <span>{t("welcomeSpecialist", { name: displayName })}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {isDentalUser && (
-            <span className="rounded-md bg-teal-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-teal-700 ring-1 ring-teal-500/20 dark:text-teal-300">
-              DENTAL_SUITE
-            </span>
-          )}
-          <span className="rounded-md bg-background/80 px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground ring-1 ring-border">
-            {user.specialty || user.role}
+          <span className="truncate font-medium">
+            {t("welcomeSpecialist", { name: displayName })}
           </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {isDentalUser && (
+            <Badge
+              variant="outline"
+              className="border-teal-600/30 bg-teal-600/15 font-mono text-[10px] font-semibold text-teal-800 dark:text-teal-200"
+            >
+              DENTAL_SUITE
+            </Badge>
+          )}
+          <Badge variant="secondary" className="font-mono text-[10px]">
+            {user.specialty || user.role}
+          </Badge>
         </div>
       </div>
 
       {/* Header + Quick Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+      <div className="flex flex-col gap-3 rounded-2xl border bg-card px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
             {t("specialistTitle")}
           </h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <p className="truncate text-xs text-muted-foreground">
             {t("specialistSubtitle", { name: displayName })}
           </p>
         </div>
@@ -344,62 +350,72 @@ export function SpecialistDashboardView({
       <Tabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as WorkspaceTab)}
-        className="space-y-6"
+        className="w-full space-y-3.5"
       >
-        <div className="overflow-x-auto pb-1">
-          <TabsList className="inline-flex w-max min-w-full sm:w-auto sm:min-w-0">
-            <TabsTrigger value="clinical" className="shrink-0 gap-2 px-4">
-              <Stethoscope className="h-4 w-4" aria-hidden />
-              <span>{t("tabs.clinicalWorkspace")}</span>
-              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {specialistRecords.length + dentalRecords.length}
-              </span>
-            </TabsTrigger>
+        <TabsList className="h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-xl border bg-muted/40 p-1 sm:w-fit">
+          <TabsTrigger
+            value="clinical"
+            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-teal-600/35 data-[state=active]:bg-teal-600/12 data-[state=active]:text-teal-700 data-[state=active]:shadow-none dark:data-[state=active]:text-teal-300"
+          >
+            <Stethoscope className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>{t("tabs.clinicalWorkspace")}</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-teal-600/15 group-data-[state=active]:text-teal-800 dark:group-data-[state=active]:text-teal-200">
+              {specialistRecords.length + dentalRecords.length}
+            </span>
+          </TabsTrigger>
 
-            <TabsTrigger value="patients" className="shrink-0 gap-2 px-4">
-              <Users className="h-4 w-4" aria-hidden />
-              <span>{t("tabs.myPatients")}</span>
-              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {data.patients.length}
-              </span>
-            </TabsTrigger>
+          <TabsTrigger
+            value="patients"
+            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-indigo-500/35 data-[state=active]:bg-indigo-500/12 data-[state=active]:text-indigo-700 data-[state=active]:shadow-none dark:data-[state=active]:text-indigo-300"
+          >
+            <Users className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>{t("tabs.myPatients")}</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-indigo-500/15 group-data-[state=active]:text-indigo-800 dark:group-data-[state=active]:text-indigo-200">
+              {data.patients.length}
+            </span>
+          </TabsTrigger>
 
-            <TabsTrigger value="activity" className="shrink-0 gap-2 px-4">
-              <Activity className="h-4 w-4" aria-hidden />
-              <span>{t("tabs.recentActivity")}</span>
-              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {activityEntries.length}
-              </span>
-            </TabsTrigger>
+          <TabsTrigger
+            value="activity"
+            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-amber-600/35 data-[state=active]:bg-amber-500/12 data-[state=active]:text-amber-800 data-[state=active]:shadow-none dark:data-[state=active]:text-amber-300"
+          >
+            <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>{t("tabs.recentActivity")}</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-amber-500/15 group-data-[state=active]:text-amber-800 dark:group-data-[state=active]:text-amber-200">
+              {activityEntries.length}
+            </span>
+          </TabsTrigger>
 
-            <TabsTrigger value="financials" className="shrink-0 gap-2 px-4">
-              <Wallet className="h-4 w-4" aria-hidden />
-              <span>{t("tabs.earningsAndLedger")}</span>
-              {financialsLoaded && (
-                <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                  {transactions.length}
-                </span>
-              )}
-            </TabsTrigger>
-          </TabsList>
-        </div>
+          <TabsTrigger
+            value="financials"
+            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-emerald-600/35 data-[state=active]:bg-emerald-500/12 data-[state=active]:text-emerald-700 data-[state=active]:shadow-none dark:data-[state=active]:text-emerald-300"
+          >
+            <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>{t("tabs.earningsAndLedger")}</span>
+            {financialsLoaded && (
+              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-emerald-600/15 group-data-[state=active]:text-emerald-800 dark:group-data-[state=active]:text-emerald-200">
+                {transactions.length}
+              </span>
+            )}
+          </TabsTrigger>
+        </TabsList>
 
         {/* TAB 1: Clinical / Dental Workspace */}
-        <TabsContent value="clinical" className="mt-0 space-y-6">
+        <TabsContent value="clinical" className="mt-0 space-y-4">
           <RecentClinicalRecords records={specialistRecords} />
 
           {dentalRecords.length > 0 && (
-            <div className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <div className="space-y-3 rounded-2xl border border-teal-600/20 bg-card p-4 shadow-2xs">
+              <div className="flex items-center justify-between border-b pb-2.5">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-teal-800 sm:text-base dark:text-teal-300">
                   <Stethoscope
-                    className="h-4 w-4 text-teal-600 dark:text-teal-400"
+                    className="h-4 w-4 text-teal-700 dark:text-teal-300"
                     aria-hidden
                   />
                   Dental Records ({dentalRecords.length})
                 </h3>
               </div>
-              <ul className="divide-y divide-border text-xs">
+              <ul className="max-h-[48vh] divide-y divide-border/70 overflow-y-auto pr-1 text-xs">
                 {dentalRecords.map((dr) => (
                   <li
                     key={dr.id}
@@ -418,7 +434,7 @@ export function SpecialistDashboardView({
                     </div>
                     <Link
                       href={`/dashboard/patients/${dr.patient_id}`}
-                      className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                      className="inline-flex items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
                     >
                       <span>Open Dental Chart</span>
                       <ArrowUpRight className="h-3 w-3" aria-hidden />
@@ -430,12 +446,12 @@ export function SpecialistDashboardView({
           )}
 
           {/* Clinical Record Summary Preview */}
-          <div className="space-y-4 rounded-xl border bg-card p-6 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-3.5 rounded-2xl border bg-card p-4 shadow-2xs sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
               <div>
-                <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-foreground sm:text-base">
                   <FileText
-                    className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                    className="h-4 w-4 text-teal-700 dark:text-teal-300"
                     aria-hidden
                   />
                   {t("recordInspector.title")}
@@ -445,19 +461,19 @@ export function SpecialistDashboardView({
                 </p>
               </div>
               {specialistRecords.length > 0 && (
-                <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                <Badge variant="outline" className="font-mono text-[11px]">
                   {specialistRecords.length}
-                </span>
+                </Badge>
               )}
             </div>
 
             {specialistRecords.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
+              <p className="py-6 text-center text-xs text-muted-foreground">
                 {t("recordInspector.empty")}
               </p>
             ) : (
-              <div className="space-y-4">
-                <div className="flex gap-2 overflow-x-auto border-b pb-3">
+              <div className="space-y-3.5">
+                <div className="flex gap-2 overflow-x-auto border-b pb-2.5">
                   {specialistRecords.map((rec) => {
                     const isSelected = selectedRecord?.id === rec.id
                     return (
@@ -469,7 +485,7 @@ export function SpecialistDashboardView({
                         className={cn(
                           "shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
                           isSelected
-                            ? "bg-emerald-600 text-white shadow-xs"
+                            ? "bg-teal-700 text-white shadow-2xs"
                             : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
                         )}
                       >
@@ -496,22 +512,21 @@ export function SpecialistDashboardView({
 
         {/* TAB 2: My Assigned Patients */}
         <TabsContent value="patients" className="mt-0">
-          <PatientsListPanel
-            patients={data.patients}
-            title={t("myAssignedPatients")}
-          />
+          <div className="rounded-2xl border border-indigo-500/20 bg-card p-1 shadow-2xs">
+            <PatientsListPanel
+              patients={data.patients}
+              title={t("myAssignedPatients")}
+            />
+          </div>
         </TabsContent>
 
         {/* TAB 3: Recent Activity */}
         <TabsContent value="activity" className="mt-0">
-          <div className="space-y-4 rounded-xl border bg-card p-6 shadow-xs">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-4 rounded-2xl border border-amber-600/20 bg-card p-4 shadow-2xs sm:p-5">
+            <div className="flex flex-col gap-3 border-b pb-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                  <Activity
-                    className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
-                    aria-hidden
-                  />
+                <h3 className="flex items-center gap-2 text-sm font-bold text-amber-800 sm:text-base dark:text-amber-300">
+                  <Activity className="h-4 w-4" aria-hidden />
                   {t("activityTab.title")}
                 </h3>
                 <p className="text-xs text-muted-foreground">
@@ -539,7 +554,7 @@ export function SpecialistDashboardView({
                       className={cn(
                         "rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
                         active
-                          ? "bg-emerald-600 text-white shadow-2xs"
+                          ? "bg-amber-600 text-white shadow-2xs"
                           : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
                       )}
                     >
@@ -555,7 +570,7 @@ export function SpecialistDashboardView({
                 {t("activityTab.empty")}
               </p>
             ) : (
-              <ul className="divide-y divide-border">
+              <ul className="max-h-[60vh] divide-y divide-border/70 overflow-y-auto pr-1">
                 {filteredActivity.map((entry) => {
                   const Icon =
                     entry.category === "clinical"
@@ -569,20 +584,20 @@ export function SpecialistDashboardView({
                   return (
                     <li
                       key={entry.id}
-                      className="flex flex-col gap-2 py-3.5 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-2 py-3 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="flex items-start gap-3">
                         <span
                           className={cn(
                             "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
                             entry.category === "clinical" &&
-                              "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+                              "bg-teal-600/10 text-teal-700 dark:text-teal-300",
                             entry.category === "appointments" &&
-                              "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+                              "bg-amber-500/10 text-amber-700 dark:text-amber-300",
                             entry.category === "patients" &&
-                              "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+                              "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
                             entry.category === "payments" &&
-                              "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                              "bg-emerald-600/10 text-emerald-700 dark:text-emerald-300"
                           )}
                         >
                           <Icon className="h-4 w-4" aria-hidden />
@@ -617,7 +632,7 @@ export function SpecialistDashboardView({
                             onClick={() =>
                               handleOpenRecordFromActivity(entry.recordId!)
                             }
-                            className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                            className="inline-flex items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
                           >
                             <span>{t("activityTab.viewRecord")}</span>
                             <ArrowUpRight className="h-3 w-3" aria-hidden />
@@ -625,7 +640,7 @@ export function SpecialistDashboardView({
                         ) : entry.patientHref ? (
                           <Link
                             href={entry.patientHref}
-                            className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                            className="inline-flex items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
                           >
                             <span>Open</span>
                             <ArrowUpRight className="h-3 w-3" aria-hidden />
@@ -650,12 +665,14 @@ export function SpecialistDashboardView({
               <FinancialAnalyticsSkeleton />
             </div>
           ) : (
-            <ProfileFinancialAnalytics
-              ledgers={ledgers}
-              transactions={transactions}
-              title={t("financialSection.title")}
-              subtitle={t("financialSection.subtitle")}
-            />
+            <div className="rounded-2xl border border-emerald-600/20 bg-card p-1 shadow-2xs">
+              <ProfileFinancialAnalytics
+                ledgers={ledgers}
+                transactions={transactions}
+                title={t("financialSection.title")}
+                subtitle={t("financialSection.subtitle")}
+              />
+            </div>
           )}
         </TabsContent>
       </Tabs>
