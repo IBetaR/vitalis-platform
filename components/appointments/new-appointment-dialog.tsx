@@ -119,7 +119,7 @@ export function NewAppointmentDialog({
     setIsPaid(false)
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!patientId || !scheduledAt) {
       onValidationError(labels.selectPatientAndDateError)

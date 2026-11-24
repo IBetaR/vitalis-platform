@@ -366,7 +366,7 @@ export function ConsentAndQuotesPanel({
     }
   }
 
-  const handleSignConsent = (e: React.FormEvent) => {
+  const handleSignConsent = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (isConsentAlreadySigned || isPending) return
     setStatusMessage(null)
@@ -408,7 +408,7 @@ export function ConsentAndQuotesPanel({
     })
   }
 
-  const handleCreateQuote = (e: React.FormEvent) => {
+  const handleCreateQuote = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     setStatusMessage(null)
     const chosen = selectedTariff

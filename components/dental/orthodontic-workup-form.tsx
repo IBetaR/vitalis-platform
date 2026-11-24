@@ -342,7 +342,7 @@ export function OrthodonticWorkupForm({
     return { inNorm, outNorm }
   }, [ricketts])
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     setFeedback(null)
     setSavePulse("saving")

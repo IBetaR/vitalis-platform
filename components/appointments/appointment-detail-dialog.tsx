@@ -106,7 +106,7 @@ export function AppointmentDetailDialog({
     setIsPaid(Boolean(appointment.isPaid))
   }, [appointment, statusOptions])
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!appointment) return
 
