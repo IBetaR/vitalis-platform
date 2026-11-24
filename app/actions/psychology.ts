@@ -1,281 +1,117 @@
 /**
  * @file psychology.ts
- * @description Server Actions for managing a patient's single longitudinal psychology record
- * (`public.psychology_records`) and session/evaluation reports (`public.psychology_reports`)
- * with Zod validation, centralized RBAC/PSYCHOLOGY_SUITE scope checks, AES-256-GCM encryption,
- * practitioner license hydration, and audit logging.
+ * @description Server actions for creating/updating longitudinal psychology records and
+ * F.P.V.-structured psychology evaluation/session reports with RBAC, specialty checks,
+ * AES-256-GCM encryption, and audit logging.
  */
 
 "use server"
 
-import { createHash } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
-import { encryptClinicalData } from "@/lib/security/encryption"
-import {
-  createPsychologyReportSchema,
-  upsertPsychologyRecordSchema,
-} from "@/lib/schemas/psychology"
 import {
   AUDIT_ACTIONS,
   logAuditEvent,
   requireActiveActor,
 } from "@/lib/auth/server-guard"
+import { resolveCrudScope } from "@/lib/auth/permissions"
 import {
-  hasExecutiveClinicalAccess,
-  isPsychologySpecialist,
-  PSYCH_SPECIALTIES,
-  resolveCrudScope,
-} from "@/lib/auth/permissions"
+  assertPsychologyAccess,
+  computeAgeLabel,
+  resolvePractitionerSigner,
+} from "@/lib/api/psychology"
+import {
+  createPsychologyReportSchema,
+  upsertPsychologyRecordSchema,
+  type CreatePsychologyReportInput,
+  type UpsertPsychologyRecordInput,
+} from "@/lib/schemas/psychology"
+import {
+  encryptClinicalData,
+  encryptNullableClinicalData,
+} from "@/lib/security/encryption"
 
-function canonicalize(value: unknown): string {
-  if (value === null || typeof value !== "object") {
-    return JSON.stringify(value)
-  }
-  if (Array.isArray(value)) {
-    return `[${value.map(canonicalize).join(",")}]`
-  }
-  const obj = value as Record<string, unknown>
-  const keys = Object.keys(obj).sort()
-  return `{${keys
-    .map((k) => `${JSON.stringify(k)}:${canonicalize(obj[k])}`)
-    .join(",")}}`
-}
-
-function buildReportSignatureHash(payload: Record<string, unknown>): string {
-  return createHash("sha256").update(canonicalize(payload)).digest("hex")
-}
-
-function computeAgeLabel(
-  birthDateStr?: string | null,
-  referenceDateStr?: string
-): string | null {
-  if (!birthDateStr) return null
-  const birthDate = new Date(birthDateStr)
-  if (Number.isNaN(birthDate.getTime())) return null
-
-  const refDate = referenceDateStr ? new Date(referenceDateStr) : new Date()
-  if (Number.isNaN(refDate.getTime())) return null
-
-  let years = refDate.getUTCFullYear() - birthDate.getUTCFullYear()
-  let months = refDate.getUTCMonth() - birthDate.getUTCMonth()
-  if (refDate.getUTCDate() < birthDate.getUTCDate()) {
-    months -= 1
-  }
-  if (months < 0) {
-    years -= 1
-    months += 12
-  }
-  if (years < 0) return null
-
-  if (years === 0) return `${months} month${months === 1 ? "" : "s"}`
-  if (months === 0) return `${years} year${years === 1 ? "" : "s"}`
-  return `${years} year${years === 1 ? "" : "s"}, ${months} month${months === 1 ? "" : "s"}`
-}
-
-function resolveDefaultRegulatoryBody(
-  countryCode: string,
-  explicitBody?: string | null
-): string | null {
-  if (explicitBody && explicitBody.trim()) return explicitBody.trim()
-  if (countryCode.toUpperCase() === "VE") return "FPV"
-  return null
-}
-
-function encryptTextArray(items: string[] | undefined): string[] {
-  return (items ?? [])
+function encryptStringList(items?: string[]): string[] {
+  if (!Array.isArray(items)) return []
+  return items
     .map((item) => item.trim())
     .filter(Boolean)
     .map((item) => encryptClinicalData(item))
 }
 
-function encryptStringRecord(
-  obj: Record<string, unknown> | undefined
+function encryptStringMap(
+  raw?: Record<string, string | undefined>
 ): Record<string, string> {
-  const encrypted: Record<string, string> = {}
-  for (const [key, val] of Object.entries(obj ?? {})) {
+  if (!raw || typeof raw !== "object") return {}
+  const out: Record<string, string> = {}
+  for (const [key, val] of Object.entries(raw)) {
     if (typeof val === "string" && val.trim()) {
-      encrypted[key] = encryptClinicalData(val.trim())
+      out[key] = encryptClinicalData(val.trim())
     }
   }
-  return encrypted
+  return out
 }
 
-function buildCode(prefix: string): string {
-  const year = new Date().getFullYear()
-  const suffix = Math.floor(1000 + Math.random() * 9000)
-  return `${prefix}-${year}-${suffix}`
+function resolveDefaultRegulatoryBody(
+  countryCode: string,
+  explicit?: string | null
+): string | null {
+  const trimmed = (explicit ?? "").trim()
+  if (trimmed) return trimmed
+  if (countryCode === "VE") return "FPV"
+  if (countryCode === "AR") return "FEVA"
+  if (countryCode === "CO") return "COLPSIC"
+  if (countryCode === "BR") return "CFP"
+  if (countryCode === "US") return "APA"
+  return null
 }
 
-async function resolvePractitionerCredentials(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  practitionerId: string,
-  specialty: string,
-  fallbackName?: string | null,
-  fallbackSpecialty?: string | null,
-  practiceLocation?: string
+export async function upsertPsychologyRecordAction(
+  rawInput: UpsertPsychologyRecordInput
 ) {
-  const [{ data: licenses }, { data: specRow }] = await Promise.all([
-    supabase
-      .from("practitioner_licenses")
-      .select(
-        "id, credential_code, credential_type, issuing_body, jurisdiction, scope, status"
-      )
-      .eq("practitioner_id", practitionerId)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("practitioner_specialties")
-      .select("license_number, specialty")
-      .eq("practitioner_id", practitionerId)
-      .eq("specialty", specialty)
-      .maybeSingle(),
-  ])
+  const { supabase, actor } = await requireActiveActor()
+  const parsed = upsertPsychologyRecordSchema.safeParse(rawInput)
 
-  const activeLicense =
-    (licenses ?? []).find(
-      (l) =>
-        l.status === "VERIFIED" &&
-        /psych|neuro|fpv/i.test(
-          `${l.scope ?? ""} ${l.credential_type ?? ""} ${l.issuing_body ?? ""}`
-        )
-    ) ??
-    (licenses ?? []).find((l) => l.status === "VERIFIED") ??
-    (licenses ?? [])[0] ??
-    null
-
-  const licenseCode =
-    activeLicense?.credential_code || specRow?.license_number || ""
-
-  const titleParts = [
-    activeLicense?.credential_type ||
-      (specialty === "PSYCHIATRY"
-        ? "Psychiatrist"
-        : specialty === "NEURODEVELOPMENT"
-          ? "Neurodevelopment Specialist"
-          : fallbackSpecialty || "Psychologist"),
-    activeLicense?.issuing_body || null,
-  ].filter(Boolean)
-
-  const credentialSummary = [titleParts.join(" - "), licenseCode]
-    .filter(Boolean)
-    .join(" N° ")
-
-  return {
-    practitioner_license_id: activeLicense?.id ?? null,
-    jurisdiction: activeLicense?.jurisdiction ?? null,
-    signature: {
-      name: fallbackName?.trim() || "Specialist",
-      credential: credentialSummary || undefined,
-      license_code: licenseCode || undefined,
-      issuing_body: activeLicense?.issuing_body || undefined,
-      location: practiceLocation?.trim() || "Psychology Consultation",
-    },
-  }
-}
-
-export async function upsertPsychologyRecordAction(input: unknown) {
-  const rawInput = (input || {}) as Record<string, unknown>
-
-  const parsedResult = upsertPsychologyRecordSchema.safeParse(rawInput)
-  if (!parsedResult.success) {
-    const errorMessages = parsedResult.error.issues
-      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-      .join(", ")
-    throw new Error(`Validation failed: ${errorMessages}`)
-  }
-
-  const data = parsedResult.data
-  if (!PSYCH_SPECIALTIES.has(data.specialty)) {
-    throw new Error("Invalid specialty for a psychology record.")
-  }
-
-  const { actor } = await requireActiveActor()
-  const supabase = await createClient()
-
-  const isExecutive = hasExecutiveClinicalAccess(actor)
-  if (!isExecutive && !isPsychologySpecialist(actor)) {
-    await logAuditEvent(
-      supabase,
-      {
-        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
-        targetTable: "psychology_records",
-        ipAddress: actor.ip_address,
-        metadata: {
-          deniedOperation: "upsert_record",
-          reason: "missing_psychology_specialty",
-          patientId: data.patient_id,
-          actorRole: actor.role,
-          actorSpecialty: actor.specialty,
-          actorSpecialties: actor.specialties,
-        },
-      },
-      actor.ip_address
-    )
+  if (!parsed.success) {
     throw new Error(
-      "Forbidden: Psychology specialty or executive clinical access is required."
+      parsed.error.issues[0]?.message || "Invalid psychology record payload."
     )
   }
 
-  let isAssignedToPatient = isExecutive
-  if (!isExecutive) {
-    const { data: assignment } = await supabase
-      .from("patient_assignments")
-      .select("id")
-      .eq("patient_id", data.patient_id)
-      .eq("practitioner_id", actor.id)
-      .maybeSingle()
-    isAssignedToPatient = Boolean(assignment)
+  const input = parsed.data
+  const access = await assertPsychologyAccess(actor.id)
+  if (!access.allowed) {
+    throw new Error(
+      "Forbidden: Psychology specialty or executive role required."
+    )
   }
 
-  // Always check for the patient's single active longitudinal psychology record
-  const { data: existingRecord } = await supabase
+  const { data: existing } = await supabase
     .from("psychology_records")
-    .select("id, practitioner_id, specialty, record_code, record_identifier")
-    .eq("patient_id", data.patient_id)
+    .select("id, practitioner_id, record_code, record_identifier, status")
+    .eq("patient_id", input.patient_id)
     .is("deleted_at", null)
     .maybeSingle()
 
-  const crudScope = resolveCrudScope(actor, "PSYCHOLOGY_SUITE", {
-    ownerPractitionerId: existingRecord?.practitioner_id ?? null,
-    isAssignedToPatient,
-    recordSpecialty: existingRecord?.specialty ?? data.specialty,
+  const scope = resolveCrudScope(actor, "PSYCHOLOGY_SUITE", {
+    ownerPractitionerId: existing?.practitioner_id ?? actor.id,
+    isAssignedToPatient: true,
+    recordSpecialty: input.specialty,
   })
 
-  if (existingRecord) {
-    if (!crudScope.canUpdate) {
-      await logAuditEvent(
-        supabase,
-        {
-          actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
-          targetTable: "psychology_records",
-          targetRecordId: existingRecord.id,
-          ipAddress: actor.ip_address,
-          metadata: {
-            deniedOperation: "update",
-            domain: "PSYCHOLOGY_SUITE",
-            patientId: data.patient_id,
-            actorRole: actor.role,
-            actorSpecialty: actor.specialty,
-          },
-        },
-        actor.ip_address
-      )
-      throw new Error(
-        "Forbidden: You do not have permission to update this psychology record."
-      )
-    }
-  } else if (!crudScope.canCreate) {
+  const isMutationAllowed = existing ? scope.canUpdate : scope.canCreate
+  if (!isMutationAllowed) {
     await logAuditEvent(
       supabase,
       {
         actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
         targetTable: "psychology_records",
+        targetRecordId: existing?.id ?? null,
         ipAddress: actor.ip_address,
         metadata: {
-          deniedOperation: "create",
+          deniedOperation: existing ? "update" : "create",
           domain: "PSYCHOLOGY_SUITE",
-          patientId: data.patient_id,
+          patientId: input.patient_id,
           actorRole: actor.role,
           actorSpecialty: actor.specialty,
         },
@@ -283,384 +119,227 @@ export async function upsertPsychologyRecordAction(input: unknown) {
       actor.ip_address
     )
     throw new Error(
-      "Forbidden: You do not have permission to create a psychology record."
+      "Forbidden: You do not have permission to save psychology records."
     )
   }
 
-  const countryCode = data.country_code.toUpperCase()
+  const countryCode = input.country_code.trim().toUpperCase() || "VE"
   const regulatoryBody = resolveDefaultRegulatoryBody(
     countryCode,
-    data.regulatory_body
+    input.regulatory_body
   )
+  const nowIso = new Date().toISOString()
 
-  const encryptedPayload = {
-    specialty: data.specialty,
+  const payload = {
+    patient_id: input.patient_id,
+    practitioner_id: existing?.practitioner_id ?? actor.id,
+    specialty: input.specialty,
     country_code: countryCode,
     regulatory_body: regulatoryBody,
-    motive_of_consultation: data.motive_of_consultation
-      ? encryptClinicalData(data.motive_of_consultation)
-      : null,
-    background_summary: data.background_summary
-      ? encryptClinicalData(data.background_summary)
-      : null,
-    education_level: data.education_level ?? null,
-    occupation: data.occupation ?? null,
-    therapeutic_approach: data.therapeutic_approach ?? null,
-    treatment_plan: data.treatment_plan
-      ? encryptClinicalData(data.treatment_plan)
-      : null,
-    treatment_goals: encryptTextArray(data.treatment_goals),
-    current_diagnosis: data.current_diagnosis
-      ? encryptClinicalData(data.current_diagnosis)
-      : null,
-    secondary_diagnoses: encryptTextArray(data.secondary_diagnoses),
-    status: data.status,
-    metadata: data.metadata,
-    updated_at: new Date().toISOString(),
+    motive_of_consultation: encryptNullableClinicalData(
+      input.motive_of_consultation
+    ),
+    background_summary: encryptNullableClinicalData(input.background_summary),
+    education_level: input.education_level?.trim() || null,
+    occupation: input.occupation?.trim() || null,
+    therapeutic_approach: input.therapeutic_approach?.trim() || null,
+    treatment_plan: encryptNullableClinicalData(input.treatment_plan),
+    treatment_goals: encryptStringList(input.treatment_goals),
+    current_diagnosis: encryptNullableClinicalData(input.current_diagnosis),
+    secondary_diagnoses: encryptStringList(input.secondary_diagnoses),
+    status: input.status,
+    metadata: input.metadata ?? {},
+    updated_at: nowIso,
   }
 
-  let recordId: string
+  let recordId = existing?.id
 
-  if (existingRecord) {
-    const resolvedPractitionerId = isExecutive
-      ? (rawInput.practitioner_id as string | undefined) ||
-        existingRecord.practitioner_id ||
-        actor.id
-      : existingRecord.practitioner_id || actor.id
-
-    const { data: updated, error } = await supabase
+  if (existing?.id) {
+    const { error } = await supabase
       .from("psychology_records")
-      .update({
-        ...encryptedPayload,
-        practitioner_id: resolvedPractitionerId,
-      })
-      .eq("id", existingRecord.id)
-      .select("id")
-      .single()
+      .update(payload)
+      .eq("id", existing.id)
 
-    if (error || !updated) {
-      throw new Error(error?.message || "Failed to update psychology record.")
+    if (error) {
+      throw new Error(`Failed to update psychology record: ${error.message}`)
     }
-    recordId = updated.id
   } else {
-    const recordCode = buildCode("PSY")
-    const recordIdentifier = `${recordCode}-${data.patient_id.slice(0, 8).toUpperCase()}`
-
-    const { data: inserted, error } = await supabase
+    const generatedCode = `PSY-${Date.now().toString(36).toUpperCase()}`
+    const { data: created, error } = await supabase
       .from("psychology_records")
       .insert({
-        ...encryptedPayload,
-        record_code: recordCode,
-        record_identifier: recordIdentifier,
-        patient_id: data.patient_id,
-        practitioner_id: actor.id,
+        ...payload,
+        record_code: generatedCode,
+        record_identifier: generatedCode,
+        created_at: nowIso,
       })
       .select("id")
       .single()
 
-    if (error || !inserted) {
-      throw new Error(error?.message || "Failed to create psychology record.")
+    if (error || !created) {
+      throw new Error(
+        `Failed to create psychology record: ${error?.message ?? "Unknown error"}`
+      )
     }
-    recordId = inserted.id
+    recordId = created.id
   }
 
-  await logAuditEvent(
-    supabase,
-    {
-      actionType: AUDIT_ACTIONS.UPSERT_PSYCHOLOGY_RECORD,
-      targetTable: "psychology_records",
-      targetRecordId: recordId,
-      ipAddress: actor.ip_address,
-      metadata: {
-        operation: existingRecord ? "update" : "create",
-        patientId: data.patient_id,
-        specialty: data.specialty,
-        countryCode,
-        regulatoryBody,
-      },
-    },
-    actor.ip_address
-  )
-
-  revalidatePath(`/dashboard/patients/${data.patient_id}`)
-  revalidatePath(`/dashboard/patients/${data.patient_id}/psychology`)
+  revalidatePath(`/dashboard/patients/${input.patient_id}`)
+  revalidatePath(`/dashboard/patients/${input.patient_id}/psychology`)
+  revalidatePath("/dashboard")
 
   return { success: true, recordId }
 }
 
-export async function savePsychologyReportAction(input: unknown) {
-  const rawInput = (input || {}) as Record<string, unknown>
+export async function createPsychologyReportAction(
+  rawInput: CreatePsychologyReportInput
+) {
+  const { supabase, actor } = await requireActiveActor()
+  const parsed = createPsychologyReportSchema.safeParse(rawInput)
 
-  const parsedResult = createPsychologyReportSchema.safeParse(rawInput)
-  if (!parsedResult.success) {
-    const errorMessages = parsedResult.error.issues
-      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-      .join(", ")
-    throw new Error(`Validation failed: ${errorMessages}`)
-  }
-
-  const data = parsedResult.data
-  const { actor } = await requireActiveActor()
-  const supabase = await createClient()
-
-  const isExecutive = hasExecutiveClinicalAccess(actor)
-  if (!isExecutive && !isPsychologySpecialist(actor)) {
-    await logAuditEvent(
-      supabase,
-      {
-        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
-        targetTable: "psychology_reports",
-        targetRecordId: data.id ?? null,
-        ipAddress: actor.ip_address,
-        metadata: {
-          deniedOperation: data.id ? "update" : "create",
-          reason: "missing_psychology_specialty",
-          patientId: data.patient_id,
-          psychologyRecordId: data.psychology_record_id,
-          actorRole: actor.role,
-          actorSpecialty: actor.specialty,
-          actorSpecialties: actor.specialties,
-        },
-      },
-      actor.ip_address
-    )
+  if (!parsed.success) {
     throw new Error(
-      "Forbidden: Psychology specialty or executive clinical access is required."
+      parsed.error.issues[0]?.message || "Invalid psychology report payload."
     )
   }
 
-  let isAssignedToPatient = isExecutive
-  if (!isExecutive) {
-    const { data: assignment } = await supabase
-      .from("patient_assignments")
-      .select("id")
-      .eq("patient_id", data.patient_id)
-      .eq("practitioner_id", actor.id)
-      .maybeSingle()
-    isAssignedToPatient = Boolean(assignment)
+  const input = parsed.data
+  const access = await assertPsychologyAccess(actor.id)
+  if (!access.allowed) {
+    throw new Error(
+      "Forbidden: Psychology specialty or executive role required."
+    )
   }
 
-  const [{ data: record }, { data: patientRow }] = await Promise.all([
+  const [{ data: recordRow }, { data: patientRow }] = await Promise.all([
     supabase
       .from("psychology_records")
-      .select(
-        "id, patient_id, practitioner_id, specialty, country_code, regulatory_body, education_level, motive_of_consultation, therapeutic_approach, treatment_plan, treatment_goals, current_diagnosis, secondary_diagnoses, status"
-      )
-      .eq("id", data.psychology_record_id)
+      .select("id, practitioner_id, patient_id, specialty")
+      .eq("id", input.psychology_record_id)
       .is("deleted_at", null)
-      .maybeSingle(),
+      .single(),
     supabase
       .from("patients")
-      .select("id, full_name, date_of_birth, partner_id")
-      .eq("id", data.patient_id)
-      .maybeSingle(),
+      .select("id, date_of_birth")
+      .eq("id", input.patient_id)
+      .is("deleted_at", null)
+      .single(),
   ])
 
-  if (!record) {
-    throw new Error("Longitudinal psychology record not found.")
-  }
-  if (!patientRow) {
-    throw new Error("Patient not found.")
+  if (!recordRow || !patientRow) {
+    throw new Error("Psychology record or patient not found.")
   }
 
-  const crudScope = resolveCrudScope(actor, "PSYCHOLOGY_SUITE", {
-    ownerPractitionerId: record.practitioner_id,
-    isAssignedToPatient,
-    recordSpecialty: record.specialty,
+  const scope = resolveCrudScope(actor, "PSYCHOLOGY_SUITE", {
+    ownerPractitionerId: recordRow.practitioner_id ?? actor.id,
+    isAssignedToPatient: true,
+    recordSpecialty: recordRow.specialty ?? "PSYCHOLOGY",
   })
 
-  if (data.id ? !crudScope.canUpdate : !crudScope.canCreate) {
-    await logAuditEvent(
-      supabase,
-      {
-        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
-        targetTable: "psychology_reports",
-        targetRecordId: data.id,
-        ipAddress: actor.ip_address,
-        metadata: {
-          deniedOperation: data.id ? "update" : "create",
-          domain: "PSYCHOLOGY_SUITE",
-          patientId: data.patient_id,
-          psychologyRecordId: record.id,
-          actorRole: actor.role,
-          actorSpecialty: actor.specialty,
-        },
-      },
-      actor.ip_address
-    )
+  const isUpdate = Boolean(input.id)
+  if ((isUpdate && !scope.canUpdate) || (!isUpdate && !scope.canCreate)) {
     throw new Error(
-      "Forbidden: You do not have permission to save this psychology report."
+      "Forbidden: You do not have permission to create or update psychology reports."
     )
   }
 
-  const countryCode = (data.country_code || record.country_code || "VE")
-    .trim()
-    .toUpperCase()
+  const signer = await resolvePractitionerSigner(
+    actor.id,
+    input.practice_location
+  )
+  const countryCode = input.country_code.trim().toUpperCase() || "VE"
   const regulatoryBody = resolveDefaultRegulatoryBody(
     countryCode,
-    data.regulatory_body ?? record.regulatory_body
+    input.regulatory_body
   )
-
-  const signer = await resolvePractitionerCredentials(
-    supabase,
-    actor.id,
-    record.specialty,
-    actor.full_name,
-    actor.specialty,
-    data.practice_location
-  )
-
-  const computedAgeAtEval = computeAgeLabel(
+  const patientAgeAtEval = computeAgeLabel(
     patientRow.date_of_birth,
-    data.evaluation_date
+    input.evaluation_date
   )
+  const nowIso = new Date().toISOString()
 
-  const signedAt =
-    data.status === "FINALIZED" || data.status === "AMENDED"
-      ? new Date().toISOString()
-      : null
-
-  // Compute cryptographic hash over canonical plaintext before encrypting clinical fields
-  const signatureHash = signedAt
-    ? buildReportSignatureHash({
-        patientId: patientRow.id,
-        psychologyRecordId: record.id,
-        sessionNumber: data.session_number,
-        reportType: data.report_type,
-        countryCode,
-        regulatoryBody,
-        evaluationDate: data.evaluation_date,
-        reportDate: data.report_date,
-        signerId: actor.id,
-        licenseCode: signer.signature.license_code ?? null,
-        signedAt,
-        motiveOfConsultation: data.motive_of_consultation ?? null,
-        testsSummary: data.tests_summary ?? null,
-        primaryDiagnosis: data.primary_diagnosis ?? null,
-        secondaryDiagnoses: data.secondary_diagnoses,
-        generalConclusion: data.general_conclusion ?? null,
-        recommendations: data.recommendations,
-        interventionAreas: data.intervention_areas,
-      })
-    : null
-
-  const encryptedReportPayload = {
-    psychology_record_id: record.id,
-    appointment_id: data.appointment_id ?? null,
-    patient_id: data.patient_id,
+  const payload = {
+    psychology_record_id: input.psychology_record_id,
+    appointment_id: input.appointment_id ?? null,
+    patient_id: input.patient_id,
     practitioner_id: actor.id,
     practitioner_license_id: signer.practitioner_license_id,
     country_code: countryCode,
     regulatory_body: regulatoryBody,
-    session_number: data.session_number,
-    report_type: data.report_type,
-    evaluation_date: data.evaluation_date,
-    evaluation_period: data.evaluation_period ?? null,
-    report_date: data.report_date,
-    patient_age_at_eval: computedAgeAtEval,
-    education_level: data.education_level ?? record.education_level ?? null,
-    motive_of_consultation: data.motive_of_consultation
-      ? encryptClinicalData(data.motive_of_consultation)
-      : null,
-    exploration_methods: encryptTextArray(data.exploration_methods),
-    physical_appearance: data.physical_appearance
-      ? encryptClinicalData(data.physical_appearance)
-      : null,
-    behavior_during_evaluation: data.behavior_during_evaluation
-      ? encryptClinicalData(data.behavior_during_evaluation)
-      : null,
-    cognitive_affective_areas: encryptStringRecord(
-      data.cognitive_affective_areas
+    session_number: input.session_number,
+    report_type: input.report_type,
+    evaluation_date: input.evaluation_date,
+    evaluation_period: input.evaluation_period?.trim() || null,
+    report_date: input.report_date,
+    patient_age_at_eval: patientAgeAtEval,
+    education_level: input.education_level?.trim() || null,
+    motive_of_consultation: encryptNullableClinicalData(
+      input.motive_of_consultation
     ),
-    applied_tests: encryptTextArray(data.applied_tests),
-    tests_summary: data.tests_summary
-      ? encryptClinicalData(data.tests_summary)
-      : null,
-    primary_diagnosis: data.primary_diagnosis
-      ? encryptClinicalData(data.primary_diagnosis)
-      : null,
-    secondary_diagnoses: encryptTextArray(data.secondary_diagnoses),
-    general_conclusion: data.general_conclusion
-      ? encryptClinicalData(data.general_conclusion)
-      : null,
-    recommendations: encryptTextArray(data.recommendations),
-    intervention_areas: encryptStringRecord(data.intervention_areas),
+    exploration_methods: encryptStringList(input.exploration_methods),
+    physical_appearance: encryptNullableClinicalData(input.physical_appearance),
+    behavior_during_evaluation: encryptNullableClinicalData(
+      input.behavior_during_evaluation
+    ),
+    cognitive_affective_areas: encryptStringMap(
+      input.cognitive_affective_areas
+    ),
+    applied_tests: encryptStringList(input.applied_tests),
+    tests_summary: encryptNullableClinicalData(input.tests_summary),
+    primary_diagnosis: encryptNullableClinicalData(input.primary_diagnosis),
+    secondary_diagnoses: encryptStringList(input.secondary_diagnoses),
+    general_conclusion: encryptNullableClinicalData(input.general_conclusion),
+    recommendations: encryptStringList(input.recommendations),
+    intervention_areas: encryptStringMap(input.intervention_areas),
     professional_signature: {
       ...signer.signature,
       country_code: countryCode,
       regulatory_body: regulatoryBody,
-      signed_at: signedAt,
+      signed_at: input.status === "FINALIZED" ? nowIso : null,
     },
-    record_snapshot: {
-      record_id: record.id,
-      specialty: record.specialty,
-      country_code: record.country_code,
-      regulatory_body: record.regulatory_body,
-      captured_at: new Date().toISOString(),
-    },
-    signed_at: signedAt,
-    signature_hash: signatureHash,
-    signer_ip: actor.ip_address ?? null,
-    signer_user_agent: actor.user_agent ?? null,
-    status: data.status,
-    updated_at: new Date().toISOString(),
+    signed_at: input.status === "FINALIZED" ? nowIso : null,
+    status: input.status,
+    updated_at: nowIso,
   }
 
-  let persistedReportId: string
+  let reportId = input.id
 
-  if (data.id) {
-    const { data: updated, error } = await supabase
+  if (input.id) {
+    const { error } = await supabase
       .from("psychology_reports")
-      .update(encryptedReportPayload)
-      .eq("id", data.id)
-      .select("id")
-      .single()
+      .update(payload)
+      .eq("id", input.id)
+      .eq("patient_id", input.patient_id)
 
-    if (error || !updated) {
-      throw new Error(error?.message || "Failed to update psychology report.")
+    if (error) {
+      throw new Error(`Failed to update psychology report: ${error.message}`)
     }
-    persistedReportId = updated.id
   } else {
-    const reportCode = buildCode("INF")
-    const { data: inserted, error } = await supabase
+    const reportCode = `FPV-${new Date().getUTCFullYear()}-${String(
+      input.session_number
+    ).padStart(2, "0")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+
+    const { data: created, error } = await supabase
       .from("psychology_reports")
       .insert({
-        ...encryptedReportPayload,
+        ...payload,
         report_code: reportCode,
+        created_at: nowIso,
       })
       .select("id")
       .single()
 
-    if (error || !inserted) {
-      throw new Error(error?.message || "Failed to create psychology report.")
+    if (error || !created) {
+      throw new Error(
+        `Failed to create psychology report: ${error?.message ?? "Unknown error"}`
+      )
     }
-    persistedReportId = inserted.id
+    reportId = created.id
   }
 
-  if (signedAt && signatureHash) {
-    await logAuditEvent(
-      supabase,
-      {
-        actionType: AUDIT_ACTIONS.SIGN_PSYCHOLOGY_REPORT,
-        targetTable: "psychology_reports",
-        targetRecordId: persistedReportId,
-        ipAddress: actor.ip_address,
-        metadata: {
-          patientId: data.patient_id,
-          psychologyRecordId: record.id,
-          sessionNumber: data.session_number,
-          reportType: data.report_type,
-          countryCode,
-          regulatoryBody,
-          signatureHashPrefix: signatureHash.slice(0, 12),
-        },
-      },
-      actor.ip_address
-    )
-  }
+  revalidatePath(`/dashboard/patients/${input.patient_id}`)
+  revalidatePath(`/dashboard/patients/${input.patient_id}/psychology`)
+  revalidatePath("/dashboard")
 
-  revalidatePath(`/dashboard/patients/${data.patient_id}`)
-  revalidatePath(`/dashboard/patients/${data.patient_id}/psychology`)
-
-  return { success: true, reportId: persistedReportId }
+  return { success: true, reportId }
 }

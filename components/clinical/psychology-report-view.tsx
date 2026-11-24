@@ -1,15 +1,14 @@
 /**
  * @file psychology-report-view.tsx
  * @description Client component for rendering structured psychological
- *  reports (U.C.V.-F.P.V. institutional template)
- * with financial price/payment status highlight badges and 
- * clinical status indicators.
+ * reports (U.C.V.-F.P.V. institutional template) with financial price/payment
+ * status highlight badges, clinical status indicators, and compact layout.
  */
 
 "use client"
 
 import type { PsychologyReportMetadata } from "@/lib/types/dashboard"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { ClinicalReportActions } from "@/components/clinical/clinical-report-actions"
 import {
   CheckCircle2,
@@ -42,6 +41,7 @@ export function PsychologyReportView({
   metadata,
   notes,
 }: PsychologyReportViewProps) {
+  const locale = useLocale()
   const t = useTranslations("PsychologyReport")
   const tCommon = useTranslations("ClinicalRecordForm")
 
@@ -60,7 +60,7 @@ export function PsychologyReportView({
 
   const formattedServiceType = serviceType
     ? serviceType.replace(/_/g, " ")
-    : "CLINICAL REPORT"
+    : t("defaultServiceType")
 
   const isCompleted = status?.toUpperCase() === "COMPLETED"
 
@@ -115,18 +115,19 @@ export function PsychologyReportView({
         ? meta.recommendations
         : []
 
+  const unspecifiedText = t("unspecified")
   const cognitiveAcademic =
-    interventionAreas.cognitive_academic || "Sin especificar"
+    interventionAreas.cognitive_academic || unspecifiedText
   const communicativeSocial =
-    interventionAreas.communicative_social || "Sin especificar"
+    interventionAreas.communicative_social || unspecifiedText
   const environmentalGuidelines =
     interventionAreas.environmental_guidelines ||
     interventionAreas.environment_recommendations ||
-    "Sin especificar"
+    unspecifiedText
   const followUpAndGoals =
     interventionAreas.follow_up_and_goals ||
     interventionAreas.follow_up ||
-    "Sin especificar"
+    unspecifiedText
 
   const signerName =
     creds.name ||
@@ -136,7 +137,9 @@ export function PsychologyReportView({
     creds.fpv_number || creds.title
       ? [
           creds.title,
-          creds.fpv_number ? `F.P.V. ${creds.fpv_number}` : undefined,
+          creds.fpv_number
+            ? t("fpvCredential", { number: creds.fpv_number })
+            : undefined,
         ]
           .filter(Boolean)
           .join(" — ")
@@ -162,18 +165,21 @@ export function PsychologyReportView({
       ? generalData.exploration_methods
       : meta.exploration_methods
 
+  const ageBirthText = `${patientAge || t("notAvailable")}${birthDate ? ` (${birthDate})` : ""}`
+
   return (
-    <div className="space-y-6 text-sm">
+    <div className="space-y-4 text-xs sm:space-y-5 sm:text-sm">
       {/* Top Highlight Header: Traceability, Price, Payment & Clinical Status */}
-      <div className="flex flex-col gap-4 rounded-xl border bg-muted/40 p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
+      <div className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-3.5 sm:p-4">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5">
             <div className="text-xs font-semibold text-primary">
               {t("traceabilityCode", { code: reportCode })}
             </div>
             <div className="text-xs text-muted-foreground">
               {t("evaluationDate", { date: evaluationDate })}
-              {reportDate !== evaluationDate && ` · Informe: ${reportDate}`}
+              {reportDate !== evaluationDate &&
+                ` · ${t("reportDateSuffix", { date: reportDate })}`}
             </div>
           </div>
 
@@ -187,14 +193,12 @@ export function PsychologyReportView({
         </div>
 
         {/* Highlight Badges Bar: Service Type, Clinical Status, Fee & Payment Settlement */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
-          {/* Service Type Pill */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1 text-xs font-semibold text-foreground shadow-2xs">
-            <Layers className="h-3.5 w-3.5 text-primary" />
+            <Layers className="h-3.5 w-3.5 text-primary" aria-hidden />
             {formattedServiceType}
           </span>
 
-          {/* Clinical Status Badge */}
           <span
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${
               isCompleted
@@ -202,16 +206,15 @@ export function PsychologyReportView({
                 : "bg-amber-500/10 text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-300"
             }`}
           >
-            <FileCheck2 className="h-3.5 w-3.5" />
-            {status || "COMPLETED"}
+            <FileCheck2 className="h-3.5 w-3.5" aria-hidden />
+            {status || t("defaultStatus")}
           </span>
 
-          {/* Price & Payment Status Highlight */}
           {numericPrice !== null && (
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-3 py-1 text-xs font-bold text-primary ring-1 ring-primary/25">
-                <DollarSign className="h-3.5 w-3.5" />
-                {numericPrice.toLocaleString("en-US", {
+              <span className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-3 py-1 text-xs font-bold text-primary tabular-nums ring-1 ring-primary/25">
+                <DollarSign className="h-3.5 w-3.5" aria-hidden />
+                {numericPrice.toLocaleString(locale, {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}
@@ -227,13 +230,13 @@ export function PsychologyReportView({
                 >
                   {isPaid ? (
                     <>
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Paid
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                      {t("paidBadge")}
                     </>
                   ) : (
                     <>
-                      <Clock className="h-3.5 w-3.5" />
-                      Pending Payment
+                      <Clock className="h-3.5 w-3.5" aria-hidden />
+                      {t("pendingPaymentBadge")}
                     </>
                   )}
                 </span>
@@ -243,78 +246,98 @@ export function PsychologyReportView({
         </div>
       </div>
 
-      {/* Patient & Evaluation General Data */}
-      <div className="grid grid-cols-1 gap-2 rounded-lg border bg-card p-4 text-xs sm:grid-cols-2">
-        <div>
-          <span className="font-medium">Edad / Fecha de Nacimiento:</span>{" "}
-          {patientAge || t("notAvailable")}
-          {birthDate ? ` (${birthDate})` : ""}
+      {/* Compact 2-Column General Data Grid */}
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 rounded-xl border bg-card p-3.5 text-xs sm:grid-cols-2 sm:p-4">
+        <div className="min-w-0">
+          <dt className="inline font-semibold text-foreground">
+            {t("ageAndBirthDate")}:{" "}
+          </dt>
+          <dd className="inline text-muted-foreground">{ageBirthText}</dd>
         </div>
-        <div>
-          <span className="font-medium">{t("educationLevel")}:</span>{" "}
-          {educationLevel}
+        <div className="min-w-0">
+          <dt className="inline font-semibold text-foreground">
+            {t("educationLevel")}:{" "}
+          </dt>
+          <dd className="inline text-muted-foreground">{educationLevel}</dd>
         </div>
-        <div className="col-span-1 sm:col-span-2">
-          <span className="font-medium">{tCommon("motivatingReason")}:</span>{" "}
-          {consultationReason}
+        <div className="min-w-0 sm:col-span-2">
+          <dt className="inline font-semibold text-foreground">
+            {tCommon("motivatingReason")}:{" "}
+          </dt>
+          <dd className="inline text-muted-foreground">{consultationReason}</dd>
         </div>
-        <div className="col-span-1 pt-1 sm:col-span-2">
-          <span className="font-medium">{t("explorationMethods")}:</span>{" "}
-          {renderExplorationMethods(explorationMethodsSource)}
+        <div className="min-w-0 border-t border-border/50 pt-2 sm:col-span-2">
+          <dt className="inline font-semibold text-foreground">
+            {t("explorationMethods")}:{" "}
+          </dt>
+          <dd className="inline text-muted-foreground">
+            {renderExplorationMethods(explorationMethodsSource)}
+          </dd>
         </div>
-      </div>
+      </dl>
 
-      <div className="space-y-2">
-        <h4 className="border-b pb-1 text-base font-semibold text-primary">
-          {t("section1Title")}
-        </h4>
-        <div className="grid gap-2 pl-2">
-          <p>
-            <span className="font-medium">{t("physicalAppearance")}:</span>{" "}
-            {physicalAppearance}
-          </p>
-          <p>
-            <span className="font-medium">
-              {t("behaviorDuringEvaluation")}:
-            </span>{" "}
-            {behaviorDuringEvaluation}
-          </p>
-          {cognitiveAffectiveAreas && (
+      {/* Sections 1–4 */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="space-y-1.5 rounded-xl border bg-card p-3.5 sm:p-4">
+          <h4 className="border-b pb-1 text-sm font-semibold text-primary sm:text-base">
+            {t("section1Title")}
+          </h4>
+          <div className="space-y-1.5 pt-1 text-xs sm:text-sm">
             <p>
-              <span className="font-medium">Áreas Cognitivas y Afectivas:</span>{" "}
-              {cognitiveAffectiveAreas}
+              <span className="font-medium">{t("physicalAppearance")}:</span>{" "}
+              <span className="text-muted-foreground">
+                {physicalAppearance}
+              </span>
             </p>
-          )}
-        </div>
+            <p>
+              <span className="font-medium">
+                {t("behaviorDuringEvaluation")}:
+              </span>{" "}
+              <span className="text-muted-foreground">
+                {behaviorDuringEvaluation}
+              </span>
+            </p>
+            {cognitiveAffectiveAreas && (
+              <p>
+                <span className="font-medium">
+                  {t("cognitiveAffectiveAreas")}:
+                </span>{" "}
+                <span className="text-muted-foreground">
+                  {cognitiveAffectiveAreas}
+                </span>
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section className="space-y-1.5 rounded-xl border bg-card p-3.5 sm:p-4">
+          <h4 className="border-b pb-1 text-sm font-semibold text-primary sm:text-base">
+            {t("section3Title")}
+          </h4>
+          <p className="pt-1 font-medium text-foreground">{primaryDiagnosis}</p>
+        </section>
       </div>
 
-      <div className="space-y-2">
-        <h4 className="border-b pb-1 text-base font-semibold text-primary">
+      <section className="space-y-1.5 rounded-xl border bg-card p-3.5 sm:p-4">
+        <h4 className="border-b pb-1 text-sm font-semibold text-primary sm:text-base">
           {t("section2Title")}
         </h4>
-        <p className="pl-2 whitespace-pre-wrap text-muted-foreground">
+        <p className="pt-1 whitespace-pre-wrap text-muted-foreground">
           {testsSummary}
         </p>
-      </div>
+      </section>
 
-      <div className="space-y-2">
-        <h4 className="border-b pb-1 text-base font-semibold text-primary">
-          {t("section3Title")}
-        </h4>
-        <p className="pl-2 font-medium text-foreground">{primaryDiagnosis}</p>
-      </div>
-
-      <div className="space-y-2">
-        <h4 className="border-b pb-1 text-base font-semibold text-primary">
+      <section className="space-y-2 rounded-xl border bg-card p-3.5 sm:p-4">
+        <h4 className="border-b pb-1 text-sm font-semibold text-primary sm:text-base">
           {t("section4Title")}
         </h4>
-        <p className="pl-2">
+        <p>
           <span className="font-medium">{t("generalConclusion")}:</span>{" "}
-          {generalConclusion}
+          <span className="text-muted-foreground">{generalConclusion}</span>
         </p>
-        <div className="pt-1 pl-2">
+        <div className="pt-0.5">
           <span className="font-medium">{t("recommendations")}:</span>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-muted-foreground sm:text-sm">
             {recommendationsList.length > 0 ? (
               recommendationsList.map((rec, index) => (
                 <li key={index}>{rec}</li>
@@ -324,16 +347,17 @@ export function PsychologyReportView({
             )}
           </ul>
         </div>
-      </div>
+      </section>
 
-      <div className="space-y-3">
-        <h4 className="border-b pb-1 text-base font-semibold text-primary">
-          5. Áreas de Intervención y Estrategias
+      {/* Section 5: Intervention Areas */}
+      <section className="space-y-2.5 rounded-xl border bg-card p-3.5 sm:p-4">
+        <h4 className="border-b pb-1 text-sm font-semibold text-primary sm:text-base">
+          {t("section5Title")}
         </h4>
-        <div className="grid grid-cols-1 gap-4 pl-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1 rounded-lg border bg-muted/20 p-3">
             <h5 className="text-xs font-bold text-teal-800 dark:text-teal-400">
-              A) Área Cognitiva y Académica
+              {t("areaCognitiveAcademic")}
             </h5>
             <p className="text-xs whitespace-pre-wrap text-muted-foreground">
               {cognitiveAcademic}
@@ -342,7 +366,7 @@ export function PsychologyReportView({
 
           <div className="space-y-1 rounded-lg border bg-muted/20 p-3">
             <h5 className="text-xs font-bold text-teal-800 dark:text-teal-400">
-              B) Área Comunicativa / Social
+              {t("areaCommunicativeSocial")}
             </h5>
             <p className="text-xs whitespace-pre-wrap text-muted-foreground">
               {communicativeSocial}
@@ -351,7 +375,7 @@ export function PsychologyReportView({
 
           <div className="space-y-1 rounded-lg border bg-muted/20 p-3">
             <h5 className="text-xs font-bold text-teal-800 dark:text-teal-400">
-              C) Recomendaciones para el Entorno (Familiar / Escolar)
+              {t("areaEnvironmental")}
             </h5>
             <p className="text-xs whitespace-pre-wrap text-muted-foreground">
               {environmentalGuidelines}
@@ -360,20 +384,21 @@ export function PsychologyReportView({
 
           <div className="space-y-1 rounded-lg border bg-muted/20 p-3">
             <h5 className="text-xs font-bold text-teal-800 dark:text-teal-400">
-              D) Seguimiento y Evaluación
+              {t("areaFollowUp")}
             </h5>
             <p className="text-xs whitespace-pre-wrap text-muted-foreground">
               {followUpAndGoals}
             </p>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="mt-8 border-t pt-4 text-right text-xs text-muted-foreground">
+      {/* Practitioner Signature */}
+      <footer className="border-t pt-3 text-right text-xs text-muted-foreground">
         <p className="font-semibold text-foreground">{signerName}</p>
         <p className="font-mono text-primary">{signerCredential}</p>
         <p>{signerLocation}</p>
-      </div>
+      </footer>
     </div>
   )
 }

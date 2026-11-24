@@ -1,3 +1,9 @@
+/**
+ * @file page.tsx
+ * @description Main dashboard Server Component streaming role- and specialty-scoped summary DTOs
+ * into PatientPortalView, PsychologyDashboardView, SpecialistDashboardView, or AdminDashboardView.
+ */
+
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import { getTranslations } from "next-intl/server"
@@ -6,7 +12,15 @@ import { redirect } from "next/navigation"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getDashboardData } from "@/lib/api/dashboard-server"
 import { getPatientPortalData } from "@/lib/api/patient-portal-server"
+import { createClient } from "@/lib/supabase/server"
+import {
+  isDentalSpecialist,
+  isPsychologySpecialist,
+  PSYCH_SPECIALTIES,
+  resolveCrudScope,
+} from "@/lib/auth/permissions"
 import { AdminDashboardView } from "@/components/dashboard/admin-dashboard-view"
+import { PsychologyDashboardView } from "@/components/dashboard/psychology-dashboard-view"
 import { SpecialistDashboardView } from "@/components/dashboard/specialist-dashboard-view"
 import { PatientPortalView } from "@/components/dashboard/patient-portal-view"
 import { SpecialistDashboardSkeleton } from "@/components/dashboard/specialist-dashboard-skeleton"
@@ -35,14 +49,102 @@ async function DashboardWorkspaceStream({
   hasExecutiveAccess: boolean
   isDepartmentHead: boolean
 }) {
-  const data = await getDashboardData(currentUser.id, currentUser.role, {
+  const supabase = await createClient()
+
+  const { data: specialtyRows } = await supabase
+    .from("practitioner_specialties")
+    .select("specialty")
+    .eq("practitioner_id", currentUser.id)
+
+  const additionalSpecialties = Array.from(
+    new Set(
+      (specialtyRows ?? [])
+        .map((row) =>
+          String(row.specialty ?? "")
+            .trim()
+            .toUpperCase()
+        )
+        .filter(Boolean)
+    )
+  )
+
+  const primarySpecialty = currentUser.specialty
+    ? String(currentUser.specialty).trim().toUpperCase()
+    : (additionalSpecialties[0] ?? null)
+
+  const allSpecialties = Array.from(
+    new Set([
+      ...(primarySpecialty ? [primarySpecialty] : []),
+      ...additionalSpecialties,
+    ])
+  )
+
+  const enrichedUser: User = {
+    ...currentUser,
+    specialty: primarySpecialty,
+    specialties: allSpecialties,
+  }
+
+  const data = await getDashboardData(enrichedUser.id, enrichedUser.role, {
     isDepartmentHead,
+    primarySpecialty,
+    additionalSpecialties,
   })
 
-  return hasExecutiveAccess ? (
-    <AdminDashboardView data={data} user={currentUser} />
-  ) : (
-    <SpecialistDashboardView data={data} user={currentUser} />
+  const actorContext = {
+    id: enrichedUser.id,
+    email: enrichedUser.email,
+    role: enrichedUser.role,
+    specialty: primarySpecialty,
+    specialties: allSpecialties,
+    is_active: enrichedUser.is_active,
+    is_department_head: isDepartmentHead,
+  }
+
+  const isDentalUser = isDentalSpecialist(actorContext)
+  const isPsychologyUser = isPsychologySpecialist(actorContext)
+
+  if (hasExecutiveAccess) {
+    return (
+      <AdminDashboardView
+        data={data}
+        user={enrichedUser}
+        isDentalUser={isDentalUser}
+      />
+    )
+  }
+
+  // Route to Psychology workspace if user is psychology-scoped (and primary isn't dental)
+  if (
+    isPsychologyUser &&
+    (!isDentalUser ||
+      (primarySpecialty !== null && PSYCH_SPECIALTIES.has(primarySpecialty)))
+  ) {
+    const psychologyScope = resolveCrudScope(actorContext, "PSYCHOLOGY_SUITE", {
+      ownerPractitionerId: enrichedUser.id,
+      isAssignedToPatient: true,
+      recordSpecialty: primarySpecialty ?? "PSYCHOLOGY",
+    })
+    const patientsScope = resolveCrudScope(actorContext, "PATIENTS", {
+      recordSpecialty: primarySpecialty ?? "PSYCHOLOGY",
+    })
+
+    return (
+      <PsychologyDashboardView
+        data={data}
+        user={enrichedUser}
+        psychologyScope={psychologyScope}
+        patientsScope={patientsScope}
+      />
+    )
+  }
+
+  return (
+    <SpecialistDashboardView
+      data={data}
+      user={enrichedUser}
+      isDentalUser={isDentalUser}
+    />
   )
 }
 

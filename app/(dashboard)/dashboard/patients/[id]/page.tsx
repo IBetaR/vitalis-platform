@@ -1,18 +1,27 @@
 /**
  * @file page.tsx
  * @description Server Component for patient detail view with corporate partner
- * affiliation indicators, role/specialty-gated workspace access, edit
- * capabilities, and internationalization support.
+ * affiliation indicators, role/specialty-gated workspace access, psychology
+ * workspace shortcut, edit capabilities, and internationalization support.
  */
 
 import "server-only"
+import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { getLocale, getTranslations } from "next-intl/server"
+import { Brain, ArrowUpRight } from "lucide-react"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getUserById } from "@/lib/api/users"
 import { getPatientByIdServer } from "@/lib/api/patients-server"
 import { createClient } from "@/lib/supabase/server"
+import {
+  isDentalSpecialist,
+  isPsychologySpecialist,
+  PSYCH_SPECIALTIES,
+  resolveCrudScope,
+} from "@/lib/auth/permissions"
 import { getDentalWorkspaceAccess } from "@/lib/types/dental"
+import { Button } from "@/components/ui/button"
 import { PatientSummaryBanner } from "@/components/patients/patient-summary-banner"
 import { PatientWorkspaceTabs } from "@/components/patients/patient-workspace-tabs"
 import { hydrateClinicalRecordRow } from "@/lib/security/clinical-hydrator"
@@ -54,7 +63,11 @@ export default async function PatientDetailPage({
     }
   }
 
-  const [{ data: assignment }, { data: dentalRecord }] = await Promise.all([
+  const [
+    { data: assignment },
+    { data: dentalRecord },
+    { data: specialtyRows },
+  ] = await Promise.all([
     supabase
       .from("patient_assignments")
       .select("id")
@@ -68,6 +81,10 @@ export default async function PatientDetailPage({
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("practitioner_specialties")
+      .select("specialty")
+      .eq("practitioner_id", sessionUser.id),
   ])
 
   const hasDentalRecordInHistory =
@@ -78,24 +95,76 @@ export default async function PatientDetailPage({
       )
     )
 
-  const dentalAccess = getDentalWorkspaceAccess(sessionUser, {
-    patientSpecialty: patient.specialty,
-    recordSpecialty: dentalRecord?.specialty ?? null,
-    hasDentalRecord: hasDentalRecordInHistory,
-    isAssignedToPatient: Boolean(assignment),
-  })
+  const practitionerSpecialties = Array.from(
+    new Set(
+      (specialtyRows ?? [])
+        .map((row) =>
+          String(row.specialty ?? "")
+            .trim()
+            .toUpperCase()
+        )
+        .filter(Boolean)
+    )
+  )
 
-  const normalizedRole = String(
+  const effectiveRole = String(
     fullUser.role ?? sessionUser.role ?? ""
   ).toUpperCase()
-  const normalizedSpecialty = String(
+  const effectivePrimarySpecialty = String(
     fullUser.specialty ?? sessionUser.specialty ?? ""
   ).toUpperCase()
 
-  const isAdmin = ["ADMIN", "SUPER_ADMIN"].includes(normalizedRole)
-  const isOdontologist =
-    ["ODONTOLOGY", "DENTISTRY", "ORTHODONTICS"].includes(normalizedSpecialty) ||
-    ["ODONTOLOGY", "DENTISTRY", "ORTHODONTICS"].includes(normalizedRole)
+  const actorContext = {
+    ...sessionUser,
+    role: effectiveRole,
+    specialty: effectivePrimarySpecialty || sessionUser.specialty,
+    specialties: practitionerSpecialties,
+    is_active: fullUser.is_active ?? sessionUser.is_active ?? true,
+    is_department_head:
+      fullUser.is_department_head ?? sessionUser.is_department_head,
+  }
+
+  const isOdontologist = isDentalSpecialist({
+    role: effectiveRole,
+    primarySpecialty: effectivePrimarySpecialty,
+    additionalSpecialties: practitionerSpecialties,
+  })
+
+  const isPsychologist = isPsychologySpecialist(actorContext)
+  const isAdmin = [
+    "ADMIN",
+    "SUPER_ADMIN",
+    "SYSTEM_ADMIN",
+    "CLINICAL_DIRECTOR",
+  ].includes(effectiveRole)
+
+  const patientSpecUpper = String(patient.specialty ?? "")
+    .trim()
+    .toUpperCase()
+  const isPsychologyPatient =
+    PSYCH_SPECIALTIES.has(patientSpecUpper) ||
+    records.some((r) =>
+      PSYCH_SPECIALTIES.has(String(r.specialty ?? "").toUpperCase())
+    )
+
+  const psychologyScope = resolveCrudScope(actorContext, "PSYCHOLOGY_SUITE", {
+    isAssignedToPatient: Boolean(assignment),
+    recordSpecialty: patient.specialty ?? "PSYCHOLOGY",
+  })
+
+  const canOpenPsychologyWorkspace =
+    psychologyScope.canView &&
+    (isPsychologist || isAdmin || isPsychologyPatient)
+
+  const dentalAccess = getDentalWorkspaceAccess(
+    actorContext as Parameters<typeof getDentalWorkspaceAccess>[0],
+    {
+      patientSpecialty: patient.specialty,
+      recordSpecialty: dentalRecord?.specialty ?? null,
+      hasDentalRecord: hasDentalRecordInHistory,
+      isAssignedToPatient: Boolean(assignment),
+    }
+  )
 
   const visibleRecords = (
     isAdmin
@@ -123,6 +192,7 @@ export default async function PatientDetailPage({
       <PatientSummaryBanner
         patient={patient}
         partnerName={partnerName}
+        isDentalSpecialist={isOdontologist}
         labels={{
           backToList: t("backToList"),
           partnerLabel: formattedPartnerLabel || t("corporateDefault"),
@@ -134,6 +204,36 @@ export default async function PatientDetailPage({
         }}
       />
 
+      {canOpenPsychologyWorkspace && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-500/25 bg-teal-500/5 px-4 py-3">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+            <Brain
+              className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300"
+              aria-hidden
+            />
+            <span className="font-medium text-foreground">
+              {uiLocale === "es"
+                ? "Historia Clínica Psicológica e Informes F.P.V."
+                : "Longitudinal Psychology Record & F.P.V. Reports"}
+            </span>
+          </div>
+          <Button
+            asChild
+            size="sm"
+            className="bg-teal-600 text-white hover:bg-teal-700"
+          >
+            <Link href={`/dashboard/patients/${patient.id}/psychology`}>
+              <span>
+                {uiLocale === "es"
+                  ? "Abrir Espacio de Psicología"
+                  : "Open Psychology Workspace"}
+              </span>
+              <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </Button>
+        </div>
+      )}
+
       <PatientWorkspaceTabs
         records={visibleRecords}
         patientId={patient.id}
@@ -141,6 +241,7 @@ export default async function PatientDetailPage({
         practitionerName={practitionerDisplayName}
         canViewDental={dentalAccess.canView}
         canMutateDental={dentalAccess.canMutate}
+        canViewPsychology={psychologyScope.canView}
         defaultTab={
           dentalAccess.canView && isOdontologist
             ? "dental_suite"
