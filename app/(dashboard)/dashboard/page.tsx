@@ -21,6 +21,7 @@ import {
 } from "@/lib/auth/permissions"
 import { AdminDashboardView } from "@/components/dashboard/admin-dashboard-view"
 import { PsychologyDashboardView } from "@/components/dashboard/psychology-dashboard-view"
+import { PsychologyDashboardSkeleton } from "@/components/dashboard/psychology-dashboard-skeleton"
 import { SpecialistDashboardView } from "@/components/dashboard/specialist-dashboard-view"
 import { PatientPortalView } from "@/components/dashboard/patient-portal-view"
 import { SpecialistDashboardSkeleton } from "@/components/dashboard/specialist-dashboard-skeleton"
@@ -114,7 +115,6 @@ async function DashboardWorkspaceStream({
     )
   }
 
-  // Route to Psychology workspace if user is psychology-scoped (and primary isn't dental)
   if (
     isPsychologyUser &&
     (!isDentalUser ||
@@ -179,10 +179,27 @@ export default async function DashboardPage() {
     normalizedRole === "AUDITOR" ||
     isDepartmentHead
 
+  const normalizedPrimarySpecialty = currentUser.specialty
+    ? String(currentUser.specialty).trim().toUpperCase()
+    : null
+
+  const usePsychologySkeleton =
+    !hasExecutiveAccess &&
+    normalizedPrimarySpecialty !== null &&
+    PSYCH_SPECIALTIES.has(normalizedPrimarySpecialty)
+
   return (
     <div className="flex flex-col pb-10">
       <UnauthorizedAlert />
-      <Suspense fallback={<SpecialistDashboardSkeleton />}>
+      <Suspense
+        fallback={
+          usePsychologySkeleton ? (
+            <PsychologyDashboardSkeleton />
+          ) : (
+            <SpecialistDashboardSkeleton />
+          )
+        }
+      >
         <DashboardWorkspaceStream
           currentUser={currentUser}
           hasExecutiveAccess={hasExecutiveAccess}
