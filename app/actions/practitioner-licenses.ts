@@ -1,7 +1,8 @@
 /**
  * @file practitioner-licenses.ts
  * @description Server actions for managing professional practitioner licenses and credentials
- * (including dental, orthodontic, medical, and psychology licenses) with RBAC checks.
+ * (including dental, orthodontic, medical, and psychology licenses) with RBAC checks
+ * and external registry verification readiness.
  */
 
 "use server"
@@ -14,15 +15,18 @@ import {
   requireActiveActor,
 } from "@/lib/auth/server-guard"
 import {
-  resolveCrudScope,
   hasExecutiveClinicalAccess,
+  resolveCrudScope,
 } from "@/lib/auth/permissions"
-
-export type LicenseStatus =
-  "PENDING_VERIFICATION" | "VERIFIED" | "REJECTED" | "EXPIRED" | "SUSPENDED"
+import type {
+  ExternalVerificationStatus,
+  LicenseStatus,
+  PractitionerLicense,
+} from "@/lib/types/practitioner"
 
 export interface CreateLicenseInput {
   practitioner_id: string
+  country_code?: string
   credential_type: string
   credential_code: string
   issuing_body: string
@@ -33,11 +37,19 @@ export interface CreateLicenseInput {
   expiration_date?: string | null
   verification_url?: string | null
   document_url?: string | null
+  external_verification_source?: string | null
+  external_verification_ref?: string | null
+  external_verification_status?: ExternalVerificationStatus
 }
 
 function normalizeOptionalText(value?: string | null): string | null {
   const trimmed = (value ?? "").trim()
   return trimmed.length > 0 ? trimmed : null
+}
+
+function normalizeCountryCode(value?: string | null): string {
+  const cleaned = (value ?? "VE").trim().toUpperCase()
+  return cleaned.length === 2 ? cleaned : "VE"
 }
 
 async function authorizeLicenseOperation(
@@ -85,7 +97,9 @@ async function authorizeLicenseOperation(
   return { supabase, actor, isExecutive, isAdmin }
 }
 
-export async function getLicensesByPractitionerServer(practitionerId: string) {
+export async function getLicensesByPractitionerServer(
+  practitionerId: string
+): Promise<PractitionerLicense[]> {
   const { supabase } = await authorizeLicenseOperation(practitionerId, "view")
 
   const { data, error } = await supabase
@@ -100,7 +114,7 @@ export async function getLicensesByPractitionerServer(practitionerId: string) {
     return []
   }
 
-  return data || []
+  return (data ?? []) as PractitionerLicense[]
 }
 
 export async function createPractitionerLicenseAction(
@@ -118,6 +132,7 @@ export async function createPractitionerLicenseAction(
     throw new Error("Expiration date cannot be earlier than issued date.")
   }
 
+  const countryCode = normalizeCountryCode(input.country_code)
   const resolvedStatus: LicenseStatus =
     isExecutive && input.status ? input.status : "PENDING_VERIFICATION"
   const isVerified = resolvedStatus === "VERIFIED"
@@ -126,6 +141,7 @@ export async function createPractitionerLicenseAction(
     .from("practitioner_licenses")
     .insert({
       practitioner_id: input.practitioner_id,
+      country_code: countryCode,
       credential_type: input.credential_type.trim(),
       credential_code: input.credential_code.trim(),
       issuing_body: input.issuing_body.trim(),
@@ -135,6 +151,14 @@ export async function createPractitionerLicenseAction(
       expiration_date: expirationDate,
       verification_url: normalizeOptionalText(input.verification_url),
       document_url: normalizeOptionalText(input.document_url),
+      external_verification_source: normalizeOptionalText(
+        input.external_verification_source
+      ),
+      external_verification_ref: normalizeOptionalText(
+        input.external_verification_ref
+      ),
+      external_verification_status:
+        input.external_verification_status ?? "MANUAL",
       status: resolvedStatus,
       verified_at: isVerified ? new Date().toISOString() : null,
       verified_by: isVerified ? actor.id : null,
@@ -157,6 +181,7 @@ export async function createPractitionerLicenseAction(
         ipAddress: actor.ip_address,
         metadata: {
           practitionerId: input.practitioner_id,
+          countryCode,
           newStatus: resolvedStatus,
           verifiedBy: isVerified ? actor.id : null,
           source: "create_license",
@@ -169,7 +194,7 @@ export async function createPractitionerLicenseAction(
   revalidatePath(`/dashboard/users/${input.practitioner_id}`)
   revalidatePath("/dashboard/team")
 
-  return { success: true }
+  return { success: true, licenseId: created?.id }
 }
 
 export async function updatePractitionerLicenseAction(
@@ -200,9 +225,13 @@ export async function updatePractitionerLicenseAction(
     status: "PENDING_VERIFICATION",
     verified_at: null,
     verified_by: null,
+    external_verification_status: "MANUAL",
     updated_at: new Date().toISOString(),
   }
 
+  if (input.country_code !== undefined) {
+    updatePayload.country_code = normalizeCountryCode(input.country_code)
+  }
   if (input.credential_type !== undefined) {
     updatePayload.credential_type = input.credential_type.trim()
   }
@@ -232,6 +261,16 @@ export async function updatePractitionerLicenseAction(
   if (input.document_url !== undefined) {
     updatePayload.document_url = normalizeOptionalText(input.document_url)
   }
+  if (input.external_verification_source !== undefined) {
+    updatePayload.external_verification_source = normalizeOptionalText(
+      input.external_verification_source
+    )
+  }
+  if (input.external_verification_ref !== undefined) {
+    updatePayload.external_verification_ref = normalizeOptionalText(
+      input.external_verification_ref
+    )
+  }
 
   const { error } = await supabase
     .from("practitioner_licenses")
@@ -253,7 +292,13 @@ export async function updatePractitionerLicenseAction(
 export async function verifyPractitionerLicenseStatusAction(
   licenseId: string,
   practitionerId: string,
-  status: LicenseStatus
+  status: LicenseStatus,
+  externalCheck?: {
+    source?: string | null
+    ref?: string | null
+    externalStatus?: ExternalVerificationStatus
+    metadata?: Record<string, unknown>
+  }
 ) {
   const { supabase, actor, isExecutive } = await authorizeLicenseOperation(
     practitionerId,
@@ -285,16 +330,39 @@ export async function verifyPractitionerLicenseStatusAction(
     )
   }
 
+  const now = new Date().toISOString()
   const isVerified = status === "VERIFIED"
+
+  const updatePayload: Record<string, unknown> = {
+    status,
+    verified_at: isVerified ? now : null,
+    verified_by: isVerified ? actor.id : null,
+    last_checked_at: now,
+    updated_at: now,
+  }
+
+  if (externalCheck) {
+    if (externalCheck.source !== undefined) {
+      updatePayload.external_verification_source = normalizeOptionalText(
+        externalCheck.source
+      )
+    }
+    if (externalCheck.ref !== undefined) {
+      updatePayload.external_verification_ref = normalizeOptionalText(
+        externalCheck.ref
+      )
+    }
+    if (externalCheck.externalStatus !== undefined) {
+      updatePayload.external_verification_status = externalCheck.externalStatus
+    }
+    if (externalCheck.metadata !== undefined) {
+      updatePayload.verification_metadata = externalCheck.metadata
+    }
+  }
 
   const { error } = await supabase
     .from("practitioner_licenses")
-    .update({
-      status,
-      verified_at: isVerified ? new Date().toISOString() : null,
-      verified_by: isVerified ? actor.id : null,
-      updated_at: new Date().toISOString(),
-    })
+    .update(updatePayload)
     .eq("id", licenseId)
     .eq("practitioner_id", practitionerId)
     .is("deleted_at", null)
@@ -315,6 +383,8 @@ export async function verifyPractitionerLicenseStatusAction(
         practitionerId,
         newStatus: status,
         verifiedBy: isVerified ? actor.id : null,
+        externalSource: externalCheck?.source ?? "MANUAL",
+        externalStatus: externalCheck?.externalStatus ?? "MANUAL",
       },
     },
     actor.ip_address
