@@ -708,6 +708,7 @@
     "suiteBadge": "PSYCHOLOGY_SUITE",
     "noRecordYet": "No longitudinal psychology record created yet.",
     "recordSummary": "Record {code} · {country} · {body}",
+   
     "defaults": {
       "regulatoryBody": "FPV"
     },
@@ -802,7 +803,10 @@
       "areaFollowUp": "D) Follow-Up & Evaluation",
       "cancelEdit": "Cancel Edit",
       "createButton": "Create F.P.V. Report",
-      "updateButton": "Update F.P.V. Report"
+      "updateButton": "Update F.P.V. Report",
+      "activeDraftBlockingAlert": "Session #{session} ({code}) is currently a draft. Complete and finalize it before creating a new report.",
+      "activeDraftRailHint": "Draft #{session} must be finalized before starting a new report.",
+      "registeredReportsToggle": "Registered Reports ({count})"
     }
   },
   "Patients": {

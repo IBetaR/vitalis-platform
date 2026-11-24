@@ -14,6 +14,7 @@ import { Controller, useForm, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   Brain,
+  ChevronDown,
   Eye,
   FilePlus2,
   FileText,
@@ -29,6 +30,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import {
   Select,
   SelectContent,
@@ -186,6 +192,39 @@ export function PsychologyWorkspaceClient({
     return t.has(key) ? t(key) : rawType
   }
 
+  const activeDraftReport = useMemo(
+    () =>
+      reports.find((rep) => rep.status.trim().toUpperCase() === "DRAFT") ??
+      null,
+    [reports]
+  )
+
+  const translateDynamic = (
+    key: string,
+    values?: Record<string, string | number>
+  ): string | null => {
+    const typedKey = key as Parameters<typeof t>[0]
+    if (!t.has(typedKey)) return null
+    return (t as (k: string, v?: Record<string, string | number>) => string)(
+      key,
+      values
+    )
+  }
+
+  const getActiveDraftBlockingMessage = (draft: PsychologyReport) =>
+    translateDynamic("reportForm.activeDraftBlockingAlert", {
+      session: draft.session_number,
+      code: draft.report_code,
+    }) ??
+    `Session #${draft.session_number} (${draft.report_code}) is currently a draft. Finalize it before creating a new report.`
+
+  const getActiveDraftRailMessage = (draft: PsychologyReport) =>
+    translateDynamic("reportForm.activeDraftRailHint", {
+      session: draft.session_number,
+    }) ??
+    `Finalize draft #${draft.session_number} before starting a new report.`
+
+  const [reportsPanelOpen, setReportsPanelOpen] = useState(reports.length === 0)
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(
     record ? "reports" : "record"
   )
@@ -314,7 +353,7 @@ export function PsychologyWorkspaceClient({
         target?.intervention_areas?.follow_up_and_goals ?? "",
     },
     practice_location: target?.professional_signature?.location ?? "",
-    status: target?.status ?? "FINALIZED",
+    status: target?.status ?? "DRAFT",
   })
 
   const reportForm = useForm<CreatePsychologyReportInput>({
@@ -328,13 +367,17 @@ export function PsychologyWorkspaceClient({
   const [testsText, setTestsText] = useState("")
   const [recommendationsText, setRecommendationsText] = useState("")
 
-  const handleSelectReportForEdit = (rep: PsychologyReport) => {
+  const loadReportIntoForm = (rep: PsychologyReport) => {
     setEditingReport(rep)
-    setReportMessage(null)
     reportForm.reset(buildReportDefaults(rep))
     setMethodsText(joinLines(rep.exploration_methods))
     setTestsText(joinLines(rep.applied_tests))
     setRecommendationsText(joinLines(rep.recommendations))
+  }
+
+  const handleSelectReportForEdit = (rep: PsychologyReport) => {
+    setReportMessage(null)
+    loadReportIntoForm(rep)
     setActiveTab("reports")
   }
 
@@ -344,6 +387,16 @@ export function PsychologyWorkspaceClient({
   }
 
   const handleStartNewReport = () => {
+    if (activeDraftReport) {
+      loadReportIntoForm(activeDraftReport)
+      setReportMessage({
+        type: "error",
+        text: getActiveDraftBlockingMessage(activeDraftReport),
+      })
+      setActiveTab("reports")
+      return
+    }
+
     setEditingReport(null)
     setReportMessage(null)
     reportForm.reset(buildReportDefaults(null))
@@ -360,6 +413,15 @@ export function PsychologyWorkspaceClient({
         text: t("reportForm.requireRecordFirst"),
       })
       setActiveTab("record")
+      return
+    }
+
+    if (!editingReport && activeDraftReport) {
+      loadReportIntoForm(activeDraftReport)
+      setReportMessage({
+        type: "error",
+        text: getActiveDraftBlockingMessage(activeDraftReport),
+      })
       return
     }
 
@@ -397,7 +459,11 @@ export function PsychologyWorkspaceClient({
           ? t("reportForm.updatedSuccess")
           : t("reportForm.createdSuccess"),
       })
-      handleStartNewReport()
+      setEditingReport(null)
+      reportForm.reset(buildReportDefaults(null))
+      setMethodsText("")
+      setTestsText("")
+      setRecommendationsText("")
       router.refresh()
     } catch (err) {
       setReportMessage({
@@ -410,7 +476,11 @@ export function PsychologyWorkspaceClient({
   }
 
   const defaultRegulatoryBody = t("defaults.regulatoryBody")
-
+  const toggleKey = "reportForm.registeredReportsToggle" as never
+  const registeredReportsHeading =
+    translateDynamic("reportForm.registeredReportsToggle", {
+      count: reports.length,
+    }) ?? `${t("reportForm.registeredReportsTitle")} (${reports.length})`
   return (
     <div className="flex w-full flex-col gap-3.5 sm:gap-4">
       {/* Compact Patient Context Header */}
@@ -743,71 +813,98 @@ export function PsychologyWorkspaceClient({
           </form>
         </TabsContent>
 
-        {/* --- TAB 2: F.P.V. EVALUATION & SESSION REPORTS --- */}
-        <TabsContent value="reports" className="mt-0">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-            {/* Slim Report Rail */}
-            <aside className="space-y-2 rounded-2xl border border-teal-600/20 bg-card p-3 shadow-2xs lg:sticky lg:top-3 lg:col-span-3">
-              <div className="flex items-center justify-between gap-2 border-b pb-2">
-                <h3 className="text-[11px] font-bold tracking-wide text-teal-800 uppercase dark:text-teal-300">
-                  {t("reportForm.registeredReportsTitle")}
-                </h3>
-                {canWrite && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleStartNewReport}
-                    className="h-6 border-teal-600/30 px-2 text-[11px] text-teal-700 hover:bg-teal-600/10 dark:text-teal-300"
-                  >
-                    {t("reportForm.newSessionButton", {
-                      session: nextSessionNumber,
-                    })}
-                  </Button>
-                )}
-              </div>
+        {/* --- TAB 2: F.P.V. EVALUATION & SESSION REPORTS (SINGLE COLUMN + COLLAPSIBLE LIST) --- */}
+        <TabsContent value="reports" className="mt-0 space-y-3.5">
+          <Collapsible
+            open={reportsPanelOpen}
+            onOpenChange={setReportsPanelOpen}
+            className="rounded-2xl border border-teal-600/20 bg-card px-3.5 py-2.5 shadow-2xs data-open:bg-muted/20"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CollapsibleTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="group h-8 flex-1 justify-between px-2 text-xs font-bold tracking-wide text-teal-800 uppercase hover:bg-teal-600/10 sm:flex-initial sm:gap-3 dark:text-teal-300"
+                >
+                  <span>{registeredReportsHeading}</span>
+                  <ChevronDown
+                    className="h-3.5 w-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
+                    aria-hidden
+                  />
+                </Button>
+              </CollapsibleTrigger>
 
+              {canWrite && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleStartNewReport}
+                  className="h-7 border-teal-600/30 px-2.5 text-[11px] font-semibold text-teal-700 hover:bg-teal-600/10 dark:text-teal-300"
+                >
+                  {t("reportForm.newSessionButton", {
+                    session: nextSessionNumber,
+                  })}
+                </Button>
+              )}
+            </div>
+
+            {canWrite && activeDraftReport && (
+              <div
+                role="status"
+                className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-800 dark:text-amber-300"
+              >
+                {getActiveDraftRailMessage(activeDraftReport)}
+              </div>
+            )}
+
+            <CollapsibleContent className="pt-2.5">
               {reports.length === 0 ? (
-                <p className="py-4 text-center text-xs text-muted-foreground">
+                <p className="py-3 text-center text-xs text-muted-foreground">
                   {t("reportForm.emptyReports")}
                 </p>
               ) : (
-                <ul className="max-h-[76vh] divide-y divide-border/70 overflow-y-auto text-xs">
+                <ul className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
                   {reports.map((rep) => {
                     const isSelected = editingReport?.id === rep.id
                     return (
                       <li
                         key={rep.id}
-                        className={`rounded-lg px-2 py-2 transition-colors ${
+                        className={`flex flex-col justify-between gap-2 rounded-xl border p-2.5 transition-colors ${
                           isSelected
-                            ? "bg-teal-600/12 ring-1 ring-teal-600/25"
-                            : "hover:bg-muted/40"
+                            ? "border-teal-600/40 bg-teal-600/10"
+                            : "border-border/70 bg-background hover:bg-muted/40"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="truncate font-mono text-[11px] font-semibold text-foreground">
-                            {t("reportForm.sessionPrefix", {
-                              session: rep.session_number,
-                            })}{" "}
-                            · {rep.report_code}
-                          </span>
-                          <Badge
-                            variant="outline"
-                            className="shrink-0 border-teal-600/25 px-1.5 py-0 text-[10px] text-teal-700 dark:text-teal-300"
-                          >
-                            {formatReportStatus(rep.status)}
-                          </Badge>
-                        </div>
-                        <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                          {formatReportType(rep.report_type)} ·{" "}
-                          {rep.evaluation_date?.slice(0, 10)}
-                        </p>
-                        {rep.general_conclusion && (
-                          <p className="mt-1 line-clamp-1 text-[11px] text-foreground/80">
-                            {rep.general_conclusion}
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate font-mono text-[11px] font-semibold text-foreground">
+                              {t("reportForm.sessionPrefix", {
+                                session: rep.session_number,
+                              })}{" "}
+                              · {rep.report_code}
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 border-teal-600/25 px-1.5 py-0 text-[10px] text-teal-700 dark:text-teal-300"
+                            >
+                              {formatReportStatus(rep.status)}
+                            </Badge>
+                          </div>
+                          <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                            {formatReportType(rep.report_type)} ·{" "}
+                            {rep.evaluation_date?.slice(0, 10)}
                           </p>
-                        )}
-                        <div className="mt-1.5 flex items-center gap-1">
+                          {rep.general_conclusion && (
+                            <p className="mt-1 line-clamp-1 text-[11px] text-foreground/80">
+                              {rep.general_conclusion}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 pt-0.5">
                           <Button
                             type="button"
                             variant="outline"
@@ -835,372 +932,370 @@ export function PsychologyWorkspaceClient({
                   })}
                 </ul>
               )}
-            </aside>
+            </CollapsibleContent>
+          </Collapsible>
 
-            {/* Dense, Wide F.P.V. Report Editor */}
-            <form
-              onSubmit={reportForm.handleSubmit(handleReportSubmit)}
-              className="space-y-3.5 rounded-2xl border border-teal-600/20 bg-card p-4 shadow-2xs lg:col-span-9"
-            >
-              <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center justify-between gap-2 rounded-t-2xl border-b bg-card/95 px-4 py-2.5 backdrop-blur-xs">
-                <div className="min-w-0">
-                  <h2 className="truncate text-sm font-bold text-teal-800 sm:text-base dark:text-teal-300">
-                    {editingReport
-                      ? t("reportForm.editTitle", {
-                          code: editingReport.report_code,
-                        })
-                      : t("reportForm.createTitle", {
-                          session: nextSessionNumber,
-                        })}
-                  </h2>
-                  <p className="hidden text-[11px] text-muted-foreground sm:block">
-                    {t("reportForm.subtitle")}
-                  </p>
-                </div>
-
-                {canWrite && (
-                  <div className="flex items-center gap-2">
-                    {editingReport && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleStartNewReport}
-                        className="h-7 text-xs"
-                      >
-                        {t("reportForm.cancelEdit")}
-                      </Button>
-                    )}
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={reportSaving}
-                      className="h-7 bg-teal-700 text-xs text-white hover:bg-teal-800"
-                    >
-                      {reportSaving ? (
-                        <Loader2
-                          className="mr-1.5 h-3.5 w-3.5 animate-spin"
-                          aria-hidden
-                        />
-                      ) : (
-                        <Save className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                      )}
-                      <span>
-                        {editingReport
-                          ? t("reportForm.updateButton")
-                          : t("reportForm.createButton")}
-                      </span>
-                    </Button>
-                  </div>
-                )}
+          {/* Full-Width F.P.V. Report Editor */}
+          <form
+            onSubmit={reportForm.handleSubmit(handleReportSubmit)}
+            className="space-y-3.5 rounded-2xl border border-teal-600/20 bg-card p-4 shadow-2xs"
+          >
+            <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center justify-between gap-2 rounded-t-2xl border-b bg-card/95 px-4 py-2.5 backdrop-blur-xs">
+              <div className="min-w-0">
+                <h2 className="truncate text-sm font-bold text-teal-800 sm:text-base dark:text-teal-300">
+                  {editingReport
+                    ? t("reportForm.editTitle", {
+                        code: editingReport.report_code,
+                      })
+                    : t("reportForm.createTitle", {
+                        session: nextSessionNumber,
+                      })}
+                </h2>
+                <p className="hidden text-[11px] text-muted-foreground sm:block">
+                  {t("reportForm.subtitle")}
+                </p>
               </div>
 
-              {reportMessage && (
-                <div
-                  role="alert"
-                  className={
-                    reportMessage.type === "success"
-                      ? "rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300"
-                      : "rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-xs font-medium text-destructive"
-                  }
-                >
-                  {reportMessage.text}
+              {canWrite && (
+                <div className="flex items-center gap-2">
+                  {editingReport && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleStartNewReport}
+                      className="h-7 text-xs"
+                    >
+                      {t("reportForm.cancelEdit")}
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={reportSaving}
+                    className="h-7 bg-teal-700 text-xs text-white hover:bg-teal-800"
+                  >
+                    {reportSaving ? (
+                      <Loader2
+                        className="mr-1.5 h-3.5 w-3.5 animate-spin"
+                        aria-hidden
+                      />
+                    ) : (
+                      <Save className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    )}
+                    <span>
+                      {editingReport
+                        ? t("reportForm.updateButton")
+                        : t("reportForm.createButton")}
+                    </span>
+                  </Button>
                 </div>
               )}
+            </div>
 
-              {/* Row 1: Session Metadata */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {reportMessage && (
+              <div
+                role="alert"
+                className={
+                  reportMessage.type === "success"
+                    ? "rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+                    : "rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-xs font-medium text-destructive"
+                }
+              >
+                {reportMessage.text}
+              </div>
+            )}
+
+            {/* Row 1: Session Metadata */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.sessionNumber")}
+                </Label>
+                <Input
+                  type="number"
+                  min={1}
+                  {...reportForm.register("session_number")}
+                  disabled={!canWrite}
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.reportType")}
+                </Label>
+                <Controller
+                  control={reportForm.control}
+                  name="report_type"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={!canWrite}
+                    >
+                      <SelectTrigger className="h-8 w-full text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PSYCHOLOGY_REPORT_TYPES.map((rt) => (
+                          <SelectItem key={rt} value={rt}>
+                            {formatReportType(rt)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">{t("reportForm.status")}</Label>
+                <Controller
+                  control={reportForm.control}
+                  name="status"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={!canWrite}
+                    >
+                      <SelectTrigger className="h-8 w-full text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PSYCHOLOGY_REPORT_STATUSES.map((st) => (
+                          <SelectItem key={st} value={st}>
+                            {formatReportStatus(st)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.evaluationDate")}
+                </Label>
+                <Input
+                  type="date"
+                  {...reportForm.register("evaluation_date")}
+                  disabled={!canWrite}
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.reportDate")}
+                </Label>
+                <Input
+                  type="date"
+                  {...reportForm.register("report_date")}
+                  disabled={!canWrite}
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.practiceLocation")}
+                </Label>
+                <Input
+                  {...reportForm.register("practice_location")}
+                  disabled={!canWrite}
+                  placeholder={t("reportForm.practiceLocationPlaceholder")}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Row 2: Motive + Observation */}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.motiveOfConsultation")}
+                </Label>
+                <Textarea
+                  rows={2}
+                  {...reportForm.register("motive_of_consultation")}
+                  disabled={!canWrite}
+                  className="text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.physicalAppearance")}
+                </Label>
+                <Textarea
+                  rows={2}
+                  {...reportForm.register("physical_appearance")}
+                  disabled={!canWrite}
+                  className="text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.behaviorDuringEvaluation")}
+                </Label>
+                <Textarea
+                  rows={2}
+                  {...reportForm.register("behavior_during_evaluation")}
+                  disabled={!canWrite}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Row 3: Lists (Methods, Tests, Recommendations) */}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.explorationMethods")}
+                </Label>
+                <Textarea
+                  rows={2}
+                  value={methodsText}
+                  onChange={(e) => setMethodsText(e.target.value)}
+                  disabled={!canWrite}
+                  className="text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.appliedTests")}
+                </Label>
+                <Textarea
+                  rows={2}
+                  value={testsText}
+                  onChange={(e) => setTestsText(e.target.value)}
+                  disabled={!canWrite}
+                  className="text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.recommendations")}
+                </Label>
+                <Textarea
+                  rows={2}
+                  value={recommendationsText}
+                  onChange={(e) => setRecommendationsText(e.target.value)}
+                  disabled={!canWrite}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Row 4: Tests Summary, Diagnosis, Conclusion */}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.testsSummary")}
+                </Label>
+                <Textarea
+                  rows={2}
+                  {...reportForm.register("tests_summary")}
+                  disabled={!canWrite}
+                  className="text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.primaryDiagnosis")}
+                </Label>
+                <Textarea
+                  rows={2}
+                  {...reportForm.register("primary_diagnosis")}
+                  disabled={!canWrite}
+                  className="text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t("reportForm.generalConclusion")}
+                </Label>
+                <Textarea
+                  rows={2}
+                  {...reportForm.register("general_conclusion")}
+                  disabled={!canWrite}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section 5: 2x2 Intervention Areas */}
+            <div className="space-y-2 rounded-xl border border-teal-600/20 bg-teal-600/5 p-3">
+              <h3 className="text-[11px] font-bold tracking-wide text-teal-800 uppercase dark:text-teal-300">
+                {t("reportForm.interventionAreasTitle")}
+              </h3>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label className="text-[11px]">
-                    {t("reportForm.sessionNumber")}
+                    {t("reportForm.areaCognitiveAcademic")}
                   </Label>
-                  <Input
-                    type="number"
-                    min={1}
-                    {...reportForm.register("session_number")}
-                    disabled={!canWrite}
-                    className="h-8 text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.reportType")}
-                  </Label>
-                  <Controller
-                    control={reportForm.control}
-                    name="report_type"
-                    render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        disabled={!canWrite}
-                      >
-                        <SelectTrigger className="h-8 w-full text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {PSYCHOLOGY_REPORT_TYPES.map((rt) => (
-                            <SelectItem key={rt} value={rt}>
-                              {formatReportType(rt)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                  <Textarea
+                    rows={2}
+                    {...reportForm.register(
+                      "intervention_areas.cognitive_academic"
                     )}
+                    disabled={!canWrite}
+                    className="bg-background text-xs"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <Label className="text-[11px]">
-                    {t("reportForm.status")}
+                    {t("reportForm.areaCommunicativeSocial")}
                   </Label>
-                  <Controller
-                    control={reportForm.control}
-                    name="status"
-                    render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        disabled={!canWrite}
-                      >
-                        <SelectTrigger className="h-8 w-full text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {PSYCHOLOGY_REPORT_STATUSES.map((st) => (
-                            <SelectItem key={st} value={st}>
-                              {formatReportStatus(st)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                  <Textarea
+                    rows={2}
+                    {...reportForm.register(
+                      "intervention_areas.communicative_social"
                     )}
+                    disabled={!canWrite}
+                    className="bg-background text-xs"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <Label className="text-[11px]">
-                    {t("reportForm.evaluationDate")}
+                    {t("reportForm.areaEnvironmental")}
                   </Label>
-                  <Input
-                    type="date"
-                    {...reportForm.register("evaluation_date")}
+                  <Textarea
+                    rows={2}
+                    {...reportForm.register(
+                      "intervention_areas.environmental_guidelines"
+                    )}
                     disabled={!canWrite}
-                    className="h-8 text-xs"
+                    className="bg-background text-xs"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <Label className="text-[11px]">
-                    {t("reportForm.reportDate")}
+                    {t("reportForm.areaFollowUp")}
                   </Label>
-                  <Input
-                    type="date"
-                    {...reportForm.register("report_date")}
+                  <Textarea
+                    rows={2}
+                    {...reportForm.register(
+                      "intervention_areas.follow_up_and_goals"
+                    )}
                     disabled={!canWrite}
-                    className="h-8 text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.practiceLocation")}
-                  </Label>
-                  <Input
-                    {...reportForm.register("practice_location")}
-                    disabled={!canWrite}
-                    placeholder={t("reportForm.practiceLocationPlaceholder")}
-                    className="h-8 text-xs"
+                    className="bg-background text-xs"
                   />
                 </div>
               </div>
-
-              {/* Row 2: Motive + Observation */}
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.motiveOfConsultation")}
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    {...reportForm.register("motive_of_consultation")}
-                    disabled={!canWrite}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.physicalAppearance")}
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    {...reportForm.register("physical_appearance")}
-                    disabled={!canWrite}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.behaviorDuringEvaluation")}
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    {...reportForm.register("behavior_during_evaluation")}
-                    disabled={!canWrite}
-                    className="text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Row 3: Lists (Methods, Tests, Recommendations) */}
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.explorationMethods")}
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    value={methodsText}
-                    onChange={(e) => setMethodsText(e.target.value)}
-                    disabled={!canWrite}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.appliedTests")}
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    value={testsText}
-                    onChange={(e) => setTestsText(e.target.value)}
-                    disabled={!canWrite}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.recommendations")}
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    value={recommendationsText}
-                    onChange={(e) => setRecommendationsText(e.target.value)}
-                    disabled={!canWrite}
-                    className="text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Row 4: Tests Summary, Diagnosis, Conclusion */}
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.testsSummary")}
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    {...reportForm.register("tests_summary")}
-                    disabled={!canWrite}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.primaryDiagnosis")}
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    {...reportForm.register("primary_diagnosis")}
-                    disabled={!canWrite}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px]">
-                    {t("reportForm.generalConclusion")}
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    {...reportForm.register("general_conclusion")}
-                    disabled={!canWrite}
-                    className="text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Section 5: 2x2 Intervention Areas */}
-              <div className="space-y-2 rounded-xl border border-teal-600/20 bg-teal-600/5 p-3">
-                <h3 className="text-[11px] font-bold tracking-wide text-teal-800 uppercase dark:text-teal-300">
-                  {t("reportForm.interventionAreasTitle")}
-                </h3>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label className="text-[11px]">
-                      {t("reportForm.areaCognitiveAcademic")}
-                    </Label>
-                    <Textarea
-                      rows={2}
-                      {...reportForm.register(
-                        "intervention_areas.cognitive_academic"
-                      )}
-                      disabled={!canWrite}
-                      className="bg-background text-xs"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-[11px]">
-                      {t("reportForm.areaCommunicativeSocial")}
-                    </Label>
-                    <Textarea
-                      rows={2}
-                      {...reportForm.register(
-                        "intervention_areas.communicative_social"
-                      )}
-                      disabled={!canWrite}
-                      className="bg-background text-xs"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-[11px]">
-                      {t("reportForm.areaEnvironmental")}
-                    </Label>
-                    <Textarea
-                      rows={2}
-                      {...reportForm.register(
-                        "intervention_areas.environmental_guidelines"
-                      )}
-                      disabled={!canWrite}
-                      className="bg-background text-xs"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-[11px]">
-                      {t("reportForm.areaFollowUp")}
-                    </Label>
-                    <Textarea
-                      rows={2}
-                      {...reportForm.register(
-                        "intervention_areas.follow_up_and_goals"
-                      )}
-                      disabled={!canWrite}
-                      className="bg-background text-xs"
-                    />
-                  </div>
-                </div>
-              </div>
-            </form>
-          </div>
+            </div>
+          </form>
         </TabsContent>
 
         {/* --- TAB 3: FULL PSYCHOLOGY REPORT PREVIEW --- */}

@@ -802,7 +802,10 @@
       "areaFollowUp": "D) Seguimiento y Evaluación",
       "cancelEdit": "Cancelar Edición",
       "createButton": "Crear Informe F.P.V.",
-      "updateButton": "Actualizar Informe F.P.V."
+      "updateButton": "Actualizar Informe F.P.V.",
+      "activeDraftBlockingAlert": "La sesión #{session} ({code}) está en borrador. Complétela y finalícela antes de crear un nuevo informe.",
+      "activeDraftRailHint": "Debe finalizar el borrador #{session} antes de iniciar un nuevo informe.",
+      "registeredReportsToggle": "Informes Registrados ({count})"
     }
   },
   "Patients": {

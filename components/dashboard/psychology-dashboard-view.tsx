@@ -16,6 +16,7 @@ import {
   Award,
   Brain,
   CalendarClock,
+  ChevronDown,
   FilePlus2,
   FileSpreadsheet,
   Lock,
@@ -39,6 +40,11 @@ import type {
   LedgerBalanceItem,
   ProfileTransactionItem,
 } from "@/lib/types/financial-analytics"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../ui/collapsible"
 
 interface PsychologyDashboardViewProps {
   data: DashboardData
@@ -150,30 +156,32 @@ export function PsychologyDashboardView({
   const displayName = user.full_name || user.name || t("defaultSpecialistName")
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Psychology Specialty Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-500/25 bg-teal-500/5 px-4 py-2.5 text-xs sm:text-sm">
-        <div className="flex items-center gap-2 text-foreground">
+    <div className="flex w-full flex-col gap-3.5 sm:gap-4">
+      {/* Compact Psychology Specialty Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-600/25 bg-teal-600/5 px-3.5 py-2 text-xs">
+        <div className="flex min-w-0 items-center gap-2 text-foreground">
           <Brain
             className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300"
             aria-hidden
           />
-          <span>{t("welcomeSpecialist", { name: displayName })}</span>
+          <span className="truncate font-medium">
+            {t("welcomeSpecialist", { name: displayName })}
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Badge
             variant="outline"
-            className="border-teal-500/30 bg-teal-500/15 font-mono text-[11px] font-semibold text-teal-800 dark:text-teal-200"
+            className="border-teal-600/30 bg-teal-600/15 font-mono text-[10px] font-semibold text-teal-800 dark:text-teal-200"
           >
             {t("psychologySection.suiteBadge")}
           </Badge>
-          <Badge variant="secondary" className="font-mono text-[11px]">
+          <Badge variant="secondary" className="font-mono text-[10px]">
             {user.specialty || user.role}
           </Badge>
           {psychologyScope.isReadOnlyAudit && (
             <Badge
               variant="outline"
-              className="gap-1 border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300"
+              className="gap-1 border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300"
             >
               <Lock className="h-3 w-3" aria-hidden />
               <span>{t("psychologySection.readOnlyScope")}</span>
@@ -182,22 +190,22 @@ export function PsychologyDashboardView({
         </div>
       </div>
 
-      {/* Header + Scope-Gated Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-            <span>{t("specialistTitle")}</span>
+      {/* Compact Header + Scope-Gated Actions */}
+      <div className="flex flex-col gap-3 rounded-2xl border bg-card px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
+            {t("specialistTitle")}
           </h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <p className="truncate text-xs text-muted-foreground">
             {t("psychologySection.reportsTitle")} · {displayName}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="h-8 text-xs">
             <Link href={`/dashboard/users/${user.id}`}>
               <Award
-                className="mr-1.5 h-4 w-4 text-teal-700 dark:text-teal-300"
+                className="mr-1.5 h-3.5 w-3.5 text-teal-700 dark:text-teal-300"
                 aria-hidden
               />
               <span>{t("psychologySection.credentialsCta")}</span>
@@ -205,20 +213,24 @@ export function PsychologyDashboardView({
           </Button>
 
           {patientsScope.canCreate && (
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="outline" size="sm" className="h-8 text-xs">
               <Link href="/dashboard/patients/new?specialty=PSYCHOLOGY">
-                <UserPlus className="mr-1.5 h-4 w-4" aria-hidden />
+                <UserPlus className="mr-1.5 h-3.5 w-3.5" aria-hidden />
                 <span>{t("psychologySection.newPatientCta")}</span>
               </Link>
             </Button>
           )}
 
           {psychologyScope.canCreate && psychologyPatients[0] && (
-            <Button asChild size="sm">
+            <Button
+              asChild
+              size="sm"
+              className="h-8 bg-teal-700 text-xs text-white hover:bg-teal-800"
+            >
               <Link
                 href={`/dashboard/patients/${psychologyPatients[0].id}/psychology`}
               >
-                <FilePlus2 className="mr-1.5 h-4 w-4" aria-hidden />
+                <FilePlus2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
                 <span>{t("psychologySection.openWorkspaceCta")}</span>
               </Link>
             </Button>
@@ -232,113 +244,272 @@ export function PsychologyDashboardView({
       <Tabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as PsychologyTab)}
-        className="space-y-6"
+        className="w-full space-y-3.5"
       >
-        <div className="overflow-x-auto pb-1">
-          <TabsList className="inline-flex w-max min-w-full sm:w-auto sm:min-w-0">
-            <TabsTrigger value="records" className="shrink-0 gap-2 px-4">
-              <FileSpreadsheet className="h-4 w-4" aria-hidden />
-              <span>{t("tabs.psychology")}</span>
-              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {psychologyRecords.length}
-              </span>
-            </TabsTrigger>
+        {/* Distinct, Calm Tab Palette */}
+        <TabsList className="h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-xl border bg-muted/40 p-1 sm:w-fit">
+          <TabsTrigger
+            value="records"
+            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-teal-600/35 data-[state=active]:bg-teal-600/12 data-[state=active]:text-teal-700 data-[state=active]:shadow-none dark:data-[state=active]:text-teal-300"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>{t("tabs.psychology")}</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-teal-600/15 group-data-[state=active]:text-teal-800 dark:group-data-[state=active]:text-teal-200">
+              {psychologyRecords.length}
+            </span>
+          </TabsTrigger>
 
-            <TabsTrigger value="patients" className="shrink-0 gap-2 px-4">
-              <Users className="h-4 w-4" aria-hidden />
-              <span>{t("tabs.myPatients")}</span>
-              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {psychologyPatients.length}
-              </span>
-            </TabsTrigger>
+          <TabsTrigger
+            value="patients"
+            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-indigo-500/35 data-[state=active]:bg-indigo-500/12 data-[state=active]:text-indigo-700 data-[state=active]:shadow-none dark:data-[state=active]:text-indigo-300"
+          >
+            <Users className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>{t("tabs.myPatients")}</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-indigo-500/15 group-data-[state=active]:text-indigo-800 dark:group-data-[state=active]:text-indigo-200">
+              {psychologyPatients.length}
+            </span>
+          </TabsTrigger>
 
-            <TabsTrigger value="activity" className="shrink-0 gap-2 px-4">
-              <Activity className="h-4 w-4" aria-hidden />
-              <span>{t("tabs.recentActivity")}</span>
-              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {upcomingAppointments.length + psychologyRecords.length}
-              </span>
-            </TabsTrigger>
+          <TabsTrigger
+            value="activity"
+            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-amber-600/35 data-[state=active]:bg-amber-500/12 data-[state=active]:text-amber-800 data-[state=active]:shadow-none dark:data-[state=active]:text-amber-300"
+          >
+            <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>{t("tabs.recentActivity")}</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-amber-500/15 group-data-[state=active]:text-amber-800 dark:group-data-[state=active]:text-amber-200">
+              {upcomingAppointments.length + psychologyRecords.length}
+            </span>
+          </TabsTrigger>
 
-            <TabsTrigger value="financials" className="shrink-0 gap-2 px-4">
-              <Wallet className="h-4 w-4" aria-hidden />
-              <span>{t("tabs.earningsAndLedger")}</span>
-            </TabsTrigger>
-          </TabsList>
-        </div>
+          <TabsTrigger
+            value="financials"
+            className="shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-emerald-600/35 data-[state=active]:bg-emerald-500/12 data-[state=active]:text-emerald-700 data-[state=active]:shadow-none dark:data-[state=active]:text-emerald-300"
+          >
+            <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>{t("tabs.earningsAndLedger")}</span>
+          </TabsTrigger>
+        </TabsList>
 
-        <TabsContent value="records" className="mt-0 space-y-6">
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-1">
+        {/* --- TAB 1: PSYCHOLOGY RECORDS & F.P.V. REPORTS (SINGLE COLUMN) --- */}
+        <TabsContent value="records" className="mt-0 space-y-3.5">
+          <Collapsible className="rounded-2xl border border-indigo-500/20 bg-card px-3.5 py-2.5 shadow-2xs data-open:bg-muted/20">
+            <div className="flex items-center justify-between gap-2">
+              <CollapsibleTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="group h-8 justify-between gap-2.5 px-2 text-xs font-bold tracking-wide text-indigo-800 uppercase hover:bg-indigo-500/10 dark:text-indigo-300"
+                >
+                  <span>
+                    {t("psychologySection.patientsTitle")} (
+                    {psychologyPatients.length})
+                  </span>
+                  <ChevronDown
+                    className="h-3.5 w-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
+                    aria-hidden
+                  />
+                </Button>
+              </CollapsibleTrigger>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveTab("patients")}
+                className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+              >
+                {t("tabs.myPatients")}
+                <ArrowUpRight className="ml-1 h-3 w-3" aria-hidden />
+              </Button>
+            </div>
+
+            <CollapsibleContent className="pt-2.5">
               <PatientsListPanel
                 patients={psychologyPatients}
                 title={t("psychologySection.patientsTitle")}
               />
+            </CollapsibleContent>
+          </Collapsible>
+
+          <div className="space-y-3 rounded-2xl border border-teal-600/20 bg-card p-4 shadow-2xs">
+            <div className="flex items-center justify-between border-b pb-2.5">
+              <div>
+                <h3 className="text-sm font-bold text-teal-800 sm:text-base dark:text-teal-300">
+                  {t("psychologySection.reportsTitle")}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {t("psychologySection.patientsSubtitle")}
+                </p>
+              </div>
+              <Badge
+                variant="outline"
+                className="border-teal-600/30 font-mono text-[11px] text-teal-700 dark:text-teal-300"
+              >
+                {psychologyRecords.length}
+              </Badge>
             </div>
 
-            <div className="space-y-4 rounded-xl border bg-card p-5 shadow-xs lg:col-span-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-semibold text-foreground">
-                    {t("psychologySection.reportsTitle")}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {t("psychologySection.patientsSubtitle")}
-                  </p>
-                </div>
-                <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+            {psychologyRecords.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                {t("psychologySection.emptyRecords")}
+              </p>
+            ) : (
+              <ul className="max-h-[62vh] divide-y divide-border/70 overflow-y-auto pr-1 text-xs">
+                {psychologyRecords.map((rec) => (
+                  <li
+                    key={rec.id}
+                    className="flex flex-wrap items-center justify-between gap-2.5 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="truncate font-semibold text-foreground">
+                        {rec.patient}{" "}
+                        <span className="font-mono text-[11px] font-normal text-muted-foreground">
+                          ·{" "}
+                          {t("psychologySection.sessionLabel", {
+                            session: rec.session,
+                          })}
+                        </span>
+                      </p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {rec.diagnosis || rec.status}
+                      </p>
+                    </div>
+                    {rec.patient_id && (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Link
+                          href={`/dashboard/patients/${rec.patient_id}/psychology`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-teal-600/30 bg-teal-600/10 px-2.5 py-1 text-[11px] font-medium text-teal-800 transition-colors hover:bg-teal-600/20 dark:text-teal-200"
+                        >
+                          <span>
+                            {psychologyScope.canUpdate
+                              ? t("psychologySection.editRecordAction")
+                              : t("psychologySection.inspectRecordAction")}
+                          </span>
+                          <ArrowUpRight className="h-3 w-3" aria-hidden />
+                        </Link>
+                        <Link
+                          href={`/dashboard/patients/${rec.patient_id}`}
+                          className="inline-flex items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                        >
+                          <span>
+                            {t("psychologySection.patientFileAction")}
+                          </span>
+                          <ArrowUpRight className="h-3 w-3" aria-hidden />
+                        </Link>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* --- TAB 2: MY PATIENTS --- */}
+        <TabsContent value="patients" className="mt-0">
+          <div className="rounded-2xl border border-indigo-500/20 bg-card p-1 shadow-2xs">
+            <PatientsListPanel
+              patients={psychologyPatients}
+              title={t("myAssignedPatients")}
+            />
+          </div>
+        </TabsContent>
+
+        {/* --- TAB 3: SESSION & CLINICAL ACTIVITY --- */}
+        <TabsContent value="activity" className="mt-0">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+            {/* Upcoming Appointments */}
+            <div className="space-y-3 rounded-2xl border border-amber-600/20 bg-card p-4 shadow-2xs lg:col-span-7">
+              <div className="flex items-center justify-between border-b pb-2.5">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-amber-800 sm:text-base dark:text-amber-300">
+                  <CalendarClock className="h-4 w-4" aria-hidden />
+                  <span>{t("activityTab.title")}</span>
+                </h3>
+                <Badge
+                  variant="outline"
+                  className="border-amber-600/30 font-mono text-[11px] text-amber-800 dark:text-amber-300"
+                >
+                  {upcomingAppointments.length}
+                </Badge>
+              </div>
+
+              {upcomingAppointments.length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">
+                  {t("activityTab.empty")}
+                </p>
+              ) : (
+                <ul className="max-h-[58vh] divide-y divide-border/70 overflow-y-auto pr-1 text-xs">
+                  {upcomingAppointments.map((apt) => (
+                    <li
+                      key={apt.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-foreground">
+                          {apt.patient} · {apt.service_type}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground tabular-nums">
+                          {new Date(apt.scheduled_at).toLocaleString()} ·{" "}
+                          {apt.status}
+                        </p>
+                      </div>
+                      <Link
+                        href={`/dashboard/patients/${apt.patient_id}/psychology`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-600/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-800 transition-colors hover:bg-amber-500/20 dark:text-amber-200"
+                      >
+                        <span>{t("psychologySection.openSessionAction")}</span>
+                        <ArrowUpRight className="h-3 w-3" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Recent Clinical Sessions Feed */}
+            <div className="space-y-3 rounded-2xl border border-amber-600/20 bg-card p-4 shadow-2xs lg:col-span-5">
+              <div className="flex items-center justify-between border-b pb-2.5">
+                <h3 className="text-sm font-bold text-foreground">
+                  {t("psychologySection.reportsTitle")}
+                </h3>
+                <Badge variant="secondary" className="font-mono text-[11px]">
                   {psychologyRecords.length}
-                </span>
+                </Badge>
               </div>
 
               {psychologyRecords.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">
+                <p className="py-6 text-center text-xs text-muted-foreground">
                   {t("psychologySection.emptyRecords")}
                 </p>
               ) : (
-                <ul className="divide-y divide-border text-xs">
+                <ul className="max-h-[58vh] divide-y divide-border/70 overflow-y-auto pr-1 text-xs">
                   {psychologyRecords.map((rec) => (
                     <li
                       key={rec.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                      className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                     >
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="truncate font-semibold text-foreground">
-                          {rec.patient}{" "}
-                          <span className="font-mono text-[11px] font-normal text-muted-foreground">
-                            ·{" "}
-                            {t("psychologySection.sessionLabel", {
-                              session: rec.session,
-                            })}
-                          </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">
+                          {rec.patient}
                         </p>
                         <p className="truncate text-[11px] text-muted-foreground">
-                          {rec.diagnosis || rec.status}
+                          {t("psychologySection.sessionLabel", {
+                            session: rec.session,
+                          })}{" "}
+                          · {rec.diagnosis || rec.status}
                         </p>
                       </div>
                       {rec.patient_id && (
-                        <div className="flex items-center gap-2">
-                          <Link
-                            href={`/dashboard/patients/${rec.patient_id}/psychology`}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-teal-500/30 bg-teal-500/10 px-2.5 py-1 text-[11px] font-medium text-teal-800 transition-colors hover:bg-teal-500/20 dark:text-teal-200"
-                          >
-                            <span>
-                              {psychologyScope.canUpdate
-                                ? t("psychologySection.editRecordAction")
-                                : t("psychologySection.inspectRecordAction")}
-                            </span>
-                            <ArrowUpRight className="h-3 w-3" aria-hidden />
-                          </Link>
-                          <Link
-                            href={`/dashboard/patients/${rec.patient_id}`}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
-                          >
-                            <span>
-                              {t("psychologySection.patientFileAction")}
-                            </span>
-                            <ArrowUpRight className="h-3 w-3" aria-hidden />
-                          </Link>
-                        </div>
+                        <Link
+                          href={`/dashboard/patients/${rec.patient_id}/psychology`}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border bg-background px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                        >
+                          <span>
+                            {t("psychologySection.inspectRecordAction")}
+                          </span>
+                          <ArrowUpRight className="h-3 w-3" aria-hidden />
+                        </Link>
                       )}
                     </li>
                   ))}
@@ -348,56 +519,7 @@ export function PsychologyDashboardView({
           </div>
         </TabsContent>
 
-        <TabsContent value="patients" className="mt-0">
-          <PatientsListPanel
-            patients={psychologyPatients}
-            title={t("myAssignedPatients")}
-          />
-        </TabsContent>
-
-        <TabsContent value="activity" className="mt-0">
-          <div className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-              <CalendarClock
-                className="h-4 w-4 text-teal-700 dark:text-teal-300"
-                aria-hidden
-              />
-              {t("activityTab.title")}
-            </h3>
-            {upcomingAppointments.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                {t("activityTab.empty")}
-              </p>
-            ) : (
-              <ul className="divide-y divide-border text-xs">
-                {upcomingAppointments.map((apt) => (
-                  <li
-                    key={apt.id}
-                    className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <div>
-                      <p className="font-medium text-foreground">
-                        {apt.patient} · {apt.service_type}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground tabular-nums">
-                        {new Date(apt.scheduled_at).toLocaleString()} ·{" "}
-                        {apt.status}
-                      </p>
-                    </div>
-                    <Link
-                      href={`/dashboard/patients/${apt.patient_id}/psychology`}
-                      className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
-                    >
-                      <span>{t("psychologySection.openSessionAction")}</span>
-                      <ArrowUpRight className="h-3 w-3" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </TabsContent>
-
+        {/* --- TAB 4: EARNINGS & LEDGER --- */}
         <TabsContent value="financials" className="mt-0">
           {loadingFinancials ? (
             <div
@@ -407,12 +529,14 @@ export function PsychologyDashboardView({
               <FinancialAnalyticsSkeleton />
             </div>
           ) : (
-            <ProfileFinancialAnalytics
-              ledgers={ledgers}
-              transactions={transactions}
-              title={t("financialSection.title")}
-              subtitle={t("financialSection.subtitle")}
-            />
+            <div className="rounded-2xl border border-emerald-600/20 bg-card p-1 shadow-2xs">
+              <ProfileFinancialAnalytics
+                ledgers={ledgers}
+                transactions={transactions}
+                title={t("financialSection.title")}
+                subtitle={t("financialSection.subtitle")}
+              />
+            </div>
           )}
         </TabsContent>
       </Tabs>
