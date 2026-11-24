@@ -26,6 +26,16 @@ import {
   type UpdateAppointmentInput,
 } from "@/lib/schemas/appointments"
 
+export interface PatientOdontologyAppointmentOption {
+  id: string
+  scheduledAt: string
+  status: string
+  serviceType: string
+  price: number
+  currency: AppointmentCurrency
+  isPaid: boolean
+}
+
 const CURRENCY_SET = new Set<string>(APPOINTMENT_CURRENCIES)
 
 const PRACTITIONER_ROLES = new Set([
@@ -142,6 +152,45 @@ async function syncAppointmentFinancialTransaction(
       payment_method: partnerId ? "CORPORATE_AGREEMENT" : null,
     })
   }
+}
+
+export async function listPatientAppointmentsForOdontologyAction(
+  targetPatientId: string
+): Promise<PatientOdontologyAppointmentOption[]> {
+  if (!targetPatientId) return []
+
+  const { supabase, actor } = await requireActiveActor()
+  const role = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
+  const isExecutive = hasExecutiveClinicalAccess(actor)
+
+  let query = supabase
+    .from("appointments")
+    .select(
+      "id, scheduled_at, status, service_type, price, currency, is_paid, practitioner_id"
+    )
+    .eq("patient_id", targetPatientId)
+    .is("deleted_at", null)
+    .order("scheduled_at", { ascending: false })
+    .limit(20)
+
+  if (!isExecutive && role !== "FINANCE_ADMIN" && role !== "AUDITOR") {
+    query = query.eq("practitioner_id", actor.id)
+  }
+
+  const { data: rows, error } = await query
+  if (error || !rows) return []
+
+  return rows.map((r) => ({
+    id: r.id,
+    scheduledAt: r.scheduled_at,
+    status: String(r.status ?? "SCHEDULED").toUpperCase(),
+    serviceType: String(r.service_type ?? "APPOINTMENT"),
+    price: Number(r.price ?? 0),
+    currency: normalizeCurrency(r.currency),
+    isPaid: Boolean(r.is_paid),
+  }))
 }
 
 export async function createAppointmentAction(

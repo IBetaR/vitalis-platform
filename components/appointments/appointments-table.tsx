@@ -2,12 +2,16 @@
 
 /**
  * @file appointments-table.tsx
- * @description Appointments table built with shadcn/ui Table primitives,
- * status badges, payment indicators, and row detail inspection triggers.
+ * @description Appointments table built with shadcn/ui Table, Badge, and Button
+ * primitives, localized status labels, locale-aware date/currency formatting,
+ * multi-currency totals, payment indicators, and row detail inspection triggers.
  */
 
 import { useMemo } from "react"
+import { useLocale, useTranslations } from "next-intl"
 import { Eye, CheckCircle2, Clock, Building2 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Table,
   TableBody,
@@ -21,6 +25,7 @@ import type { AppointmentRecordItem } from "@/lib/types/appointments"
 
 export interface AppointmentsTableLabels {
   showingCount: string
+  totalLabel?: string
   dateTime: string
   patient: string
   practitioner: string
@@ -44,12 +49,12 @@ function statusBadgeClass(status: string) {
   switch (status.toUpperCase()) {
     case "COMPLETED":
     case "CONFIRMED":
-      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/25"
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
     case "CANCELLED":
     case "NO_SHOW":
-      return "bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/25"
+      return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
     default:
-      return "bg-sky-500/10 text-sky-700 dark:text-sky-300 ring-1 ring-sky-500/25"
+      return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
   }
 }
 
@@ -59,6 +64,18 @@ export function AppointmentsTable({
   labels,
   onInspect,
 }: AppointmentsTableProps) {
+  const locale = useLocale()
+  const tStatuses = useTranslations("Appointments.statuses")
+
+  const formatStatusLabel = (rawStatus: string) => {
+    const normalized = rawStatus.trim().toUpperCase()
+    try {
+      return tStatuses(normalized as never)
+    } catch {
+      return rawStatus
+    }
+  }
+
   const summaryTotals = useMemo(() => {
     const totalsByCurrency = appointments.reduce<Record<string, number>>(
       (acc, apt) => {
@@ -69,14 +86,24 @@ export function AppointmentsTable({
     )
 
     return Object.entries(totalsByCurrency)
-      .map(([currency, amount]) => `${amount.toFixed(2)} ${currency}`)
+      .map(([currency, amount]) => {
+        const formattedAmount = amount.toLocaleString(locale, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+        return `${formattedAmount} ${currency}`
+      })
       .join(" · ")
-  }, [appointments])
+  }, [appointments, locale])
 
   return (
     <div className="overflow-hidden rounded-2xl border bg-card shadow-2xs">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 text-xs text-muted-foreground">
         <span className="tabular-nums">{labels.showingCount}</span>
+        <span className="font-medium text-foreground tabular-nums">
+          {labels.totalLabel ? `${labels.totalLabel}: ` : ""}
+          {appointments.length} / {totalCount}
+        </span>
       </div>
 
       <Table className="text-xs">
@@ -106,88 +133,104 @@ export function AppointmentsTable({
           </TableRow>
         </TableHeader>
         <TableBody className="divide-y divide-border/70">
-          {appointments.map((apt) => (
-            <TableRow
-              key={apt.id}
-              className="transition-colors hover:bg-muted/30"
-            >
-              <TableCell className="px-4 py-3 font-medium whitespace-nowrap text-foreground tabular-nums">
-                {new Date(apt.scheduledAt).toLocaleString()}
-              </TableCell>
-              <TableCell className="px-4 py-3">
-                <div className="font-semibold text-foreground">
-                  {apt.patientName}
-                </div>
-                {apt.patientDocument && (
-                  <div className="font-mono text-[11px] text-muted-foreground">
-                    {apt.patientDocument}
+          {appointments.map((apt) => {
+            const formattedPrice = Number(apt.price ?? 0).toLocaleString(
+              locale,
+              {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              }
+            )
+
+            return (
+              <TableRow
+                key={apt.id}
+                className="transition-colors hover:bg-muted/30"
+              >
+                <TableCell className="px-4 py-3 font-medium whitespace-nowrap text-foreground tabular-nums">
+                  {new Date(apt.scheduledAt).toLocaleString(locale)}
+                </TableCell>
+                <TableCell className="px-4 py-3">
+                  <div className="font-semibold text-foreground">
+                    {apt.patientName}
                   </div>
-                )}
-              </TableCell>
-              <TableCell className="px-4 py-3">
-                <div className="font-medium text-foreground">
-                  {apt.practitionerName}
-                </div>
-                {apt.practitionerSpecialty && (
-                  <div className="text-[11px] text-muted-foreground">
-                    {apt.practitionerSpecialty}
-                  </div>
-                )}
-              </TableCell>
-              <TableCell className="px-4 py-3">
-                <span className="font-medium text-foreground">
-                  {apt.serviceType}
-                </span>
-                {apt.partnerName && (
-                  <div className="mt-0.5 inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                    <Building2 className="h-3 w-3" />
-                    <span>{apt.partnerName}</span>
-                  </div>
-                )}
-              </TableCell>
-              <TableCell className="px-4 py-3">
-                <span
-                  className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass(apt.status)}`}
-                >
-                  {apt.status}
-                </span>
-              </TableCell>
-              <TableCell className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                <div className="font-semibold text-foreground">
-                  {apt.price.toFixed(2)} {apt.currency}
-                </div>
-                <div
-                  className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                    apt.isPaid
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-amber-600 dark:text-amber-400"
-                  }`}
-                >
-                  {apt.isPaid ? (
-                    <>
-                      <CheckCircle2 className="h-3 w-3" />
-                      <span>{labels.paid}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Clock className="h-3 w-3" />
-                      <span>{labels.unpaid}</span>
-                    </>
+                  {apt.patientDocument && (
+                    <div className="font-mono text-[11px] text-muted-foreground">
+                      {apt.patientDocument}
+                    </div>
                   )}
-                </div>
-              </TableCell>
-              <TableCell className="px-4 py-3 text-right">
-                <button
-                  type="button"
-                  onClick={() => onInspect(apt)}
-                  className="inline-flex items-center gap-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  <span>{labels.inspect}</span>
-                </button>
-              </TableCell>
-            </TableRow>
-          ))}
+                </TableCell>
+                <TableCell className="px-4 py-3">
+                  <div className="font-medium text-foreground">
+                    {apt.practitionerName}
+                  </div>
+                  {apt.practitionerSpecialty && (
+                    <div className="text-[11px] text-muted-foreground">
+                      {apt.practitionerSpecialty}
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell className="px-4 py-3">
+                  <div className="font-medium text-foreground">
+                    {apt.serviceType}
+                  </div>
+                  {apt.partnerName && (
+                    <Badge
+                      variant="outline"
+                      className="mt-1 gap-1 border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
+                    >
+                      <Building2 className="h-3 w-3" aria-hidden />
+                      <span>{apt.partnerName}</span>
+                    </Badge>
+                  )}
+                </TableCell>
+                <TableCell className="px-4 py-3">
+                  <Badge
+                    variant="outline"
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass(apt.status)}`}
+                  >
+                    {formatStatusLabel(apt.status)}
+                  </Badge>
+                </TableCell>
+                <TableCell className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
+                  <div className="font-semibold text-foreground">
+                    {formattedPrice} {apt.currency}
+                  </div>
+                  <div
+                    className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                      apt.isPaid
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-amber-600 dark:text-amber-400"
+                    }`}
+                  >
+                    {apt.isPaid ? (
+                      <>
+                        <CheckCircle2 className="h-3 w-3" aria-hidden />
+                        <span>{labels.paid}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Clock className="h-3 w-3" aria-hidden />
+                        <span>{labels.unpaid}</span>
+                      </>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell className="px-4 py-3 text-right">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onInspect(apt)}
+                    className="h-7 gap-1 rounded-lg px-2.5 text-xs font-medium"
+                  >
+                    <Eye className="h-3.5 w-3.5" aria-hidden />
+                    <span>{labels.inspect}</span>
+                  </Button>
+                </TableCell>
+              </TableRow>
+            )
+          })}
         </TableBody>
         {summaryTotals && (
           <TableFooter className="bg-muted/30 text-xs">

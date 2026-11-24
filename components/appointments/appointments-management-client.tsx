@@ -3,7 +3,7 @@
 /**
  * @file appointments-management-client.tsx
  * @description Coordinator component managing appointment filter state,
- * server action mutations, shadcn/ui table view, and detail/creation Dialogs.
+ * server action mutations, shadcn/ui table view, and unified appointment Dialog.
  */
 
 import { useEffect, useMemo, useState, useTransition } from "react"
@@ -21,14 +21,10 @@ import {
   type AppointmentsTableLabels,
 } from "@/components/appointments/appointments-table"
 import {
-  AppointmentDetailDialog,
-  type AppointmentDetailDialogLabels,
+  AppointmentDialog,
+  type AppointmentDialogLabels,
   type AppointmentUpdateFormValues,
-} from "@/components/appointments/appointment-detail-dialog"
-import {
-  NewAppointmentDialog,
-  type NewAppointmentDialogLabels,
-} from "@/components/appointments/new-appointment-dialog"
+} from "@/components/appointments/appointment-dialog"
 import {
   createAppointmentAction,
   updateAppointmentAction,
@@ -71,6 +67,9 @@ export function AppointmentsManagementClient({
   const tFilters = useTranslations("Appointments.filters")
   const tTable = useTranslations("Appointments.table")
   const tIntegrations = useTranslations("Appointments.integrations")
+  const tDetail = useTranslations("Appointments.detailDialog")
+  const tNew = useTranslations("Appointments.newDialog")
+  const tFeedback = useTranslations("Appointments.feedback")
 
   const [appointments, setAppointments] =
     useState<AppointmentRecordItem[]>(initialAppointments)
@@ -185,11 +184,9 @@ export function AppointmentsManagementClient({
 
   const filterLabels: AppointmentsFiltersBarLabels = useMemo(
     () => ({
-      searchPlaceholder:
-        tAppointments("searchPlaceholder") ||
-        "Search patient, practitioner, partner...",
+      searchPlaceholder: tAppointments("searchPlaceholder"),
       clearFilters: t("clearFilters"),
-      newAppointment: tAppointments("newAppointment") || "New Appointment",
+      newAppointment: tAppointments("newAppointment"),
       allPractitioners: tFilters("allPractitioners"),
       allPatients: tFilters("allPatients"),
       allStatuses: tFilters("allStatuses"),
@@ -234,48 +231,31 @@ export function AppointmentsManagementClient({
     [appointments.length, filteredAppointments.length, tAppointments, tTable]
   )
 
-  const detailDialogLabels: AppointmentDetailDialogLabels = useMemo(
+  const dialogLabels: AppointmentDialogLabels = useMemo(
     () => ({
-      title: "Appointment Details & Update",
+      createTitle: tNew("title"),
+      createDescription: tNew("description"),
+      editTitle: tDetail("title"),
       patient: tTable("patient"),
-      openPatientRecord: "Open Patient Record →",
+      openPatientRecord: tDetail("openPatientRecord"),
       practitioner: tTable("practitioner"),
-      specialistFallback: "Specialist",
+      specialistFallback: tDetail("specialistFallback"),
       dateTime: tTable("dateTime"),
       status: tTable("status"),
-      serviceType: "Service Type",
-      price: "Price",
-      currency: "Currency",
-      markAsPaid: "Mark as paid",
-      partnerPrefix: "Partner",
-      remove: "Remove",
-      cancel: "Cancel",
-      updateAction: "Update Appointment",
-      saving: "Saving...",
-      invalidDateError: "Invalid scheduled date/time.",
+      serviceType: tNew("serviceType"),
+      price: tNew("price"),
+      currency: tNew("currency"),
+      markAsPaid: tNew("markAsPaid"),
+      partnerPrefix: tDetail("partnerPrefix"),
+      remove: tDetail("remove"),
+      cancel: tNew("cancel"),
+      createAction: tNew("saveAction"),
+      updateAction: tDetail("updateAction"),
+      saving: tNew("saving"),
+      selectPatientAndDateError: tNew("selectPatientAndDateError"),
+      invalidDateError: tDetail("invalidDateError"),
     }),
-    [tTable]
-  )
-
-  const newDialogLabels: NewAppointmentDialogLabels = useMemo(
-    () => ({
-      title: tAppointments("newAppointment") || "New Appointment",
-      description:
-        "Schedule a new session, set fee and currency, and track payment status.",
-      patient: tTable("patient"),
-      practitioner: tTable("practitioner"),
-      dateTime: tTable("dateTime"),
-      status: tTable("status"),
-      serviceType: "Service Type",
-      price: "Price",
-      currency: "Currency",
-      markAsPaid: "Mark as paid",
-      cancel: "Cancel",
-      saveAction: "Save Appointment",
-      saving: "Saving...",
-      selectPatientAndDateError: "Select a patient and scheduled date/time.",
-    }),
-    [tAppointments, tTable]
+    [tDetail, tNew, tTable]
   )
 
   const handleResetFilters = () => {
@@ -305,7 +285,7 @@ export function AppointmentsManagementClient({
       if (!res.success || !res.data) {
         setFeedback({
           type: "err",
-          msg: res.error ?? "Failed to schedule appointment.",
+          msg: res.error ?? tFeedback("createError"),
         })
         return
       }
@@ -313,7 +293,7 @@ export function AppointmentsManagementClient({
       setAppointments((prev) => [res.data!, ...prev])
       setIsNewModalOpen(false)
       resetForm()
-      setFeedback({ type: "ok", msg: "Appointment scheduled." })
+      setFeedback({ type: "ok", msg: tFeedback("created") })
     })
   }
 
@@ -336,7 +316,7 @@ export function AppointmentsManagementClient({
       if (!res.success) {
         setFeedback({
           type: "err",
-          msg: res.error ?? "Failed to update appointment.",
+          msg: res.error ?? tFeedback("updateError"),
         })
         return
       }
@@ -362,7 +342,7 @@ export function AppointmentsManagementClient({
         prev.map((a) => (a.id === target.id ? updatedItem : a))
       )
       setSelectedAppointment(null)
-      setFeedback({ type: "ok", msg: "Appointment updated." })
+      setFeedback({ type: "ok", msg: tFeedback("statusUpdated") })
     })
   }
 
@@ -373,7 +353,7 @@ export function AppointmentsManagementClient({
       if (!res.success) {
         setFeedback({
           type: "err",
-          msg: res.error ?? "Failed to remove appointment.",
+          msg: res.error ?? tFeedback("deleteError"),
         })
         return
       }
@@ -381,7 +361,7 @@ export function AppointmentsManagementClient({
       if (selectedAppointment?.id === id) {
         setSelectedAppointment(null)
       }
-      setFeedback({ type: "ok", msg: "Appointment removed." })
+      setFeedback({ type: "ok", msg: tFeedback("removed") })
     })
   }
 
@@ -428,8 +408,10 @@ export function AppointmentsManagementClient({
           <ItemContent>
             <ItemTitle className="line-clamp-1 text-xs">
               {selectedAppointment
-                ? `${selectedAppointment.patientName} — Updating appointment...`
-                : "Saving appointment changes..."}
+                ? tAppointments("updatingAppointmentFor", {
+                    patient: selectedAppointment.patientName,
+                  })
+                : tAppointments("savingAppointmentChanges")}
             </ItemTitle>
           </ItemContent>
           {selectedAppointment && (
@@ -480,29 +462,24 @@ export function AppointmentsManagementClient({
         />
       )}
 
-      <AppointmentDetailDialog
-        appointment={selectedAppointment}
-        statusOptions={STATUS_OPTIONS}
-        isPending={isPending}
-        labels={detailDialogLabels}
-        onClose={() => setSelectedAppointment(null)}
-        onSubmitUpdate={handleUpdateSubmit}
-        onDelete={handleDelete}
-        onValidationError={(msg) => setFeedback({ type: "err", msg })}
-      />
-
-      {canCreate && (
-        <NewAppointmentDialog
-          open={isNewModalOpen}
+      {(canCreate || Boolean(selectedAppointment)) && (
+        <AppointmentDialog
+          open={Boolean(selectedAppointment) || (canCreate && isNewModalOpen)}
+          appointment={selectedAppointment}
           patientOptions={patientOptions}
           practitionerOptions={practitionerOptions}
           canSelectAnyPractitioner={canSelectAnyPractitioner}
           actorId={actorId}
           statusOptions={STATUS_OPTIONS}
           isPending={isPending}
-          labels={newDialogLabels}
-          onClose={() => setIsNewModalOpen(false)}
+          labels={dialogLabels}
+          onClose={() => {
+            setSelectedAppointment(null)
+            setIsNewModalOpen(false)
+          }}
           onSubmitCreate={handleCreateSubmit}
+          onSubmitUpdate={handleUpdateSubmit}
+          onDelete={handleDelete}
           onValidationError={(msg) => setFeedback({ type: "err", msg })}
         />
       )}
