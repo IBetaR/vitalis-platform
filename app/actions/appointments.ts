@@ -162,7 +162,7 @@ async function syncAppointmentFinancialTransaction(
 
   const amount = Number.isFinite(price) && price > 0 ? price : 0
   const paymentStatus = isPaid ? "PAID" : "PENDING"
-  const txStatus = isPaid ? "PAID" : "CONFIRMED"
+  const txStatus = "CONFIRMED"
 
   const { data: existingTx } = await supabase
     .from("financial_transactions")
@@ -324,24 +324,42 @@ export async function createAppointmentAction(
   const normalizedCurrency = normalizeCurrency(parsed.data.currency)
   const paidAtIso = parsed.data.isPaid ? new Date().toISOString() : null
 
-  const { data: created, error: insertError } = await supabase
+  const baseInsert = {
+    patient_id: parsed.data.patientId,
+    practitioner_id: targetPractitionerId,
+    service_type: parsed.data.serviceType,
+    status: parsed.data.status,
+    price: parsed.data.price,
+    currency: normalizedCurrency,
+    is_paid: parsed.data.isPaid,
+    paid_at: paidAtIso,
+    partner_id: resolvedPartnerId,
+    scheduled_at: scheduledIso,
+  }
+
+  const insertPayload: Record<string, unknown> = parsed.data.practiceId
+    ? { ...baseInsert, practice_id: parsed.data.practiceId }
+    : baseInsert
+
+  let { data: created, error: insertError } = await supabase
     .from("appointments")
-    .insert({
-      patient_id: parsed.data.patientId,
-      practitioner_id: targetPractitionerId,
-      service_type: parsed.data.serviceType,
-      status: parsed.data.status,
-      price: parsed.data.price,
-      currency: normalizedCurrency,
-      is_paid: parsed.data.isPaid,
-      paid_at: paidAtIso,
-      partner_id: resolvedPartnerId,
-      scheduled_at: scheduledIso,
-    })
+    .insert(insertPayload)
     .select(
       "id, patient_id, practitioner_id, service_type, status, price, is_paid, partner_id, scheduled_at, created_at, currency, paid_at"
     )
     .single()
+
+  if (insertError && /practice_id/i.test(insertError.message)) {
+    const retry = await supabase
+      .from("appointments")
+      .insert(baseInsert)
+      .select(
+        "id, patient_id, practitioner_id, service_type, status, price, is_paid, partner_id, scheduled_at, created_at, currency, paid_at"
+      )
+      .single()
+    created = retry.data
+    insertError = retry.error
+  }
 
   if (insertError || !created) {
     const mapped = mapDbAppointmentError(insertError?.message, t)

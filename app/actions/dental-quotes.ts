@@ -7,8 +7,13 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { createDentalQuoteSchema } from "@/lib/schemas/dental"
 import {
+  createDentalQuoteSchema,
+  updateDentalQuoteStatusSchema,
+} from "@/lib/schemas/dental"
+import {
+  AUDIT_ACTIONS,
+  logAuditEvent,
   requireActiveActor,
   requireDomainOperation,
 } from "@/lib/auth/server-guard"
@@ -16,6 +21,7 @@ import {
   resolveCrudScope,
   hasExecutiveClinicalAccess,
 } from "@/lib/auth/permissions"
+import { calculateBillingWithAdjustments } from "@/lib/financial/billing-adjustments"
 import type { DentalTreatmentQuote } from "@/lib/types/dental"
 import type { DentalActionResult } from "@/app/actions/dental-records"
 
@@ -166,8 +172,7 @@ export async function createDentalTreatmentQuoteAction(
   const isCorporate = Boolean(values.isCorporateBilling && values.partnerId)
 
   let grossAmount = 0
-  let partnerCoverageAmount = 0
-  let patientCopayAmount = 0
+  let rawPartnerCoverageAmount = 0
   let estimatedCostAmount = 0
 
   const computedItems = values.items.map((item) => {
@@ -178,8 +183,9 @@ export async function createDentalTreatmentQuoteAction(
     const lineCost = round2(item.unitCost * item.quantity)
 
     grossAmount = round2(grossAmount + lineTotal)
-    partnerCoverageAmount = round2(partnerCoverageAmount + linePartnerShare)
-    patientCopayAmount = round2(patientCopayAmount + linePatientShare)
+    rawPartnerCoverageAmount = round2(
+      rawPartnerCoverageAmount + linePartnerShare
+    )
     estimatedCostAmount = round2(estimatedCostAmount + lineCost)
 
     return {
@@ -200,27 +206,65 @@ export async function createDentalTreatmentQuoteAction(
     }
   })
 
+  const effectiveAvgCoveragePct =
+    isCorporate && grossAmount > 0
+      ? round2((rawPartnerCoverageAmount / grossAmount) * 100)
+      : 0
+
+  const adjTotals = calculateBillingWithAdjustments({
+    grossTotal: grossAmount,
+    adjustments: values.adjustments ?? [],
+    isCorporateBilling: isCorporate,
+    partnerCoveragePct: effectiveAvgCoveragePct,
+  })
+
+  const partnerCoverageAmount = adjTotals.partnerCoverageAmount
+  const patientCopayAmount = adjTotals.patientCopayAmount
   const quoteNumber = `QTE-${Date.now().toString(36).toUpperCase()}`
 
-  const { data: quoteRow, error: qError } = await supabase
+  const baseQuoteInsert = {
+    quote_number: quoteNumber,
+    dental_record_id: values.dentalRecordId,
+    patient_id: values.patientId,
+    practitioner_id: actor.id,
+    partner_id: isCorporate ? values.partnerId : null,
+    is_corporate_billing: isCorporate,
+    currency: values.currency,
+    status: "PROPOSED",
+    gross_amount: grossAmount,
+    partner_coverage_amount: partnerCoverageAmount,
+    patient_copay_amount: patientCopayAmount,
+    estimated_cost_amount: estimatedCostAmount,
+    valid_until: values.validUntil ?? null,
+  }
+
+  let { data: quoteRow, error: qError } = await supabase
     .from("dental_treatment_quotes")
     .insert({
-      quote_number: quoteNumber,
-      dental_record_id: values.dentalRecordId,
-      patient_id: values.patientId,
-      practitioner_id: actor.id,
-      partner_id: isCorporate ? values.partnerId : null,
-      is_corporate_billing: isCorporate,
-      currency: values.currency,
-      status: "PROPOSED",
-      gross_amount: grossAmount,
-      partner_coverage_amount: partnerCoverageAmount,
-      patient_copay_amount: patientCopayAmount,
-      estimated_cost_amount: estimatedCostAmount,
-      valid_until: values.validUntil ?? null,
+      ...baseQuoteInsert,
+      practice_id: values.practiceId ?? null,
+      discount_total: adjTotals.discountTotal,
+      donation_waiver_total: adjTotals.donationWaiverTotal,
+      net_amount: adjTotals.netBillableTotal,
+      adjustments: adjTotals.appliedAdjustments,
     })
     .select("*")
     .single()
+
+  if (
+    qError &&
+    /practice_id|discount_total|donation_waiver_total|net_amount|adjustments/i.test(
+      qError.message
+    )
+  ) {
+    const fallback = await supabase
+      .from("dental_treatment_quotes")
+      .insert(baseQuoteInsert)
+      .select("*")
+      .single()
+    quoteRow = fallback.data
+    qError = fallback.error
+  }
 
   if (qError || !quoteRow) {
     return {
@@ -294,10 +338,18 @@ export async function settleQuoteItemAction(
 
   const quote = item.dental_treatment_quotes as {
     id: string
+    patient_id: string
     practitioner_id: string
     currency: string
     is_corporate_billing: boolean
     partner_id: string | null
+  }
+
+  if (item.status === "INVOICED" || item.settled_transaction_id) {
+    return {
+      success: false,
+      error: "This quote line item has already been settled.",
+    }
   }
 
   const isExecutive = hasExecutiveClinicalAccess(actor)
@@ -306,7 +358,7 @@ export async function settleQuoteItemAction(
     const { data: assignment } = await supabase
       .from("patient_assignments")
       .select("id")
-      .eq("patient_id", patientId)
+      .eq("patient_id", quote.patient_id)
       .eq("practitioner_id", actor.id)
       .maybeSingle()
     isAssignedToPatient = Boolean(assignment)
@@ -327,6 +379,7 @@ export async function settleQuoteItemAction(
   }
 
   const amountToSettle = Number(item.line_total)
+  const nowIso = new Date().toISOString()
 
   const { data: txRow, error: txError } = await supabase
     .from("financial_transactions")
@@ -336,13 +389,30 @@ export async function settleQuoteItemAction(
       reference_id: item.id,
       amount: amountToSettle,
       currency: quote.currency,
-      status: "PAID",
+      status: "CONFIRMED",
       payment_status: "PAID",
+      payment_method: quote.is_corporate_billing ? "CORPORATE_AGREEMENT" : null,
       is_corporate_billing: quote.is_corporate_billing,
       billed_to_partner_id: quote.is_corporate_billing
         ? quote.partner_id
         : null,
-      paid_at: new Date().toISOString(),
+      paid_at: nowIso,
+      metadata: {
+        patient_id: quote.patient_id,
+        concept: `${item.procedure_code} - ${item.description}`,
+        quote_id: quote.id,
+        quote_item_id: item.id,
+        line_items: [
+          {
+            description: `${item.procedure_code} - ${item.description}`,
+            quantity: Number(item.quantity ?? 1),
+            unit_subtotal: Number(item.unit_price ?? amountToSettle),
+            tax_rate: 0,
+            tax_amount: 0,
+            line_total: amountToSettle,
+          },
+        ],
+      },
     })
     .select("id")
     .single()
@@ -362,8 +432,166 @@ export async function settleQuoteItemAction(
     })
     .eq("id", quoteItemId)
 
-  revalidatePath(`/dashboard/patients/${patientId}`)
+  // Recompute parent quote status (PARTIALLY_SETTLED vs COMPLETED)
+  const { data: siblingItems } = await supabase
+    .from("dental_treatment_quote_items")
+    .select("status")
+    .eq("quote_id", quote.id)
+
+  if (siblingItems && siblingItems.length > 0) {
+    const activeItems = siblingItems.filter((s) => s.status !== "CANCELLED")
+    const allInvoiced =
+      activeItems.length > 0 &&
+      activeItems.every((s) => s.status === "INVOICED")
+    await supabase
+      .from("dental_treatment_quotes")
+      .update({
+        status: allInvoiced ? "COMPLETED" : "PARTIALLY_SETTLED",
+        updated_at: nowIso,
+      })
+      .eq("id", quote.id)
+  }
+
+  revalidatePath(`/dashboard/patients/${quote.patient_id}`)
   revalidatePath("/dashboard/invoices")
+  revalidatePath("/dashboard")
 
   return { success: true, data: { transactionId: txRow.id } }
+}
+
+/**
+ * Updates a treatment quote status (`PROPOSED -> APPROVED / CANCELLED`) from either
+ * the authenticated Patient Portal owner or the assigned dental practitioner/executive.
+ */
+export async function updateDentalQuoteStatusAction(
+  input: unknown
+): Promise<DentalActionResult<{ id: string; status: string }>> {
+  const parsed = updateDentalQuoteStatusSchema.safeParse(input)
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues.map((i) => i.message).join("; "),
+    }
+  }
+
+  const values = parsed.data
+  let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
+  let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
+
+  try {
+    const auth = await requireActiveActor()
+    supabase = auth.supabase
+    actor = auth.actor
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized",
+    }
+  }
+
+  const { data: quote, error: fetchError } = await supabase
+    .from("dental_treatment_quotes")
+    .select("id, patient_id, practitioner_id, status")
+    .eq("id", values.quoteId)
+    .maybeSingle()
+
+  if (fetchError || !quote) {
+    return { success: false, error: fetchError?.message ?? "Quote not found." }
+  }
+
+  const role = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
+  const isPatientRole = role === "PATIENT" || role === "CLIENT_VIEWER"
+
+  if (isPatientRole) {
+    const { data: ownPatient } = await supabase
+      .from("patients")
+      .select("id")
+      .eq("id", quote.patient_id)
+      .eq("user_id", actor.id)
+      .is("deleted_at", null)
+      .maybeSingle()
+
+    if (!ownPatient) {
+      return {
+        success: false,
+        error: "Forbidden: You can only approve or decline your own quotes.",
+      }
+    }
+    if (quote.status !== "PROPOSED") {
+      return {
+        success: false,
+        error: "Only proposed budgets can be approved or declined.",
+      }
+    }
+    if (values.status !== "APPROVED" && values.status !== "CANCELLED") {
+      return {
+        success: false,
+        error: "Patients can only approve or decline a proposed quote.",
+      }
+    }
+  } else {
+    const isExecutive = hasExecutiveClinicalAccess(actor)
+    let isAssignedToPatient = isExecutive
+    if (!isExecutive) {
+      const { data: assignment } = await supabase
+        .from("patient_assignments")
+        .select("id")
+        .eq("patient_id", quote.patient_id)
+        .eq("practitioner_id", actor.id)
+        .maybeSingle()
+      isAssignedToPatient = Boolean(assignment)
+    }
+
+    const scope = resolveCrudScope(actor, "DENTAL_SUITE", {
+      ownerPractitionerId: quote.practitioner_id,
+      isAssignedToPatient,
+      recordSpecialty: "DENTISTRY",
+    })
+    if (!scope.canUpdate) {
+      return {
+        success: false,
+        error: "Forbidden: Insufficient permissions to update quote status.",
+      }
+    }
+  }
+
+  const { data: updated, error: updateErr } = await supabase
+    .from("dental_treatment_quotes")
+    .update({
+      status: values.status,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", values.quoteId)
+    .select("id, status")
+    .single()
+
+  if (updateErr || !updated) {
+    return {
+      success: false,
+      error: updateErr?.message ?? "Failed to update quote status.",
+    }
+  }
+
+  await logAuditEvent(
+    supabase,
+    {
+      actionType: AUDIT_ACTIONS.SETTLE_PAYMENT,
+      targetTable: "dental_treatment_quotes",
+      targetRecordId: updated.id,
+      ipAddress: actor.ip_address,
+      metadata: {
+        patientId: quote.patient_id,
+        previousStatus: quote.status,
+        newStatus: updated.status,
+        actorRole: actor.role,
+      },
+    },
+    actor.ip_address
+  )
+
+  revalidatePath("/dashboard")
+  revalidatePath(`/dashboard/patients/${quote.patient_id}`)
+  return { success: true, data: updated }
 }
