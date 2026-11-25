@@ -1,9 +1,11 @@
 // scripts/run-migration.js
-// Runs a SQL migration file against Supabase Postgres via `psql` with ON_ERROR_STOP=1.
+// Runs SQL migration files against Supabase Postgres via `psql` with ON_ERROR_STOP=1.
 // Usage:
 //   pnpm db:migrate lib/supabase/migrations/<file>.sql
 //   pnpm db:migrate --local lib/supabase/migrations/<file>.sql
 //   pnpm db:migrate --all
+//   pnpm db:check [--local]
+//   pnpm db:list
 
 import fs from "node:fs"
 import path from "node:path"
@@ -41,6 +43,18 @@ function loadEnvFile(filePath) {
   }
 }
 
+function maskDbUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.password) {
+      parsed.password = "****"
+    }
+    return parsed.toString()
+  } catch {
+    return "<DATABASE_URL>"
+  }
+}
+
 function listAvailableMigrations() {
   const files = []
   for (const dir of MIGRATION_DIRS) {
@@ -63,9 +77,12 @@ Usage:
   pnpm db:migrate <path-to-file.sql>            Run a specific SQL migration using DATABASE_URL
   pnpm db:migrate --local <path-to-file.sql>    Run against local Supabase (127.0.0.1:54322)
   pnpm db:migrate --all                         Run all migrations in chronological order
+  pnpm db:check [--local]                       Verify PostgreSQL connectivity
+  pnpm db:list                                  List available SQL migration files
 
 Environment:
-  Set DATABASE_URL in .env.local (Session Pooler or Direct URI from Supabase Dashboard -> Connect)
+  Add DATABASE_URL (or SUPABASE_DB_URL) to vitalis-platform/.env.local
+  using the Session Pooler URI from Supabase Dashboard -> Connect,
   or pass --local for a running \`supabase start\` instance.
 `)
   if (available.length > 0) {
@@ -86,16 +103,55 @@ if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
   process.exit(0)
 }
 
+if (args.includes("--list")) {
+  const available = listAvailableMigrations()
+  if (available.length === 0) {
+    console.log("No SQL migration files found.")
+  } else {
+    console.log("Available SQL migrations:")
+    for (const f of available) {
+      console.log(`  - ${f}`)
+    }
+  }
+  process.exit(0)
+}
+
 const useLocal = args.includes("--local")
+const runCheck = args.includes("--check") || args.includes("--status")
 const runAll = args.includes("--all")
 const fileArgs = args.filter((a) => !a.startsWith("--"))
 
-const dbUrl = useLocal ? LOCAL_DB_URL : process.env.DATABASE_URL
+const dbUrl = useLocal
+  ? LOCAL_DB_URL
+  : process.env.DATABASE_URL || process.env.SUPABASE_DB_URL
+
 if (!dbUrl) {
   console.error(
-    "Error: DATABASE_URL is not set. Add DATABASE_URL to .env.local (from Supabase Dashboard -> Connect), or pass --local."
+    "Error: DATABASE_URL is not set.\n" +
+      "Add DATABASE_URL=\"postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres\" " +
+      "to vitalis-platform/.env.local (from Supabase Dashboard -> Connect -> Session Pooler), or pass --local."
   )
   process.exit(1)
+}
+
+if (runCheck) {
+  console.log(`[db:check] Testing connection to ${maskDbUrl(dbUrl)}...`)
+  const checkRes = spawnSync(
+    "psql",
+    [
+      dbUrl,
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-c",
+      "SELECT current_database() AS db, current_user AS db_user, now() AS server_time;",
+    ],
+    { stdio: "inherit" }
+  )
+  if (checkRes.error) {
+    console.error(`[db:check] Failed to invoke psql: ${checkRes.error.message}`)
+    process.exit(1)
+  }
+  process.exit(checkRes.status ?? 0)
 }
 
 const targets = runAll
@@ -116,7 +172,7 @@ for (const filePath of targets) {
 
   const relPath = path.relative(ROOT_DIR, filePath)
   console.log(
-    `[db:migrate] Applying ${relPath} (${useLocal ? "local" : "DATABASE_URL"})...`
+    `[db:migrate] Applying ${relPath} (${useLocal ? "local" : maskDbUrl(dbUrl)})...`
   )
 
   const res = spawnSync(
