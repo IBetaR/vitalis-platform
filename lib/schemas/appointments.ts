@@ -26,6 +26,7 @@ export const createAppointmentSchema = z.object({
   currency: z.enum(APPOINTMENT_CURRENCIES).default("USD"),
   isPaid: z.boolean().default(false),
   partnerId: z.uuid().nullable().optional(),
+  practiceId: z.uuid().nullable().optional(),
 })
 
 export const updateAppointmentSchema = z.object({

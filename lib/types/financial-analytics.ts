@@ -7,6 +7,7 @@
 
 import type { CurrencyCode, ServiceType } from "@/lib/types/clinical"
 import type { PaymentMethodType } from "@/lib/types/financial"
+import type { BillingAdjustmentEntry } from "@/lib/types/practice"
 
 /** Supported time window presets for financial period analytics. */
 export type AnalyticsPeriodPreset = "day" | "week" | "month" | "custom"
@@ -42,11 +43,19 @@ export interface GeneratedInvoiceRecord {
   scope: "SINGLE_TRANSACTION" | "PARTNER_BATCH" | string
   status: "DRAFT" | "ISSUED" | "PAID" | "VOID" | "CREDITED" | string
   source_transaction_id: string | null
+  practice_id?: string | null
   practitioner_id: string
   patient_id: string | null
   partner_id: string | null
   concept: string
   line_items: InvoiceLineItemRecord[]
+  adjustments?: BillingAdjustmentEntry[]
+  gross_amount?: number
+  discount_total?: number
+  donation_waiver_total?: number
+  partner_coverage_amount?: number
+  patient_payable_amount?: number
+  is_non_monetary?: boolean
   country_code: string
   tax_regime: string
   tax_name: string

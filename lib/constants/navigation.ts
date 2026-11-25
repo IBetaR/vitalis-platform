@@ -15,6 +15,7 @@ import {
   Building2,
   HeartPulse,
   UserCheck,
+  PackageCheck,
   type LucideIcon,
 } from "lucide-react"
 import {
@@ -31,6 +32,7 @@ export type NavTitleKey =
   | "appointments"
   | "clinicalReports"
   | "invoices"
+  | "practices"
   | "team"
   | "analytics"
   | "administration"
@@ -168,6 +170,24 @@ export const NAV_SECTIONS: NavSection[] = [
           "DENTIST",
           "ORTHODONTIST",
           "ODONTOLOGIST",
+        ],
+      },
+      {
+        titleKey: "practices",
+        href: "/dashboard/practices",
+        icon: PackageCheck,
+        color: "text-amber-600 dark:text-amber-400",
+        domain: "BILLING",
+        roles: [
+          "SYSTEM_ADMIN",
+          "CLINICAL_DIRECTOR",
+          "FINANCE_ADMIN",
+          "PSYCHOLOGIST",
+          "PHYSICIAN",
+          "DENTIST",
+          "ORTHODONTIST",
+          "ODONTOLOGIST",
+          "CLINICAL_ASSISTANT",
         ],
       },
       {
