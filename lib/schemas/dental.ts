@@ -130,13 +130,26 @@ export const saveDentalSessionSchema = z.object({
     .optional(),
 })
 
-/** Zod schema for signing and SHA-256 hashing a dental informed consent. */
-export const signInformedConsentSchema = z.object({
+/** Zod schema validating two-party informed consent signer role. */
+export const dentalConsentSignerRoleSchema = z.enum([
+  "PATIENT",
+  "LEGAL_GUARDIAN",
+])
+
+/** Zod schema validating consent verification channel. */
+export const dentalConsentVerificationMethodSchema = z.enum([
+  "PORTAL_SESSION",
+  "CHAIRSIDE_KIOSK",
+  "MAGIC_LINK_OTP",
+  "LEGAL_GUARDIAN",
+])
+
+const baseInformedConsentTermsSchema = z.object({
   dentalRecordId: z.uuid(),
   patientId: z.uuid(),
   treatmentPlace: z.string().trim().min(2).max(180),
   patientName: z.string().trim().min(2).max(180),
-  identificationNumber: z.string().trim().min(2).max(64),
+  identificationNumber: z.string().trim().min(2).max(60),
   medicalStaffName: z.string().trim().min(2).max(180),
   medicalStaffLicenseCode: z.string().trim().min(2).max(80),
   consentMainContent: z.string().trim().min(10).max(10_000),
@@ -146,7 +159,113 @@ export const signInformedConsentSchema = z.object({
   stillOnTreatment: z.boolean().default(true),
   treatmentAbandonment: z.string().trim().max(4000).optional().nullable(),
   consentFinalContent: z.string().trim().max(10_000).default(""),
-  giveConsent: z.boolean(),
+})
+
+/** Zod schema for a practitioner issuing a consent request awaiting patient approval. */
+export const issueDentalConsentSchema = baseInformedConsentTermsSchema.extend({
+  expiresInHours: z.number().int().min(1).max(720).optional().nullable(),
+})
+
+/** Zod schema for signing a dental informed consent (chairside kiosk or legacy call). */
+export const signInformedConsentSchema = baseInformedConsentTermsSchema
+  .extend({
+    giveConsent: z.boolean(),
+    verificationMethod: dentalConsentVerificationMethodSchema
+      .optional()
+      .default("CHAIRSIDE_KIOSK"),
+    signerRole: dentalConsentSignerRoleSchema.optional().default("PATIENT"),
+    patientTypedName: z.string().trim().min(2).max(180).optional(),
+    guardianName: z.string().trim().max(180).optional().nullable(),
+    guardianIdentificationNumber: z.string().trim().max(60).optional().nullable(),
+    guardianRelationship: z.string().trim().max(80).optional().nullable(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.giveConsent && val.signerRole === "LEGAL_GUARDIAN") {
+      if (!val.guardianName?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["guardianName"],
+          message: "Legal guardian full name is required.",
+        })
+      }
+      if (!val.guardianIdentificationNumber?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["guardianIdentificationNumber"],
+          message: "Legal guardian identification number is required.",
+        })
+      }
+      if (!val.guardianRelationship?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["guardianRelationship"],
+          message: "Legal guardian relationship is required.",
+        })
+      }
+    }
+  })
+
+/** Zod schema for an authenticated patient or guardian responding to a pending consent. */
+export const respondToDentalConsentSchema = z
+  .object({
+    consentId: z.uuid(),
+    decision: z.enum(["SIGN", "DECLINE"]),
+    hasReadAndUnderstood: z.boolean().default(false),
+    typedFullName: z.string().trim().max(180).optional().default(""),
+    documentNumberConfirmation: z.string().trim().max(60).optional().default(""),
+    signerRole: dentalConsentSignerRoleSchema.default("PATIENT"),
+    guardianName: z.string().trim().max(180).optional().nullable(),
+    guardianIdentificationNumber: z.string().trim().max(60).optional().nullable(),
+    guardianRelationship: z.string().trim().max(80).optional().nullable(),
+    decisionNote: z.string().trim().max(2000).optional().nullable(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.decision === "SIGN") {
+      if (!val.hasReadAndUnderstood) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["hasReadAndUnderstood"],
+          message:
+            "You must confirm that you have read and understood the informed consent.",
+        })
+      }
+      if (!val.typedFullName || val.typedFullName.trim().length < 2) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["typedFullName"],
+          message: "Please type your full legal name to sign.",
+        })
+      }
+      if (val.signerRole === "LEGAL_GUARDIAN") {
+        if (!val.guardianName?.trim()) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["guardianName"],
+            message: "Legal guardian full name is required.",
+          })
+        }
+        if (!val.guardianIdentificationNumber?.trim()) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["guardianIdentificationNumber"],
+            message: "Legal guardian identification number is required.",
+          })
+        }
+        if (!val.guardianRelationship?.trim()) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["guardianRelationship"],
+            message: "Legal guardian relationship is required.",
+          })
+        }
+      }
+    }
+  })
+
+/** Zod schema for a patient revoking a previously signed informed consent. */
+export const revokeDentalConsentSchema = z.object({
+  consentId: z.uuid(),
+  reason: z.string().trim().min(5).max(2000),
 })
 
 /** Zod schema for creating a dental treatment quote with partner coverage splits. */

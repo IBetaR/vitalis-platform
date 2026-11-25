@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { signDentalInformedConsentAction } from "@/app/actions/dental-consents"
+import {
+  issueDentalConsentAction,
+  respondToDentalConsentAction,
+  revokeDentalConsentAction,
+  signDentalInformedConsentAction,
+} from "@/app/actions/dental-consents"
 import { createPsychologyReportAction } from "@/app/actions/psychology"
+import {
+  buildFinalTwoPartyConsentHash,
+  buildPractitionerConsentHash,
+} from "@/lib/security/dental-consent-crypto"
 import { verifyDocumentSignatureHash } from "@/lib/security/document-signature"
 import { isEncryptedClinicalPayload } from "@/lib/security/encryption"
 import { AUDIT_ACTIONS } from "@/lib/auth/server-guard"
@@ -9,6 +18,13 @@ vi.mock("next-intl/server", () => ({
   getTranslations: vi.fn(
     async (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key)
   ),
+}))
+
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => ({
+    get: (name: string) =>
+      name.toLowerCase() === "user-agent" ? "VitalisTestBrowser/1.0" : null,
+  })),
 }))
 
 vi.mock("@/lib/api/request-ip", () => ({
@@ -37,20 +53,15 @@ vi.mock("@/lib/api/psychology", () => ({
   }),
 }))
 
-vi.mock("next-intl/server", () => ({
-  getTranslations: vi.fn(async (ns?: string) => (key: string) =>
-    ns ? `${ns}.${key}` : key
-  ),
-}))
-
 const TEST_KEY = "d".repeat(64)
 const DENTAL_RECORD_ID = "11111111-1111-4111-8111-111111111111"
 const PSYCH_RECORD_ID = "22222222-2222-4222-8222-222222222222"
 const PATIENT_ID = "33333333-3333-4333-8333-333333333333"
 const DENTIST_ID = "44444444-4444-4444-8444-444444444444"
 const PSYCHOLOGIST_ID = "55555555-5555-4555-8555-555555555555"
+const PATIENT_USER_ID = "66666666-6666-4666-8666-666666666666"
 
-describe("Document signature wiring in dental-consents and psychology actions", () => {
+describe("Two-party dental E-Consent and psychology document signature actions", () => {
   const originalKey = process.env.CLINICAL_ENCRYPTION_KEY
 
   beforeEach(() => {
@@ -66,7 +77,265 @@ describe("Document signature wiring in dental-consents and psychology actions", 
     }
   })
 
-  it("signs dental informed consent with canonical SHA-256 hash verifiable from decrypted output", async () => {
+  it("completes full two-party flow: practitioner issues -> patient signs in portal -> patient revokes", async () => {
+    const { createClient } = await import("@/lib/supabase/server")
+    let storedConsent: Record<string, unknown> | null = null
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: null })
+
+    const makeMockClient = (actor: {
+      id: string
+      email: string
+      full_name: string
+      role: string
+      specialty: string | null
+    }) => ({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: actor.id, email: actor.email } },
+          error: null,
+        }),
+      },
+      rpc,
+      from: vi.fn((table: string) => {
+        if (table === "profiles") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: {
+                ...actor,
+                is_active: true,
+                is_department_head: false,
+              },
+              error: null,
+            }),
+          }
+        }
+        if (table === "practitioner_specialties") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockResolvedValue({ data: [], error: null }),
+          }
+        }
+        if (table === "patient_assignments") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { id: "assign-1" },
+              error: null,
+            }),
+          }
+        }
+        if (table === "patients") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            is: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { id: PATIENT_ID, document_number: "V-12345678" },
+              error: null,
+            }),
+          }
+        }
+        if (table === "dental_informed_consents") {
+          return {
+            insert: vi.fn((row: Record<string, unknown>) => {
+              storedConsent = { ...row }
+              return {
+                select: vi.fn().mockReturnValue({
+                  single: vi.fn().mockResolvedValue({
+                    data: storedConsent,
+                    error: null,
+                  }),
+                }),
+              }
+            }),
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: storedConsent,
+              error: null,
+            }),
+            update: vi.fn((patch: Record<string, unknown>) => {
+              storedConsent = { ...(storedConsent ?? {}), ...patch }
+              return {
+                eq: vi.fn().mockReturnValue({
+                  select: vi.fn().mockReturnValue({
+                    single: vi.fn().mockResolvedValue({
+                      data: storedConsent,
+                      error: null,
+                    }),
+                  }),
+                }),
+              }
+            }),
+          }
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+        }
+      }),
+    })
+
+    // Step 1: Dentist issues consent awaiting patient approval
+    vi.mocked(createClient).mockResolvedValue(
+      makeMockClient({
+        id: DENTIST_ID,
+        email: "dentist@example.com",
+        full_name: "Dr. Dental",
+        role: "DENTIST",
+        specialty: "DENTISTRY",
+      }) as never
+    )
+
+    const issueRes = await issueDentalConsentAction({
+      dentalRecordId: DENTAL_RECORD_ID,
+      patientId: PATIENT_ID,
+      treatmentPlace: "Clínica Vitalis Centro",
+      patientName: "Juan Pérez",
+      identificationNumber: "V-12345678",
+      medicalStaffName: "Dr. Dental",
+      medicalStaffLicenseCode: "COV-9876",
+      consentMainContent:
+        "Autorizo el tratamiento endodóntico en pieza 36 tras explicación de riesgos y alternativas.",
+      recommendations: "Evitar alimentos duros 48h",
+      expiresInHours: 72,
+    })
+
+    expect(issueRes.success).toBe(true)
+    const issued = issueRes.data!
+    expect(issued.status).toBe("PENDING_PATIENT_SIGNATURE")
+    expect(issued.give_consent).toBe(false)
+    expect(issued.signature_hash).toBeNull()
+    expect(issued.practitioner_signature_hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(
+      isEncryptedClinicalPayload(String(storedConsent!.identification_number))
+    ).toBe(true)
+
+    const expectedPractitionerHash = buildPractitionerConsentHash({
+      consentId: issued.id!,
+      practitionerId: DENTIST_ID,
+      issuedAt: issued.practitioner_signed_at!,
+      terms: {
+        dentalRecordId: DENTAL_RECORD_ID,
+        patientId: PATIENT_ID,
+        treatmentPlace: "Clínica Vitalis Centro",
+        patientName: "Juan Pérez",
+        identificationNumber: "V-12345678",
+        medicalStaffName: "Dr. Dental",
+        medicalStaffLicenseCode: "COV-9876",
+        consentMainContent:
+          "Autorizo el tratamiento endodóntico en pieza 36 tras explicación de riesgos y alternativas.",
+        recommendations: "Evitar alimentos duros 48h",
+        indications: "",
+        observations: "",
+        stillOnTreatment: true,
+        treatmentAbandonment: "",
+        consentFinalContent: "",
+      },
+    })
+    expect(issued.practitioner_signature_hash).toBe(expectedPractitionerHash)
+
+    // Step 1b: Dentist CANNOT impersonate patient via respondToDentalConsentAction
+    const impersonationRes = await respondToDentalConsentAction({
+      consentId: issued.id!,
+      decision: "SIGN",
+      hasReadAndUnderstood: true,
+      typedFullName: "Juan Pérez",
+    })
+    expect(impersonationRes.success).toBe(false)
+    expect(impersonationRes.error).toMatch(/Forbidden/i)
+
+    // Step 2: Authenticated PATIENT reviews & signs in Patient Portal
+    vi.mocked(createClient).mockResolvedValue(
+      makeMockClient({
+        id: PATIENT_USER_ID,
+        email: "juan@example.com",
+        full_name: "Juan Pérez",
+        role: "PATIENT",
+        specialty: null,
+      }) as never
+    )
+
+    // Reject wrong document number confirmation
+    const badDocRes = await respondToDentalConsentAction({
+      consentId: issued.id!,
+      decision: "SIGN",
+      hasReadAndUnderstood: true,
+      typedFullName: "Juan Pérez",
+      documentNumberConfirmation: "WRONG-999",
+    })
+    expect(badDocRes.success).toBe(false)
+    expect(badDocRes.error).toMatch(/Document number/i)
+
+    const signRes = await respondToDentalConsentAction({
+      consentId: issued.id!,
+      decision: "SIGN",
+      hasReadAndUnderstood: true,
+      typedFullName: "Juan Pérez",
+      documentNumberConfirmation: "V-12345678",
+      signerRole: "PATIENT",
+    })
+
+    expect(signRes.success).toBe(true)
+    const signed = signRes.data!
+    expect(signed.status).toBe("SIGNED")
+    expect(signed.give_consent).toBe(true)
+    expect(signed.verification_method).toBe("PORTAL_SESSION")
+    expect(signed.patient_signer_user_id).toBe(PATIENT_USER_ID)
+    expect(signed.patient_ip_address).toBe("198.51.100.25")
+    expect(signed.patient_user_agent).toBe("VitalisTestBrowser/1.0")
+    expect(signed.signature_hash).toMatch(/^[0-9a-f]{64}$/)
+
+    const expectedTwoPartyHash = buildFinalTwoPartyConsentHash({
+      consentId: signed.id!,
+      signerId: PATIENT_USER_ID,
+      signedAt: signed.signed_at!,
+      practitionerId: DENTIST_ID,
+      practitionerSignatureHash: signed.practitioner_signature_hash ?? null,
+      verificationMethod: "PORTAL_SESSION",
+      signerRole: "PATIENT",
+      patientTypedName: "Juan Pérez",
+      terms: {
+        dentalRecordId: signed.dental_record_id,
+        patientId: signed.patient_id,
+        treatmentPlace: signed.treatment_place,
+        patientName: signed.patient_name,
+        identificationNumber: signed.identification_number,
+        medicalStaffName: signed.medical_staff_name,
+        medicalStaffLicenseCode: signed.medical_staff_license_code,
+        consentMainContent: signed.consent_main_content,
+        recommendations: signed.recommendations ?? "",
+        indications: signed.indications ?? "",
+        observations: signed.observations ?? "",
+        stillOnTreatment: signed.still_on_treatment,
+        treatmentAbandonment: signed.treatment_abandonment ?? "",
+        consentFinalContent: signed.consent_final_content ?? "",
+      },
+    })
+    expect(signed.signature_hash).toBe(expectedTwoPartyHash)
+
+    // Step 3: Patient revokes consent while preserving original signature hash
+    const revokeRes = await revokeDentalConsentAction({
+      consentId: signed.id!,
+      reason: "Decidí posponer el tratamiento por motivos personales.",
+    })
+    expect(revokeRes.success).toBe(true)
+    expect(revokeRes.data!.status).toBe("REVOKED")
+    expect(revokeRes.data!.revoked_at).toBeTruthy()
+    expect(revokeRes.data!.revocation_reason).toBe(
+      "Decidí posponer el tratamiento por motivos personales."
+    )
+    expect(revokeRes.data!.signature_hash).toBe(signed.signature_hash)
+    expect(
+      isEncryptedClinicalPayload(String(storedConsent!.revocation_reason))
+    ).toBe(true)
+  })
+
+  it("signs chairside dental informed consent for a minor via LEGAL_GUARDIAN with encrypted guardian ID", async () => {
     const { createClient } = await import("@/lib/supabase/server")
     let insertedRow: Record<string, unknown> | null = null
     const rpc = vi.fn().mockResolvedValue({ data: null, error: null })
@@ -140,59 +409,31 @@ describe("Document signature wiring in dental-consents and psychology actions", 
       dentalRecordId: DENTAL_RECORD_ID,
       patientId: PATIENT_ID,
       treatmentPlace: "Clínica Vitalis Centro",
-      patientName: "Juan Pérez",
-      identificationNumber: "V-12345678",
+      patientName: "Lucas Pérez (Menor)",
+      identificationNumber: "V-55443322",
       medicalStaffName: "Dr. Dental",
       medicalStaffLicenseCode: "COV-9876",
       consentMainContent:
-        "Autorizo el tratamiento endodóntico en pieza 36 tras explicación de riesgos.",
-      recommendations: "Evitar alimentos duros 48h",
-      indications: "Analgésico según prescripción",
-      observations: "Sin alergias conocidas",
-      stillOnTreatment: true,
-      consentFinalContent: "Acepto los términos del consentimiento informado.",
+        "Autorizo el tratamiento ortodóntico interceptivo para mi hijo menor de edad.",
       giveConsent: true,
+      verificationMethod: "CHAIRSIDE_KIOSK",
+      signerRole: "LEGAL_GUARDIAN",
+      patientTypedName: "María Pérez",
+      guardianName: "María Pérez",
+      guardianIdentificationNumber: "V-11223344",
+      guardianRelationship: "Madre",
     })
 
     expect(res.success).toBe(true)
     expect(insertedRow).not.toBeNull()
-    expect(isEncryptedClinicalPayload(String(insertedRow!.consent_main_content))).toBe(true)
-    expect(isEncryptedClinicalPayload(String(insertedRow!.identification_number))).toBe(true)
-
-    const consent = res.data!
-    expect(consent.id).toBeTruthy()
-    expect(consent.signed_at).toBeTruthy()
-    expect(consent.signature_hash).toMatch(/^[0-9a-f]{64}$/)
-    expect(consent.identification_number).toBe("V-12345678")
-
-    // Verify signature reconstructs identically from decrypted fields
-    const isValid = verifyDocumentSignatureHash(
-      {
-        documentId: consent.id!,
-        documentType: "DENTAL_INFORMED_CONSENT",
-        signerId: DENTIST_ID,
-        signedAt: consent.signed_at!,
-        content: {
-          dentalRecordId: consent.dental_record_id,
-          patientId: consent.patient_id,
-          treatmentPlace: consent.treatment_place,
-          patientName: consent.patient_name,
-          identificationNumber: consent.identification_number,
-          medicalStaffName: consent.medical_staff_name,
-          medicalStaffLicenseCode: consent.medical_staff_license_code,
-          consentMainContent: consent.consent_main_content,
-          recommendations: consent.recommendations ?? "",
-          indications: consent.indications ?? "",
-          observations: consent.observations ?? "",
-          stillOnTreatment: consent.still_on_treatment,
-          treatmentAbandonment: consent.treatment_abandonment ?? "",
-          consentFinalContent: consent.consent_final_content ?? "",
-          giveConsent: consent.give_consent,
-        },
-      },
-      consent.signature_hash!
-    )
-    expect(isValid).toBe(true)
+    expect(
+      isEncryptedClinicalPayload(
+        String(insertedRow!.guardian_identification_number)
+      )
+    ).toBe(true)
+    expect(res.data!.verification_method).toBe("LEGAL_GUARDIAN")
+    expect(res.data!.guardian_identification_number).toBe("V-11223344")
+    expect(res.data!.signature_hash).toMatch(/^[0-9a-f]{64}$/)
   })
 
   it("persists a verifiable SHA-256 signature_hash for FINALIZED psychology reports and null for DRAFT", async () => {
@@ -335,7 +576,9 @@ describe("Document signature wiring in dental-consents and psychology actions", 
     expect(saved.id).toBe(finalRes.reportId)
     expect(saved.signature_hash).toBe(finalRes.signatureHash)
     expect(saved.signed_at).toBeTruthy()
-    expect(isEncryptedClinicalPayload(String(saved.primary_diagnosis))).toBe(true)
+    expect(isEncryptedClinicalPayload(String(saved.primary_diagnosis))).toBe(
+      true
+    )
 
     const verified = verifyDocumentSignatureHash(
       {

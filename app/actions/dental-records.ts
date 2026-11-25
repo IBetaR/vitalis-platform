@@ -19,10 +19,10 @@ import {
   hasExecutiveClinicalAccess,
 } from "@/lib/auth/permissions"
 import {
-  decryptClinicalData,
   decryptNullableClinicalData,
   encryptClinicalData,
 } from "@/lib/security/encryption"
+import { hydrateDentalConsentRow } from "@/lib/security/dental-consent-crypto"
 import type {
   DentalFacialAnalysis,
   DentalFacialType,
@@ -72,13 +72,6 @@ function hydrateDentalRecordRow<
       row.prognosis !== undefined
         ? decryptNullableClinicalData(row.prognosis)
         : row.prognosis,
-  }
-}
-
-function hydrateConsentRow(row: DentalInformedConsent): DentalInformedConsent {
-  return {
-    ...row,
-    consent_main_content: decryptClinicalData(row.consent_main_content),
   }
 }
 
@@ -203,7 +196,7 @@ export async function getDentalRecordByPatientAction(
 
   const hydratedRecord = hydrateDentalRecordRow(record as DentalRecord)
   const hydratedConsents = (consents ?? []).map((c) =>
-    hydrateConsentRow(c as DentalInformedConsent)
+    hydrateDentalConsentRow(c as DentalInformedConsent)
   )
 
   return {
