@@ -35,6 +35,7 @@ export function isEncryptedClinicalPayload(value: string): boolean {
     ivHex.length === IV_HEX_LENGTH &&
     authTagHex.length === AUTH_TAG_HEX_LENGTH &&
     cipherHex.length > 0 &&
+    cipherHex.length % 2 === 0 &&
     HEX_REGEX.test(ivHex) &&
     HEX_REGEX.test(authTagHex) &&
     HEX_REGEX.test(cipherHex)

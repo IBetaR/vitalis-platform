@@ -28,6 +28,12 @@ import {
   updateAppointmentAction,
 } from "@/app/actions/appointments"
 
+vi.mock("next-intl/server", () => ({
+  getTranslations: vi.fn(
+    async (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key)
+  ),
+}))
+
 vi.mock("@/lib/api/request-ip", () => ({
   getClientIpAddress: vi.fn(),
 }))
@@ -357,7 +363,7 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
 
       await expect(
         deletePractitionerLicenseAction("lic-1", "psy-1")
-      ).rejects.toThrow(/Forbidden/i)
+      ).rejects.toThrow(/PractitionerLicenses\.errors\.forbiddenOperation/i)
 
       expect(sb.rpc).toHaveBeenCalledWith(
         "record_security_audit_event",
@@ -610,7 +616,7 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
 
       expect(res.success).toBe(false)
       expect(res.errorCode).toBe("PATIENT_APPOINTMENT_OVERLAP")
-      expect(res.error).toMatch(/already has an appointment/i)
+      expect(res.error).toBe("Appointments.errors.patientOverlap")
     })
 
     it("allows a PATIENT owner to update status to CONFIRMED on their own appointment", async () => {
