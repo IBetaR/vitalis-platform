@@ -676,7 +676,49 @@ export function InvoicesTransactionsView({
                           colSpan={isAdminView ? 8 : 7}
                           className="space-y-3 px-4 py-3.5"
                         >
-                          <FiscalInvoicePanel
+                          {Array.isArray(row.invoice?.adjustments) &&
+                            row.invoice.adjustments.length > 0 && (
+                              <div className="space-y-1.5">
+                                <span className="text-[11px] font-medium text-muted-foreground">
+                                  {t("modal.adjustmentsHeading")}
+                                </span>
+                                <div className="divide-y rounded-lg border border-emerald-500/25 bg-emerald-500/5">
+                                  {row.invoice.adjustments.map((adj, idx) => (
+                                    <div
+                                      key={`${adj.code ?? adj.label}-${idx}`}
+                                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                                    >
+                                      <div>
+                                        <p className="font-medium text-foreground">
+                                          {adj.label}
+                                          {adj.code && (
+                                            <span className="ml-1.5 rounded bg-background px-1.5 py-0.5 font-mono text-[10px] ring-1 ring-border">
+                                              {adj.code}
+                                            </span>
+                                          )}
+                                        </p>
+                                        <p className="text-[10px] text-muted-foreground">
+                                          {adj.adjustment_type}
+                                          {adj.voucher_reference
+                                            ? ` · Ref: ${adj.voucher_reference}`
+                                            : ""}
+                                          {adj.reason ? ` · ${adj.reason}` : ""}
+                                        </p>
+                                      </div>
+                                      <span className="font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                                        -
+                                        {formatMoney(
+                                          Number(adj.amount_deducted ?? 0),
+                                          row.currency
+                                        )}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                <FiscalInvoicePanel
                             transaction={row.transaction}
                             onInvoiceGenerated={(txId, createdInv) =>
                               handleInvoiceGenerated(txId, createdInv)
@@ -783,7 +825,26 @@ export function InvoicesTransactionsView({
                         inspectedRow.totalAmount,
                         inspectedRow.currency
                       )}
+                      {inspectedRow.invoice?.is_non_monetary && (
+                        <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold">
+                          {t("modal.nonMonetaryBadge")}
+                        </span>
+                      )}
                     </p>
+                    {(Number(inspectedRow.invoice?.discount_total ?? 0) > 0 ||
+                      Number(inspectedRow.invoice?.donation_waiver_total ?? 0) >
+                        0) && (
+                      <p className="text-[11px] text-emerald-700 tabular-nums dark:text-emerald-400">
+                        {t("modal.adjustmentsTotal")}: -
+                        {formatMoney(
+                          Number(inspectedRow.invoice?.discount_total ?? 0) +
+                            Number(
+                              inspectedRow.invoice?.donation_waiver_total ?? 0
+                            ),
+                          inspectedRow.currency
+                        )}
+                      </p>
+                    )}
                   </div>
                   <div className="rounded-lg border bg-muted/25 p-3">
                     <span className="text-[10px] text-muted-foreground uppercase">
@@ -843,6 +904,48 @@ export function InvoicesTransactionsView({
                             <span className="font-semibold tabular-nums">
                               {formatMoney(
                                 line.line_total,
+                                inspectedRow.currency
+                              )}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                {Array.isArray(inspectedRow.invoice?.adjustments) &&
+                  inspectedRow.invoice.adjustments.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-medium text-muted-foreground">
+                        {t("modal.adjustmentsHeading")}
+                      </span>
+                      <div className="divide-y rounded-lg border border-emerald-500/25 bg-emerald-500/5">
+                        {inspectedRow.invoice.adjustments.map((adj, idx) => (
+                          <div
+                            key={`${adj.code ?? adj.label}-${idx}`}
+                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                          >
+                            <div>
+                              <p className="font-medium text-foreground">
+                                {adj.label}
+                                {adj.code && (
+                                  <span className="ml-1.5 rounded bg-background px-1.5 py-0.5 font-mono text-[10px] ring-1 ring-border">
+                                    {adj.code}
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground">
+                                {adj.adjustment_type}
+                                {adj.voucher_reference
+                                  ? ` · Ref: ${adj.voucher_reference}`
+                                  : ""}
+                                {adj.reason ? ` · ${adj.reason}` : ""}
+                              </p>
+                            </div>
+                            <span className="font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                              -
+                              {formatMoney(
+                                Number(adj.amount_deducted ?? 0),
                                 inspectedRow.currency
                               )}
                             </span>

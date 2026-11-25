@@ -24,8 +24,9 @@ pnpm db:types                   # Generate lib/supabase/database.types.ts
 ## Documentation
 
 See [docs/README.md](./docs/README.md) for the complete platform documentation:
-- [Architecture & Database Schema](./docs/architecture-and-schema.md)
-- [Security, RBAC & Compliance](./docs/security-rbac-and-compliance.md)
+
+- [Architecture &amp; Database Schema](./docs/architecture-and-schema.md)
+- [Security, RBAC &amp; Compliance](./docs/security-rbac-and-compliance.md)
 - [Clinical Suites (Dental, Two-Party E-Consent, Psychology, Appointments)](./docs/clinical-suites.md)
-- [Financials & B2B Partners](./docs/financial-and-partners.md)
-- [Notifications, Messaging & Integrations (Roadmap)](./docs/notifications-messaging-and-integrations-roadmap.md)
+- [Financials &amp; B2B Partners](./docs/financial-and-partners.md)
+- [Notifications, Messaging &amp; Integrations (Roadmap)](./docs/notifications-messaging-and-integrations-roadmap.md)

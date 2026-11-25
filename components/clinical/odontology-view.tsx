@@ -3,8 +3,9 @@
 /**
  * @file odontology-view.tsx
  * @description Clinical odontology and orthodontics workspace view combining
- * legacy metadata fallback support with live FDI odontogram charting, session
- * history comparison, orthodontic diagnostics, consents, and quotes.
+ * live FDI odontogram charting, appointment/budget/itemized session billing sync,
+ * saved session billing edits, session history comparison, orthodontic diagnostics,
+ * dedicated treatment quotes, and two-party digital informed consents.
  */
 
 import React, {
@@ -16,31 +17,53 @@ import React, {
   useState,
   useTransition,
 } from "react"
-import { useTranslations } from "next-intl"
-import { CalendarPlus, X } from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
+import {
+  CalendarPlus,
+  CheckCircle2,
+  Pencil,
+  Plus,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react"
 import type { GeneralOrOdontologyMetadata } from "@/lib/types/dashboard"
 import type {
   CurrencyCode,
+  DentalBillingPartnerOption,
   DentalCondition,
   DentalFindingStatus,
   DentalProcedureTariff,
   DentalRecord,
+  DentalSessionBillingItem,
   DentalTreatmentQuote,
   DentitionType,
   OdontogramEntryInput,
   OdontogramSessionRecord,
   ToothSurface,
 } from "@/lib/types/dental"
+import type { PaymentMethodType } from "@/lib/types/financial"
 import {
   getDentalRecordByPatientAction,
   getPatientIdentificationAction,
   upsertDentalRecordAction,
 } from "@/app/actions/dental-records"
 import {
+  getDentalBillingPartnersAction,
   getDentalCatalogsAction,
   listOdontogramSessionsAction,
   saveDentalSessionAction,
+  updateDentalSessionBillingAction,
 } from "@/app/actions/dental-odontogram"
+import {
+  getDentalPracticeBillingContextAction,
+  type DentalPracticeBillingContext,
+} from "@/app/actions/practices"
+import { calculateBillingWithAdjustments } from "@/lib/financial/billing-adjustments"
+import {
+  BillingAdjustmentsEditor,
+  type DraftBillingAdjustment,
+} from "@/components/dental/billing-adjustments-editor"
 import { listDentalQuotesByPatientAction } from "@/app/actions/dental-quotes"
 import { getLicensesByPractitionerServer } from "@/app/actions/practitioner-licenses"
 import { FdiSvgOdontogram } from "@/components/dental/fdi-svg-odontogram"
@@ -60,14 +83,40 @@ const OrthodonticWorkupForm = lazy(() =>
     default: m.OrthodonticWorkupForm,
   }))
 )
-const ConsentAndQuotesPanel = lazy(() =>
-  import("@/components/dental/consent-and-quotes-panel").then((m) => ({
-    default: m.ConsentAndQuotesPanel,
+const DentalQuotesPanel = lazy(() =>
+  import("@/components/dental/dental-quotes-panel").then((m) => ({
+    default: m.DentalQuotesPanel,
+  }))
+)
+const DentalConsentsPanel = lazy(() =>
+  import("@/components/dental/dental-consents-panel").then((m) => ({
+    default: m.DentalConsentsPanel,
   }))
 )
 
-type SuiteTab = "odontogram" | "comparator" | "orthodontics" | "consents_quotes"
+type SuiteTab =
+  | "odontogram"
+  | "comparator"
+  | "orthodontics"
+  | "quotes"
+  | "consents"
 type SavePulseState = "saving" | "saved" | "error" | null
+
+interface EditableSessionLine {
+  localId: string
+  source: DentalSessionBillingItem["source"]
+  quoteItemId?: string | null
+  tariffId?: string | null
+  inventoryItemId?: string | null
+  itemType?: DentalSessionBillingItem["item_type"]
+  code: string
+  description: string
+  toothFdi?: number | null
+  surface?: ToothSurface | null
+  quantity: number
+  unitPrice: number
+  unitCost?: number
+}
 
 const CURRENCY_SET = new Set<CurrencyCode>([
   "USD",
@@ -78,11 +127,23 @@ const CURRENCY_SET = new Set<CurrencyCode>([
   "COP",
 ])
 
+const PAYMENT_METHODS: PaymentMethodType[] = [
+  "CASH",
+  "BANK_TRANSFER",
+  "BINANCE",
+  "INSURANCE",
+  "CORPORATE_AGREEMENT",
+]
+
 function toOdontologyCurrency(raw: unknown): CurrencyCode {
   const upper = String(raw ?? "USD")
     .trim()
     .toUpperCase() as CurrencyCode
   return CURRENCY_SET.has(upper) ? upper : "USD"
+}
+
+function roundCurrency(value: number): number {
+  return Number((Number.isFinite(value) ? value : 0).toFixed(2))
 }
 
 const CONTROL_CLASS =
@@ -156,32 +217,26 @@ export function OdontologyView({
   practitionerName,
   practitionerLicenseCode = "",
   canMutate = true,
-  locale = "en",
+  locale: propLocale,
 }: OdontologyViewProps) {
+  const activeLocale = useLocale()
+  const locale: "en" | "es" =
+    propLocale ?? (activeLocale === "es" ? "es" : "en")
   const tCommon = useTranslations("Common")
   const tForm = useTranslations("ClinicalRecordForm")
   const tDental = useTranslations("DentalSuite")
 
-  const safeT = useCallback(
-    (key: string, fallback: string) => {
-      try {
-        return tDental(key as never)
-      } catch {
-        return fallback
-      }
-    },
-    [tDental]
+  const dateFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale === "es" ? "es-AR" : "en-US", {
+        dateStyle: "medium",
+      }),
+    [locale]
   )
 
-  const fallbackPatientName =
-    patientName ||
-    safeT("defaultPatientName", locale === "es" ? "Paciente" : "Patient")
+  const fallbackPatientName = patientName || tDental("defaultPatientName")
   const fallbackPractitionerName =
-    practitionerName ||
-    safeT(
-      "defaultPractitionerName",
-      locale === "es" ? "Profesional" : "Practitioner"
-    )
+    practitionerName || tDental("defaultPractitionerName")
 
   const data = metadata ?? {}
   const [activeTab, setActiveTab] = useState<SuiteTab>("odontogram")
@@ -199,6 +254,23 @@ export function OdontologyView({
   const [quotes, setQuotes] = useState<DentalTreatmentQuote[]>([])
   const [conditions, setConditions] = useState<DentalCondition[]>([])
   const [tariffs, setTariffs] = useState<DentalProcedureTariff[]>([])
+  const [partners, setPartners] = useState<DentalBillingPartnerOption[]>([])
+  const [patientDefaultPartnerId, setPatientDefaultPartnerId] = useState<
+    string | null
+  >(null)
+  const [practiceContext, setPracticeContext] =
+    useState<DentalPracticeBillingContext>({
+      practices: [],
+      defaultPracticeId: null,
+      inventoryItems: [],
+      discountCodes: [],
+    })
+  const [selectedPracticeId, setSelectedPracticeId] = useState<string>("")
+  const [selectedInventoryItemId, setSelectedInventoryItemId] =
+    useState<string>("")
+  const [sessionAdjustments, setSessionAdjustments] = useState<
+    DraftBillingAdjustment[]
+  >([])
   const [patientAppointments, setPatientAppointments] = useState<
     PatientOdontologyAppointmentOption[]
   >([])
@@ -253,6 +325,7 @@ export function OdontologyView({
     return () => window.clearTimeout(timer)
   }, [savePulse])
 
+  // Odontogram state
   const [dentitionType, setDentitionType] = useState<DentitionType>("PERMANENT")
   const [selectedTooth, setSelectedTooth] = useState<number | null>(
     typeof data.tooth_number === "number" ? data.tooth_number : 11
@@ -271,16 +344,110 @@ export function OdontologyView({
   const [sessionNotes, setSessionNotes] = useState<string>(
     data.treatment_plan || notes || ""
   )
-  const [sessionPrice, setSessionPrice] = useState<number>(0)
+
+  // Session billing, budget & partner state
+  const [selectedQuoteId, setSelectedQuoteId] = useState<string>("")
+  const [appointmentBasePrice, setAppointmentBasePrice] = useState<number>(0)
+  const [sessionItems, setSessionItems] = useState<EditableSessionLine[]>([])
   const [sessionCurrency, setSessionCurrency] = useState<CurrencyCode>("USD")
   const [sessionPaid, setSessionPaid] = useState<boolean>(false)
+  const [sessionPartnerId, setSessionPartnerId] = useState<string>("")
+  const [sessionCoveragePct, setSessionCoveragePct] = useState<number>(0)
+  const [sessionPaymentMethod, setSessionPaymentMethod] = useState<string>("")
+
+  // Quick-add procedure / material controls for session billing
+  const [selectedSessionTariffId, setSelectedSessionTariffId] =
+    useState<string>("")
+  const [customItemCode, setCustomItemCode] = useState("MAT-01")
+  const [customItemDesc, setCustomItemDesc] = useState("")
+  const [customItemQty, setCustomItemQty] = useState(1)
+  const [customItemUnitPrice, setCustomItemUnitPrice] = useState(0)
+
+  // Inline editor state for already-saved sessions
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null)
+  const [editBasePrice, setEditBasePrice] = useState<number>(0)
+  const [editCurrency, setEditCurrency] = useState<CurrencyCode>("USD")
+  const [editPaid, setEditPaid] = useState<boolean>(false)
+  const [editPartnerId, setEditPartnerId] = useState<string>("")
+  const [editCoveragePct, setEditCoveragePct] = useState<number>(0)
+  const [editPaymentMethod, setEditPaymentMethod] = useState<string>("")
+  const [editItems, setEditItems] = useState<EditableSessionLine[]>([])
 
   const defaultDiagnosisLabel =
     data.procedure_type || tDental("defaultDiagnosis")
 
+  const billingTotals = useMemo(() => {
+    const safeBase = Math.max(0, Number(appointmentBasePrice) || 0)
+    const itemsSubtotal = roundCurrency(
+      sessionItems.reduce(
+        (acc, item) =>
+          acc + Math.max(1, item.quantity) * Math.max(0, item.unitPrice),
+        0
+      )
+    )
+    const grossTotal = roundCurrency(safeBase + itemsSubtotal)
+    const effectiveCoverage = sessionPartnerId
+      ? Math.min(100, Math.max(0, Number(sessionCoveragePct) || 0))
+      : 0
+    const adjSummary = calculateBillingWithAdjustments({
+      grossTotal,
+      adjustments: sessionAdjustments.map((a) => ({
+        id: a.localId,
+        discountCodeId: a.discountCodeId ?? null,
+        code: a.code ?? null,
+        voucherReference: a.voucherReference ?? null,
+        label: a.label,
+        adjustmentType: a.adjustmentType,
+        discountMode: a.discountMode,
+        discountValue: a.discountValue,
+        reason: a.reason ?? null,
+      })),
+      isCorporateBilling: Boolean(sessionPartnerId),
+      partnerCoveragePct: effectiveCoverage,
+    })
+    return {
+      appointmentBase: safeBase,
+      itemsSubtotal,
+      grossTotal,
+      discountTotal: adjSummary.discountTotal,
+      donationWaiverTotal: adjSummary.donationWaiverTotal,
+      totalAdjustments: adjSummary.totalAdjustments,
+      netBillableTotal: adjSummary.netBillableTotal,
+      isNonMonetary: adjSummary.isNonMonetary,
+      appliedAdjustments: adjSummary.appliedAdjustments,
+      effectiveCoverage,
+      partnerAmount: adjSummary.partnerCoverageAmount,
+      patientCopay: adjSummary.patientCopayAmount,
+    }
+  }, [
+    appointmentBasePrice,
+    sessionItems,
+    sessionAdjustments,
+    sessionPartnerId,
+    sessionCoveragePct,
+  ])
+
+  const editTotals = useMemo(() => {
+    const safeBase = Math.max(0, Number(editBasePrice) || 0)
+    const itemsSubtotal = roundCurrency(
+      editItems.reduce(
+        (acc, item) =>
+          acc + Math.max(1, item.quantity) * Math.max(0, item.unitPrice),
+        0
+      )
+    )
+    const grossTotal = roundCurrency(safeBase + itemsSubtotal)
+    const effectiveCoverage = editPartnerId
+      ? Math.min(100, Math.max(0, Number(editCoveragePct) || 0))
+      : 0
+    const partnerAmount = roundCurrency((grossTotal * effectiveCoverage) / 100)
+    const patientCopay = roundCurrency(Math.max(0, grossTotal - partnerAmount))
+    return { grossTotal, partnerAmount, patientCopay, effectiveCoverage }
+  }, [editBasePrice, editItems, editPartnerId, editCoveragePct])
+
   const applyAppointmentAutofill = useCallback(
     (apt: PatientOdontologyAppointmentOption) => {
-      setSessionPrice(Number(apt.price ?? 0))
+      setAppointmentBasePrice(Number(apt.price ?? 0))
       setSessionCurrency(toOdontologyCurrency(apt.currency))
       setSessionPaid(Boolean(apt.isPaid))
       if (
@@ -308,13 +475,19 @@ export function OdontologyView({
     const matched = patientAppointments.find(
       (a) => a.id === selectedAppointmentId
     )
-    if (matched && sessionPrice === 0 && !sessionPaid) {
+    if (
+      matched &&
+      appointmentBasePrice === 0 &&
+      sessionItems.length === 0 &&
+      !sessionPaid
+    ) {
       applyAppointmentAutofill(matched)
     }
   }, [
     selectedAppointmentId,
     patientAppointments,
-    sessionPrice,
+    appointmentBasePrice,
+    sessionItems.length,
     sessionPaid,
     applyAppointmentAutofill,
   ])
@@ -340,10 +513,35 @@ export function OdontologyView({
         quotesRes: Awaited<ReturnType<typeof listDentalQuotesByPatientAction>>
         catRes: Awaited<ReturnType<typeof getDentalCatalogsAction>>
         idRes?: Awaited<ReturnType<typeof getPatientIdentificationAction>>
+        partnersRes?: Awaited<ReturnType<typeof getDentalBillingPartnersAction>>
+        practiceRes?: Awaited<
+          ReturnType<typeof getDentalPracticeBillingContextAction>
+        >
       },
       options?: { replaceEntries?: boolean }
     ) => {
-      const { recRes, sessRes, quotesRes, catRes, idRes } = payload
+      const {
+        recRes,
+        sessRes,
+        quotesRes,
+        catRes,
+        idRes,
+        partnersRes,
+        practiceRes,
+      } = payload
+
+      if (practiceRes?.success && practiceRes.data) {
+        setPracticeContext(practiceRes.data)
+        if (practiceRes.data.defaultPracticeId) {
+          setSelectedPracticeId(
+            (prev) => prev || practiceRes.data!.defaultPracticeId!
+          )
+        }
+        if (practiceRes.data.inventoryItems[0]) {
+          const firstInvId = practiceRes.data.inventoryItems[0].id
+          setSelectedInventoryItemId((prev) => prev || firstInvId)
+        }
+      }
 
       if (idRes?.success && idRes.data) {
         if (idRes.data.fullName) {
@@ -352,6 +550,15 @@ export function OdontologyView({
         if (idRes.data.identificationNumber) {
           setResolvedPatientIdNumber(
             (prev) => prev || idRes.data!.identificationNumber!
+          )
+        }
+      }
+      if (partnersRes?.success && partnersRes.data) {
+        setPartners(partnersRes.data.partners)
+        setPatientDefaultPartnerId(partnersRes.data.patientPartnerId)
+        if (partnersRes.data.patientPartnerId) {
+          setSessionPartnerId(
+            (prev) => prev || partnersRes.data!.patientPartnerId!
           )
         }
       }
@@ -380,6 +587,10 @@ export function OdontologyView({
           const fallbackId = catRes.data.conditions[0].id
           setSelectedConditionId((prev) => prev || fallbackId)
         }
+        if (catRes.data.tariffs[0]) {
+          const fallbackTariffId = catRes.data.tariffs[0].id
+          setSelectedSessionTariffId((prev) => prev || fallbackTariffId)
+        }
       }
     },
     []
@@ -390,16 +601,34 @@ export function OdontologyView({
       if (!patientId) return
       setLoadingSuite(true)
       try {
-        const [recRes, sessRes, quotesRes, catRes, idRes] = await Promise.all([
+        const [
+          recRes,
+          sessRes,
+          quotesRes,
+          catRes,
+          idRes,
+          partnersRes,
+          practiceRes,
+        ] = await Promise.all([
           getDentalRecordByPatientAction(patientId),
           listOdontogramSessionsAction(patientId),
           listDentalQuotesByPatientAction(patientId),
           getDentalCatalogsAction("AR"),
           getPatientIdentificationAction(patientId),
+          getDentalBillingPartnersAction(patientId),
+          getDentalPracticeBillingContextAction(selectedPracticeId || null),
           loadPatientAppointments(patientId),
         ])
         applySuitePayload(
-          { recRes, sessRes, quotesRes, catRes, idRes },
+          {
+            recRes,
+            sessRes,
+            quotesRes,
+            catRes,
+            idRes,
+            partnersRes,
+            practiceRes,
+          },
           options
         )
 
@@ -445,18 +674,36 @@ export function OdontologyView({
     const run = async () => {
       setLoadingSuite(true)
       try {
-        const [recRes, sessRes, quotesRes, catRes, idRes] = await Promise.all([
+        const [
+          recRes,
+          sessRes,
+          quotesRes,
+          catRes,
+          idRes,
+          partnersRes,
+          practiceRes,
+        ] = await Promise.all([
           getDentalRecordByPatientAction(patientId),
           listOdontogramSessionsAction(patientId),
           listDentalQuotesByPatientAction(patientId),
           getDentalCatalogsAction("AR"),
           getPatientIdentificationAction(patientId),
+          getDentalBillingPartnersAction(patientId),
+          getDentalPracticeBillingContextAction(),
           loadPatientAppointments(patientId),
         ])
 
         if (!active) return
         applySuitePayload(
-          { recRes, sessRes, quotesRes, catRes, idRes },
+          {
+            recRes,
+            sessRes,
+            quotesRes,
+            catRes,
+            idRes,
+            partnersRes,
+            practiceRes,
+          },
           { replaceEntries: true }
         )
 
@@ -495,6 +742,11 @@ export function OdontologyView({
     loadPatientAppointments,
   ])
 
+  const conditionMap = useMemo(
+    () => new Map(conditions.map((c) => [c.id, c])),
+    [conditions]
+  )
+
   const handleSelectSurface = (toothFdi: number, surface: ToothSurface) => {
     if (!canMutate) return
     setSelectedTooth(toothFdi)
@@ -531,6 +783,181 @@ export function OdontologyView({
     setEntries((prev) => prev.filter((_, i) => i !== index))
   }
 
+  const handleApplyQuoteAsBase = useCallback(
+    (quote: DentalTreatmentQuote, switchToOdontogram = false) => {
+      setSelectedQuoteId(quote.id)
+      setSessionCurrency(toOdontologyCurrency(quote.currency))
+      if (quote.partner_id) {
+        setSessionPartnerId(quote.partner_id)
+      }
+      if (quote.gross_amount > 0 && quote.partner_coverage_amount > 0) {
+        const inferredPct = Math.round(
+          (quote.partner_coverage_amount / quote.gross_amount) * 100
+        )
+        setSessionCoveragePct(Math.min(100, Math.max(0, inferredPct)))
+      }
+      const mappedItems: EditableSessionLine[] = (quote.items ?? []).map(
+        (item, idx) => ({
+          localId: item.id ?? `quote-${quote.id}-${idx}`,
+          source: "QUOTE_ITEM",
+          quoteItemId: item.id ?? null,
+          tariffId: item.tariff_id ?? null,
+          code: item.procedure_code,
+          description: item.description,
+          toothFdi: item.tooth_fdi ?? null,
+          surface: item.surface ?? null,
+          quantity: Math.max(1, Number(item.quantity ?? 1)),
+          unitPrice: Math.max(0, Number(item.unit_price ?? 0)),
+        })
+      )
+      setSessionItems(mappedItems)
+      setFeedback({
+        type: "ok",
+        msg: tDental("budgetAppliedToSessionMessage", {
+          quoteNumber: quote.quote_number,
+        }),
+      })
+      if (switchToOdontogram) {
+        setActiveTab("odontogram")
+      }
+    },
+    [tDental]
+  )
+
+  const handleSelectBaseQuote = (nextQuoteId: string) => {
+    setSelectedQuoteId(nextQuoteId)
+    if (!nextQuoteId) return
+    const matched = quotes.find((q) => q.id === nextQuoteId)
+    if (matched) {
+      handleApplyQuoteAsBase(matched, false)
+    }
+  }
+
+  const handleAddSessionInventoryItem = () => {
+    const matched =
+      practiceContext.inventoryItems.find(
+        (item) => item.id === selectedInventoryItemId
+      ) ?? practiceContext.inventoryItems[0]
+    if (!matched) return
+    const isSoftware =
+      matched.item_type === "SOFTWARE_FEE" ||
+      matched.item_type === "EQUIPMENT_USAGE" ||
+      matched.item_type === "SESSION_OVERHEAD"
+    setSessionItems((prev) => [
+      ...prev,
+      {
+        localId: `inv-${matched.id}-${Date.now()}`,
+        source: isSoftware ? "SOFTWARE_FEE" : "INVENTORY",
+        inventoryItemId: matched.practice_id ? matched.id : null,
+        itemType: matched.item_type,
+        tariffId: null,
+        code: matched.sku,
+        description: locale === "es" ? matched.name_es : matched.name_en,
+        toothFdi: null,
+        surface: null,
+        quantity: 1,
+        unitPrice: Number(matched.suggested_unit_price ?? 0),
+        unitCost: Number(matched.unit_cost ?? 0),
+      },
+    ])
+  }
+
+  const handleAddSessionTariffItem = () => {
+    const tariff = tariffs.find((t) => t.id === selectedSessionTariffId)
+    if (!tariff) return
+    setSessionItems((prev) => [
+      ...prev,
+      {
+        localId: `tariff-${tariff.id}-${Date.now()}`,
+        source: "TARIFF",
+        tariffId: tariff.id,
+        code: tariff.internal_code,
+        description: locale === "es" ? tariff.name_es : tariff.name_en,
+        toothFdi: selectedTooth ?? null,
+        surface: selectedSurface ?? null,
+        quantity: 1,
+        unitPrice: Number(tariff.unit_price ?? 0),
+      },
+    ])
+  }
+
+  const handleSuggestItemsFromOdontogram = () => {
+    if (entries.length === 0) {
+      setFeedback({
+        type: "err",
+        msg: tDental("noOdontogramSuggestionsMessage"),
+      })
+      return
+    }
+    const tariffByCode = new Map(
+      tariffs.map((t) => [t.internal_code.toUpperCase(), t])
+    )
+    const additions: EditableSessionLine[] = []
+    entries.forEach((entry, idx) => {
+      const cond = conditionMap.get(entry.condition_id)
+      const defaultCode = cond?.default_procedure_code?.toUpperCase()
+      const matchedTariff = defaultCode ? tariffByCode.get(defaultCode) : null
+      if (matchedTariff) {
+        additions.push({
+          localId: `suggest-${entry.tooth_fdi}-${idx}-${Date.now()}`,
+          source: "TARIFF",
+          tariffId: matchedTariff.id,
+          code: matchedTariff.internal_code,
+          description: `${locale === "es" ? matchedTariff.name_es : matchedTariff.name_en} (#${entry.tooth_fdi})`,
+          toothFdi: entry.tooth_fdi,
+          surface: entry.surface,
+          quantity: 1,
+          unitPrice: Number(matchedTariff.unit_price ?? 0),
+        })
+      } else if (cond) {
+        additions.push({
+          localId: `suggest-cond-${entry.tooth_fdi}-${idx}-${Date.now()}`,
+          source: "CUSTOM",
+          tariffId: null,
+          code: cond.code,
+          description: `${locale === "es" ? cond.name_es : cond.name_en} (#${entry.tooth_fdi})`,
+          toothFdi: entry.tooth_fdi,
+          surface: entry.surface,
+          quantity: 1,
+          unitPrice: 0,
+        })
+      }
+    })
+    if (additions.length === 0) {
+      setFeedback({
+        type: "err",
+        msg: tDental("noOdontogramSuggestionsMessage"),
+      })
+      return
+    }
+    setSessionItems((prev) => [...prev, ...additions])
+    setFeedback({
+      type: "ok",
+      msg: tDental("suggestedItemsAddedMessage", { count: additions.length }),
+    })
+  }
+
+  const handleAddCustomSessionItem = () => {
+    if (!customItemDesc.trim()) return
+    setSessionItems((prev) => [
+      ...prev,
+      {
+        localId: `mat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        source: "MATERIAL",
+        tariffId: null,
+        code: customItemCode.trim() || "MAT-01",
+        description: customItemDesc.trim(),
+        toothFdi: null,
+        surface: null,
+        quantity: Math.max(1, Number(customItemQty) || 1),
+        unitPrice: Math.max(0, Number(customItemUnitPrice) || 0),
+      },
+    ])
+    setCustomItemDesc("")
+    setCustomItemQty(1)
+    setCustomItemUnitPrice(0)
+  }
+
   const handleEnsureRecord = async (): Promise<string | null> => {
     if (!patientId || !canMutate) return null
     if (record?.id) return record.id
@@ -563,22 +990,17 @@ export function OdontologyView({
         serviceType: "APPOINTMENT",
         status: "SCHEDULED",
         scheduledAt: new Date().toISOString(),
-        price: sessionPrice > 0 ? sessionPrice : 0,
+        price: billingTotals.netBillableTotal,
         currency: sessionCurrency,
-        isPaid: sessionPaid,
+        isPaid: sessionPaid || billingTotals.isNonMonetary,
+        partnerId: sessionPartnerId || null,
+        practiceId: selectedPracticeId || null,
       })
 
       if (!created.success || !created.data) {
         setFeedback({
           type: "err",
-          msg:
-            created.error ??
-            safeT(
-              "createAppointmentError",
-              locale === "es"
-                ? "No se pudo crear la cita."
-                : "Could not create appointment."
-            ),
+          msg: created.error ?? tDental("createAppointmentError"),
         })
         return
       }
@@ -599,12 +1021,7 @@ export function OdontologyView({
       setSelectedAppointmentId(newApt.id)
       setFeedback({
         type: "ok",
-        msg: safeT(
-          "appointmentCreatedAndLinked",
-          locale === "es"
-            ? "Cita creada y vinculada a la sesión."
-            : "Appointment created and linked to session."
-        ),
+        msg: tDental("appointmentCreatedAndLinked"),
       })
     } finally {
       setCreatingAppointment(false)
@@ -622,25 +1039,67 @@ export function OdontologyView({
         return
       }
 
+      const hasBillingPayload =
+        billingTotals.grossTotal > 0 ||
+        Boolean(selectedAppointmentId) ||
+        Boolean(selectedQuoteId) ||
+        sessionItems.length > 0 ||
+        sessionAdjustments.length > 0 ||
+        sessionPaid
+
       const res = await saveDentalSessionAction({
         dentalRecordId,
         patientId,
+        practiceId: selectedPracticeId || null,
         appointmentId: selectedAppointmentId || null,
+        quoteId: selectedQuoteId || null,
         specialty: record?.specialty ?? "DENTISTRY",
         dentitionType,
         diagnosisSummary:
           diagnosisSummary.trim() || tDental("defaultDiagnosis"),
         sessionNotes,
         entries,
-        billing:
-          sessionPrice > 0
-            ? {
-                price: sessionPrice,
-                currency: sessionCurrency,
-                isPaid: sessionPaid,
-              }
-            : undefined,
-      } as Parameters<typeof saveDentalSessionAction>[0])
+        billing: hasBillingPayload
+          ? {
+              appointmentBasePrice: billingTotals.appointmentBase,
+              price: billingTotals.grossTotal,
+              currency: sessionCurrency,
+              isPaid: sessionPaid || billingTotals.isNonMonetary,
+              paymentMethod: sessionPaymentMethod
+                ? (sessionPaymentMethod as PaymentMethodType)
+                : null,
+              partnerId: sessionPartnerId || null,
+              isCorporateBilling: Boolean(sessionPartnerId),
+              partnerCoveragePct: billingTotals.effectiveCoverage,
+              items: sessionItems.map((item) => ({
+                id: item.localId,
+                source: item.source,
+                quoteItemId: item.quoteItemId ?? null,
+                tariffId: item.tariffId ?? null,
+                inventoryItemId: item.inventoryItemId ?? null,
+                itemType: item.itemType ?? null,
+                code: item.code,
+                description: item.description,
+                toothFdi: item.toothFdi ?? null,
+                surface: item.surface ?? null,
+                quantity: Math.max(1, item.quantity),
+                unitPrice: Math.max(0, item.unitPrice),
+                unitCost: Math.max(0, item.unitCost ?? 0),
+              })),
+              adjustments: sessionAdjustments.map((adj) => ({
+                id: adj.localId,
+                discountCodeId: adj.discountCodeId ?? null,
+                code: adj.code ?? null,
+                voucherReference: adj.voucherReference ?? null,
+                label: adj.label,
+                adjustmentType: adj.adjustmentType,
+                discountMode: adj.discountMode,
+                discountValue: adj.discountValue,
+                reason: adj.reason ?? null,
+              })),
+            }
+          : undefined,
+      })
 
       if (!res.success) {
         setFeedback({ type: "err", msg: res.error ?? tForm("toastError") })
@@ -653,10 +1112,74 @@ export function OdontologyView({
     })
   }
 
-  const conditionMap = useMemo(
-    () => new Map(conditions.map((c) => [c.id, c])),
-    [conditions]
-  )
+  const handleStartEditSavedSession = (sess: OdontogramSessionRecord) => {
+    const summary = sess.billing_summary
+    setEditingSessionId(sess.id)
+    setEditBasePrice(Number(summary?.appointment_base_price ?? 0))
+    setEditCurrency(toOdontologyCurrency(summary?.currency ?? "USD"))
+    setEditPaid(Boolean(summary?.is_paid))
+    setEditPartnerId(sess.partner_id ?? summary?.partner_id ?? "")
+    setEditCoveragePct(Number(summary?.partner_coverage_pct ?? 0))
+    setEditPaymentMethod(summary?.payment_method ?? "")
+    setEditItems(
+      (summary?.line_items ?? [])
+        .filter((item) => item.source !== "APPOINTMENT_BASE")
+        .map((item, idx) => ({
+          localId: item.id ?? `edit-${sess.id}-${idx}`,
+          source: item.source,
+          quoteItemId: item.quote_item_id ?? null,
+          tariffId: item.tariff_id ?? null,
+          code: item.code,
+          description: item.description,
+          toothFdi: item.tooth_fdi ?? null,
+          surface: item.surface ?? null,
+          quantity: Math.max(1, Number(item.quantity ?? 1)),
+          unitPrice: Math.max(0, Number(item.unit_price ?? 0)),
+        }))
+    )
+  }
+
+  const handleSaveEditedSessionBilling = (sess: OdontogramSessionRecord) => {
+    if (!patientId || !canMutate) return
+    setFeedback(null)
+    startTransition(async () => {
+      const res = await updateDentalSessionBillingAction({
+        sessionId: sess.id,
+        patientId,
+        appointmentId: sess.appointment_id ?? null,
+        quoteId: sess.quote_id ?? null,
+        appointmentBasePrice: Math.max(0, Number(editBasePrice) || 0),
+        currency: editCurrency,
+        isPaid: editPaid,
+        paymentMethod: editPaymentMethod
+          ? (editPaymentMethod as PaymentMethodType)
+          : null,
+        partnerId: editPartnerId || null,
+        isCorporateBilling: Boolean(editPartnerId),
+        partnerCoveragePct: editTotals.effectiveCoverage,
+        items: editItems.map((item) => ({
+          id: item.localId,
+          source: item.source,
+          quoteItemId: item.quoteItemId ?? null,
+          tariffId: item.tariffId ?? null,
+          code: item.code,
+          description: item.description,
+          toothFdi: item.toothFdi ?? null,
+          surface: item.surface ?? null,
+          quantity: Math.max(1, item.quantity),
+          unitPrice: Math.max(0, item.unitPrice),
+        })),
+      })
+
+      if (!res.success) {
+        setFeedback({ type: "err", msg: res.error ?? tForm("toastError") })
+        return
+      }
+      setEditingSessionId(null)
+      setFeedback({ type: "ok", msg: tDental("billingUpdatedMessage") })
+      await hydrateSuite()
+    })
+  }
 
   const isInitialLoading =
     loadingSuite && sessions.length === 0 && conditions.length === 0
@@ -678,7 +1201,8 @@ export function OdontologyView({
         ["odontogram", tDental("odontogramTab")],
         ["comparator", tDental("comparatorTab")],
         ["orthodontics", tDental("orthodonticsTab")],
-        ["consents_quotes", tDental("consentsQuotesTab")],
+        ["quotes", tDental("quotesTab")],
+        ["consents", tDental("consentsTab")],
       ] as const,
     [tDental]
   )
@@ -724,12 +1248,7 @@ export function OdontologyView({
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div
               role="tablist"
-              aria-label={safeT(
-                "suiteAriaLabel",
-                locale === "es"
-                  ? "Secciones de odontología"
-                  : "Odontology suite sections"
-              )}
+              aria-label={tDental("suiteAriaLabel")}
               className="inline-flex flex-wrap gap-1 rounded-xl border border-border/70 bg-muted/60 p-1"
             >
               {suiteTabs.map(([tabKey, label]) => {
@@ -762,10 +1281,7 @@ export function OdontologyView({
             <div className="flex items-center gap-2">
               {!canMutate && (
                 <span className="rounded-full border border-border bg-muted/70 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  {safeT(
-                    "readOnlyBadge",
-                    locale === "es" ? "Solo lectura" : "Read-only"
-                  )}
+                  {tDental("readOnlyBadge")}
                 </span>
               )}
               {loadingSuite && (
@@ -829,10 +1345,7 @@ export function OdontologyView({
                           onChange={(e) =>
                             setSelectedTooth(Number(e.target.value) || null)
                           }
-                          placeholder={safeT(
-                            "fdiPlaceholder",
-                            locale === "es" ? "FDI (ej. 16)" : "FDI (e.g. 16)"
-                          )}
+                          placeholder={tDental("fdiPlaceholder")}
                           className={`${CONTROL_CLASS} w-full tabular-nums`}
                         />
                       </label>
@@ -871,22 +1384,13 @@ export function OdontologyView({
                           className={`${CONTROL_CLASS} w-full`}
                         >
                           <option value="DIAGNOSED">
-                            {safeT(
-                              "statusDiagnosed",
-                              locale === "es" ? "Diagnosticado" : "Diagnosed"
-                            )}
+                            {tDental("statusDiagnosed")}
                           </option>
                           <option value="IN_PROGRESS">
-                            {safeT(
-                              "statusInProgress",
-                              locale === "es" ? "En progreso" : "In progress"
-                            )}
+                            {tDental("statusInProgress")}
                           </option>
                           <option value="COMPLETED">
-                            {safeT(
-                              "statusCompleted",
-                              locale === "es" ? "Completado" : "Completed"
-                            )}
+                            {tDental("statusCompleted")}
                           </option>
                         </select>
                       </label>
@@ -974,57 +1478,78 @@ export function OdontologyView({
                       </div>
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        {safeT(
-                          "noFindingsYet",
-                          locale === "es"
-                            ? "Aún no hay hallazgos agregados a esta sesión."
-                            : "No tooth findings added to this session yet."
-                        )}
+                        {tDental("noFindingsYet")}
                       </p>
                     )}
                   </div>
 
-                  {/* Session Clinical Note, Appointment Link & Optional Billing */}
+                  {/* Session Summary, Appointment Link, Base Budget & Itemized Billing */}
                   {canMutate && (
-                    <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-2xs">
+                    <div className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-2xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                          {safeT(
-                            "sessionSummaryTitle",
-                            locale === "es"
-                              ? "Resumen de sesión, cita y facturación opcional"
-                              : "Session summary, appointment link & optional billing"
-                          )}
+                          {tDental("sessionSummaryTitle")}
                         </p>
 
                         <div className="flex flex-wrap items-center gap-2">
+                          {practiceContext.practices.length > 0 && (
+                            <select
+                              value={selectedPracticeId}
+                              onChange={(e) => {
+                                const nextId = e.target.value
+                                setSelectedPracticeId(nextId)
+                                void getDentalPracticeBillingContextAction(
+                                  nextId || null
+                                ).then((res) => {
+                                  if (res.success && res.data) {
+                                    setPracticeContext(res.data)
+                                    if (res.data.inventoryItems[0]) {
+                                      setSelectedInventoryItemId(
+                                        res.data.inventoryItems[0].id
+                                      )
+                                    }
+                                  }
+                                })
+                              }}
+                              aria-label={tDental("practiceSelectorLabel")}
+                              className={`${CONTROL_CLASS} max-w-[200px]`}
+                            >
+                              <option value="">
+                                {tDental("noPracticeOption")}
+                              </option>
+                              {practiceContext.practices.map((pr) => (
+                                <option key={pr.id} value={pr.id}>
+                                  {pr.code} · {pr.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+
                           <select
                             value={selectedAppointmentId}
                             onChange={(e) =>
                               handleAppointmentSelectChange(e.target.value)
                             }
-                            aria-label={safeT(
-                              "linkedAppointmentLabel",
-                              locale === "es"
-                                ? "Cita vinculada"
-                                : "Linked appointment"
-                            )}
+                            aria-label={tDental("linkedAppointmentLabel")}
                             className={`${CONTROL_CLASS} max-w-xs`}
                           >
                             <option value="">
-                              {safeT(
-                                "noAppointmentEmergency",
-                                locale === "es"
-                                  ? "Sin cita (urgencia / walk-in)"
-                                  : "No appointment (emergency / walk-in)"
-                              )}
+                              {tDental("noAppointmentEmergency")}
                             </option>
-                            {patientAppointments.map((apt) => (
-                              <option key={apt.id} value={apt.id}>
-                                {new Date(apt.scheduledAt).toLocaleDateString()}{" "}
-                                · {apt.serviceType} ({apt.status})
-                              </option>
-                            ))}
+                            {patientAppointments.map((apt) => {
+                              const parsed = Date.parse(apt.scheduledAt)
+                              const formatted = Number.isNaN(parsed)
+                                ? apt.scheduledAt
+                                : dateFormatter.format(new Date(parsed))
+                              return (
+                                <option key={apt.id} value={apt.id}>
+                                  {formatted} · {apt.serviceType} ({apt.status})
+                                  {apt.price > 0
+                                    ? ` · ${apt.price} ${apt.currency}`
+                                    : ""}
+                                </option>
+                              )
+                            })}
                           </select>
 
                           {!selectedAppointmentId && (
@@ -1040,27 +1565,18 @@ export function OdontologyView({
                               <span>
                                 {creatingAppointment
                                   ? tCommon("loading")
-                                  : safeT(
-                                      "createAppointmentForSession",
-                                      locale === "es"
-                                        ? "Crear y vincular cita"
-                                        : "Create & link appointment"
-                                    )}
+                                  : tDental("createAppointmentForSession")}
                               </span>
                             </button>
                           )}
                         </div>
                       </div>
 
+                      {/* Clinical Notes + Base Budget */}
                       <div className="grid gap-3 md:grid-cols-3">
                         <label className="space-y-1">
                           <span className="text-[11px] font-medium text-muted-foreground">
-                            {safeT(
-                              "diagnosisLabel",
-                              locale === "es"
-                                ? "Resumen de diagnóstico"
-                                : "Diagnosis summary"
-                            )}
+                            {tDental("diagnosisLabel")}
                           </span>
                           <input
                             type="text"
@@ -1075,12 +1591,7 @@ export function OdontologyView({
 
                         <label className="space-y-1">
                           <span className="text-[11px] font-medium text-muted-foreground">
-                            {safeT(
-                              "clinicalNotesLabel",
-                              locale === "es"
-                                ? "Notas de sesión"
-                                : "Session notes"
-                            )}
+                            {tDental("clinicalNotesLabel")}
                           </span>
                           <input
                             type="text"
@@ -1091,55 +1602,447 @@ export function OdontologyView({
                           />
                         </label>
 
-                        <div className="space-y-1">
+                        <label className="space-y-1">
                           <span className="text-[11px] font-medium text-muted-foreground">
-                            {tForm("priceLabel")}
+                            {tDental("baseBudgetLabel")}
                           </span>
-                          <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={selectedQuoteId}
+                            onChange={(e) =>
+                              handleSelectBaseQuote(e.target.value)
+                            }
+                            className={`${CONTROL_CLASS} w-full`}
+                          >
+                            <option value="">
+                              {tDental("noBaseBudgetOption")}
+                            </option>
+                            {quotes.map((q) => (
+                              <option key={q.id} value={q.id}>
+                                {q.quote_number} · {q.status} ·{" "}
+                                {Number(q.gross_amount).toFixed(2)} {q.currency}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+
+                      {/* Pricing, Partner / Particular & Payment Row */}
+                      <div className="grid gap-3 rounded-lg border border-border/70 bg-muted/20 p-3 md:grid-cols-12">
+                        <label className="space-y-1 md:col-span-2">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            {tDental("appointmentBaseFeeLabel")}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={appointmentBasePrice}
+                            onChange={(e) =>
+                              setAppointmentBasePrice(Number(e.target.value))
+                            }
+                            className={`${CONTROL_CLASS} w-full tabular-nums`}
+                          />
+                        </label>
+
+                        <label className="space-y-1 md:col-span-2">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            {tDental("currencyLabel")}
+                          </span>
+                          <select
+                            value={sessionCurrency}
+                            onChange={(e) =>
+                              setSessionCurrency(e.target.value as CurrencyCode)
+                            }
+                            className={`${CONTROL_CLASS} w-full`}
+                          >
+                            <option value="USD">USD</option>
+                            <option value="USDT">USDT</option>
+                            <option value="USDC">USDC</option>
+                            <option value="ARS">ARS</option>
+                            <option value="VES">VES</option>
+                            <option value="COP">COP</option>
+                          </select>
+                        </label>
+
+                        <label className="space-y-1 md:col-span-3">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            {tDental("billingPayerLabel")}
+                          </span>
+                          <select
+                            value={sessionPartnerId}
+                            onChange={(e) => {
+                              const next = e.target.value
+                              setSessionPartnerId(next)
+                              if (!next) {
+                                setSessionCoveragePct(0)
+                              } else if (sessionCoveragePct === 0) {
+                                setSessionCoveragePct(50)
+                              }
+                            }}
+                            className={`${CONTROL_CLASS} w-full`}
+                          >
+                            <option value="">
+                              {tDental("particularSelfPayOption")}
+                            </option>
+                            {partners.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name} ({p.entity_type})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <label className="space-y-1 md:col-span-1">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            {tDental("coveragePercentPlaceholder")}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            disabled={!sessionPartnerId}
+                            value={sessionPartnerId ? sessionCoveragePct : 0}
+                            onChange={(e) =>
+                              setSessionCoveragePct(Number(e.target.value))
+                            }
+                            className={`${CONTROL_CLASS} w-full tabular-nums`}
+                          />
+                        </label>
+
+                        <label className="space-y-1 md:col-span-2">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            {tDental("paymentMethodLabel")}
+                          </span>
+                          <select
+                            value={sessionPaymentMethod}
+                            onChange={(e) =>
+                              setSessionPaymentMethod(e.target.value)
+                            }
+                            className={`${CONTROL_CLASS} w-full`}
+                          >
+                            <option value="">
+                              {tDental("paymentMethodUnspecified")}
+                            </option>
+                            {PAYMENT_METHODS.map((pm) => (
+                              <option key={pm} value={pm}>
+                                {tDental(`paymentMethods.${pm}`)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <div className="flex items-end md:col-span-2">
+                          <label className="flex h-8 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground">
                             <input
-                              type="number"
-                              min={0}
-                              step="0.01"
-                              value={sessionPrice}
-                              onChange={(e) =>
-                                setSessionPrice(Number(e.target.value))
-                              }
-                              aria-label={tForm("priceLabel")}
-                              className={`${CONTROL_CLASS} w-24 tabular-nums`}
+                              type="checkbox"
+                              checked={sessionPaid}
+                              onChange={(e) => setSessionPaid(e.target.checked)}
+                              className="h-3.5 w-3.5 rounded border-input accent-primary"
                             />
-                            <select
-                              value={sessionCurrency}
-                              onChange={(e) =>
-                                setSessionCurrency(
-                                  e.target.value as CurrencyCode
-                                )
-                              }
-                              aria-label={tForm("priceLabel")}
-                              className={CONTROL_CLASS}
-                            >
-                              <option value="USD">USD</option>
-                              <option value="USDT">USDT</option>
-                              <option value="USDC">USDC</option>
-                              <option value="ARS">ARS</option>
-                              <option value="VES">VES</option>
-                              <option value="COP">COP</option>
-                            </select>
-                            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-foreground">
-                              <input
-                                type="checkbox"
-                                checked={sessionPaid}
-                                onChange={(e) =>
-                                  setSessionPaid(e.target.checked)
-                                }
-                                className="h-3.5 w-3.5 rounded border-input accent-primary"
-                              />
-                              <span>{tDental("paidShort")}</span>
-                            </label>
-                          </div>
+                            <span>{tDental("paidShort")}</span>
+                          </label>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 pt-1">
+                      {/* Procedures / Materials Itemized Adder */}
+                      <div className="space-y-2.5 rounded-lg border border-border/70 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                            {tDental("sessionItemsTitle", {
+                              count: sessionItems.length,
+                            })}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {tariffs.length > 0 && (
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  value={selectedSessionTariffId}
+                                  onChange={(e) =>
+                                    setSelectedSessionTariffId(e.target.value)
+                                  }
+                                  className={`${CONTROL_CLASS} max-w-[220px]`}
+                                >
+                                  {tariffs.map((tr) => (
+                                    <option key={tr.id} value={tr.id}>
+                                      {tr.internal_code} ·{" "}
+                                      {locale === "es"
+                                        ? tr.name_es
+                                        : tr.name_en}{" "}
+                                      ({tr.unit_price} {tr.currency})
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={handleAddSessionTariffItem}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                  {tDental("addFromTariffButton")}
+                                </button>
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={handleSuggestItemsFromOdontogram}
+                              className="inline-flex items-center gap-1 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                            >
+                              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                              {tDental("suggestFromOdontogramButton")}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Practice Inventory / Materials / Software Picker */}
+                        {practiceContext.inventoryItems.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              value={
+                                selectedInventoryItemId ||
+                                practiceContext.inventoryItems[0]?.id ||
+                                ""
+                              }
+                              onChange={(e) =>
+                                setSelectedInventoryItemId(e.target.value)
+                              }
+                              className={`${CONTROL_CLASS} min-w-[240px] flex-1`}
+                            >
+                              {practiceContext.inventoryItems.map((inv) => (
+                                <option key={inv.id} value={inv.id}>
+                                  {inv.sku} ·{" "}
+                                  {locale === "es" ? inv.name_es : inv.name_en}{" "}
+                                  ({inv.suggested_unit_price.toFixed(2)}{" "}
+                                  {inv.currency}
+                                  {inv.track_inventory
+                                    ? ` · stock ${inv.stock_quantity}`
+                                    : ""}
+                                  )
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={handleAddSessionInventoryItem}
+                              className="inline-flex items-center gap-1 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              {tDental("addInventoryItemButton")}
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Custom material / procedure line */}
+                        <div className="grid gap-2 sm:grid-cols-12">
+                          <input
+                            type="text"
+                            value={customItemCode}
+                            onChange={(e) => setCustomItemCode(e.target.value)}
+                            placeholder={tDental("itemCodePlaceholder")}
+                            className={`${CONTROL_CLASS} sm:col-span-2`}
+                          />
+                          <input
+                            type="text"
+                            value={customItemDesc}
+                            onChange={(e) => setCustomItemDesc(e.target.value)}
+                            placeholder={tDental("customMaterialPlaceholder")}
+                            className={`${CONTROL_CLASS} sm:col-span-5`}
+                          />
+                          <input
+                            type="number"
+                            min={1}
+                            value={customItemQty}
+                            onChange={(e) =>
+                              setCustomItemQty(Number(e.target.value))
+                            }
+                            className={`${CONTROL_CLASS} tabular-nums sm:col-span-1`}
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={customItemUnitPrice}
+                            onChange={(e) =>
+                              setCustomItemUnitPrice(Number(e.target.value))
+                            }
+                            placeholder={tDental("unitPricePlaceholder")}
+                            className={`${CONTROL_CLASS} tabular-nums sm:col-span-2`}
+                          />
+                          <button
+                            type="button"
+                            disabled={!customItemDesc.trim()}
+                            onClick={handleAddCustomSessionItem}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 sm:col-span-2"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            {tDental("addMaterialButton")}
+                          </button>
+                        </div>
+
+                        {sessionItems.length > 0 && (
+                          <div className="divide-y divide-border/70 rounded-lg border border-border/60 bg-background">
+                            {sessionItems.map((item) => (
+                              <div
+                                key={item.localId}
+                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <span className="font-mono font-semibold text-foreground">
+                                    {item.code}
+                                  </span>{" "}
+                                  <span className="text-foreground">
+                                    {item.description}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 tabular-nums">
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    value={item.quantity}
+                                    onChange={(e) => {
+                                      const qty = Math.max(
+                                        1,
+                                        Number(e.target.value) || 1
+                                      )
+                                      setSessionItems((prev) =>
+                                        prev.map((row) =>
+                                          row.localId === item.localId
+                                            ? { ...row, quantity: qty }
+                                            : row
+                                        )
+                                      )
+                                    }}
+                                    className={`${CONTROL_CLASS} w-14 py-1 text-center`}
+                                  />
+                                  <span className="text-muted-foreground">
+                                    ×
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    step="0.01"
+                                    value={item.unitPrice}
+                                    onChange={(e) => {
+                                      const price = Math.max(
+                                        0,
+                                        Number(e.target.value) || 0
+                                      )
+                                      setSessionItems((prev) =>
+                                        prev.map((row) =>
+                                          row.localId === item.localId
+                                            ? { ...row, unitPrice: price }
+                                            : row
+                                        )
+                                      )
+                                    }}
+                                    className={`${CONTROL_CLASS} w-24 py-1 text-right`}
+                                  />
+                                  <span className="w-24 text-right font-semibold text-foreground">
+                                    {roundCurrency(
+                                      item.quantity * item.unitPrice
+                                    ).toFixed(2)}{" "}
+                                    {sessionCurrency}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label={tDental("removeItemAriaLabel")}
+                                    onClick={() =>
+                                      setSessionItems((prev) =>
+                                        prev.filter(
+                                          (row) => row.localId !== item.localId
+                                        )
+                                      )
+                                    }
+                                    className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Discounts, Referrals, Family/Friends, Vouchers & Pro-Bono Donations */}
+                      <BillingAdjustmentsEditor
+                        currency={sessionCurrency}
+                        discountCodes={practiceContext.discountCodes}
+                        adjustments={sessionAdjustments}
+                        appliedPreview={billingTotals.appliedAdjustments}
+                        onChange={setSessionAdjustments}
+                      />
+
+                      {/* Live Detailed Session Billing Summary */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-2.5 text-xs tabular-nums">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                          <span className="font-semibold text-foreground">
+                            {tDental("sessionBreakdownTitle")}:
+                          </span>
+                          <span className="text-muted-foreground">
+                            {tDental("appointmentBaseFeeLabel")}:{" "}
+                            <strong className="text-foreground">
+                              {billingTotals.appointmentBase.toFixed(2)}{" "}
+                              {sessionCurrency}
+                            </strong>
+                          </span>
+                          <span className="text-muted-foreground">
+                            {tDental("itemsSubtotalLabel")}:{" "}
+                            <strong className="text-foreground">
+                              {billingTotals.itemsSubtotal.toFixed(2)}{" "}
+                              {sessionCurrency}
+                            </strong>
+                          </span>
+                          <span className="text-muted-foreground">
+                            {tDental("grossTotalLabel")}:{" "}
+                            <strong className="text-foreground">
+                              {billingTotals.grossTotal.toFixed(2)}{" "}
+                              {sessionCurrency}
+                            </strong>
+                          </span>
+                          {billingTotals.totalAdjustments > 0 && (
+                            <span className="text-emerald-700 dark:text-emerald-400">
+                              {tDental("adjustmentsTotalLabel")}:{" "}
+                              <strong>
+                                -{billingTotals.totalAdjustments.toFixed(2)}{" "}
+                                {sessionCurrency}
+                              </strong>
+                            </span>
+                          )}
+                          <span className="text-foreground">
+                            {tDental("netCollectibleLabel")}:{" "}
+                            <strong>
+                              {billingTotals.netBillableTotal.toFixed(2)}{" "}
+                              {sessionCurrency}
+                            </strong>
+                            {billingTotals.isNonMonetary && (
+                              <span className="ml-1.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                {tDental("nonMonetaryDonationBadge")}
+                              </span>
+                            )}
+                          </span>
+                          {sessionPartnerId && (
+                            <>
+                              <span className="text-emerald-700 dark:text-emerald-400">
+                                {tDental("partnerCoverageLabel")} (
+                                {billingTotals.effectiveCoverage}%):{" "}
+                                <strong>
+                                  {billingTotals.partnerAmount.toFixed(2)}{" "}
+                                  {sessionCurrency}
+                                </strong>
+                              </span>
+                              <span className="text-foreground">
+                                {tDental("patientCopayLabel")}:{" "}
+                                <strong>
+                                  {billingTotals.patientCopay.toFixed(2)}{" "}
+                                  {sessionCurrency}
+                                </strong>
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                         <div role="status" aria-live="polite">
                           {feedback && (
                             <span
@@ -1166,6 +2069,229 @@ export function OdontologyView({
                       </div>
                     </div>
                   )}
+
+                  {/* Saved Sessions History & Post-Save Billing Sync */}
+                  <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-2xs">
+                    <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                      {tDental("savedSessionsTitle", {
+                        count: sessions.length,
+                      })}
+                    </span>
+
+                    {sessions.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        {tDental("noSavedSessionsYet")}
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-border/70">
+                        {sessions.slice(0, 8).map((sess) => {
+                          const summary = sess.billing_summary
+                          const isEditing = editingSessionId === sess.id
+                          const parsedDate = Date.parse(sess.recorded_at)
+                          const formattedDate = Number.isNaN(parsedDate)
+                            ? sess.recorded_at
+                            : dateFormatter.format(new Date(parsedDate))
+
+                          return (
+                            <div
+                              key={sess.id}
+                              className="space-y-2 py-2.5 text-xs first:pt-1 last:pb-1"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-semibold text-foreground">
+                                    {tDental("sessionNumberLabel", {
+                                      number: sess.session_number,
+                                    })}
+                                  </span>
+                                  <span className="text-muted-foreground">
+                                    {formattedDate}
+                                  </span>
+                                  {sess.appointment_id && (
+                                    <span className="rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300">
+                                      {tDental("linkedAppointmentBadge")}
+                                    </span>
+                                  )}
+                                  {summary && (
+                                    <span
+                                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                        summary.is_paid
+                                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                      }`}
+                                    >
+                                      {summary.is_paid
+                                        ? tDental("paidShort")
+                                        : tDental("unpaidShort")}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-2 tabular-nums">
+                                  {summary && (
+                                    <span className="font-semibold text-foreground">
+                                      {Number(summary.gross_total ?? 0).toFixed(
+                                        2
+                                      )}{" "}
+                                      {summary.currency}
+                                    </span>
+                                  )}
+                                  {canMutate && !isEditing && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleStartEditSavedSession(sess)
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-md border border-input bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+                                    >
+                                      <Pencil className="h-3 w-3" />
+                                      {tDental("editBillingButton")}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {isEditing && (
+                                <div className="space-y-2.5 rounded-lg border border-border bg-muted/25 p-3">
+                                  <div className="grid gap-2 sm:grid-cols-6">
+                                    <label className="space-y-1">
+                                      <span className="text-[10px] font-medium text-muted-foreground">
+                                        {tDental("appointmentBaseFeeLabel")}
+                                      </span>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        step="0.01"
+                                        value={editBasePrice}
+                                        onChange={(e) =>
+                                          setEditBasePrice(
+                                            Number(e.target.value)
+                                          )
+                                        }
+                                        className={`${CONTROL_CLASS} w-full tabular-nums`}
+                                      />
+                                    </label>
+                                    <label className="space-y-1">
+                                      <span className="text-[10px] font-medium text-muted-foreground">
+                                        {tDental("currencyLabel")}
+                                      </span>
+                                      <select
+                                        value={editCurrency}
+                                        onChange={(e) =>
+                                          setEditCurrency(
+                                            e.target.value as CurrencyCode
+                                          )
+                                        }
+                                        className={`${CONTROL_CLASS} w-full`}
+                                      >
+                                        <option value="USD">USD</option>
+                                        <option value="USDT">USDT</option>
+                                        <option value="USDC">USDC</option>
+                                        <option value="ARS">ARS</option>
+                                        <option value="VES">VES</option>
+                                        <option value="COP">COP</option>
+                                      </select>
+                                    </label>
+                                    <label className="space-y-1 sm:col-span-2">
+                                      <span className="text-[10px] font-medium text-muted-foreground">
+                                        {tDental("billingPayerLabel")}
+                                      </span>
+                                      <select
+                                        value={editPartnerId}
+                                        onChange={(e) => {
+                                          const next = e.target.value
+                                          setEditPartnerId(next)
+                                          if (!next) setEditCoveragePct(0)
+                                        }}
+                                        className={`${CONTROL_CLASS} w-full`}
+                                      >
+                                        <option value="">
+                                          {tDental("particularSelfPayOption")}
+                                        </option>
+                                        {partners.map((p) => (
+                                          <option key={p.id} value={p.id}>
+                                            {p.name}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                    <label className="space-y-1">
+                                      <span className="text-[10px] font-medium text-muted-foreground">
+                                        {tDental("coveragePercentPlaceholder")}
+                                      </span>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        disabled={!editPartnerId}
+                                        value={
+                                          editPartnerId ? editCoveragePct : 0
+                                        }
+                                        onChange={(e) =>
+                                          setEditCoveragePct(
+                                            Number(e.target.value)
+                                          )
+                                        }
+                                        className={`${CONTROL_CLASS} w-full tabular-nums`}
+                                      />
+                                    </label>
+                                    <div className="flex items-end">
+                                      <label className="flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-2 text-xs font-medium">
+                                        <input
+                                          type="checkbox"
+                                          checked={editPaid}
+                                          onChange={(e) =>
+                                            setEditPaid(e.target.checked)
+                                          }
+                                          className="h-3.5 w-3.5 rounded accent-primary"
+                                        />
+                                        <span>{tDental("paidShort")}</span>
+                                      </label>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                                    <span className="text-muted-foreground">
+                                      {tDental("grossTotalLabel")}:{" "}
+                                      <strong className="text-foreground">
+                                        {editTotals.grossTotal.toFixed(2)}{" "}
+                                        {editCurrency}
+                                      </strong>
+                                      {editPartnerId
+                                        ? ` · ${tDental("partnerCoverageLabel")}: ${editTotals.partnerAmount.toFixed(2)} · ${tDental("patientCopayLabel")}: ${editTotals.patientCopay.toFixed(2)}`
+                                        : ""}
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setEditingSessionId(null)
+                                        }
+                                        className="rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium hover:bg-muted"
+                                      >
+                                        {tDental("cancelAction")}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isPending}
+                                        onClick={() =>
+                                          handleSaveEditedSessionBilling(sess)
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                                      >
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                        {tDental("updateBillingButton")}
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1210,16 +2336,51 @@ export function OdontologyView({
                 </div>
               )}
 
-              {activeTab === "consents_quotes" && (
+              {activeTab === "quotes" && (
                 <div
-                  id="suite-panel-consents_quotes"
+                  id="suite-panel-quotes"
                   role="tabpanel"
-                  aria-labelledby="suite-tab-consents_quotes"
+                  aria-labelledby="suite-tab-quotes"
                 >
                   {record ? (
                     <Suspense fallback={<SubTabSkeleton />}>
                       <fieldset disabled={!canMutate} className="space-y-4">
-                        <ConsentAndQuotesPanel
+                        <DentalQuotesPanel
+                          dentalRecordId={record.id}
+                          patientId={patientId}
+                          practiceId={selectedPracticeId || null}
+                          quotes={quotes}
+                          tariffs={tariffs}
+                          inventoryItems={practiceContext.inventoryItems}
+                          discountCodes={practiceContext.discountCodes}
+                          partners={partners}
+                          defaultPartnerId={patientDefaultPartnerId}
+                          activeSessionQuoteId={selectedQuoteId || null}
+                          onApplyQuoteToSession={(q) =>
+                            handleApplyQuoteAsBase(q, true)
+                          }
+                          onUpdated={() => void hydrateSuite()}
+                        />
+                      </fieldset>
+                    </Suspense>
+                  ) : (
+                    <div className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground">
+                      {tDental("requiresRecordForQuotes")}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === "consents" && (
+                <div
+                  id="suite-panel-consents"
+                  role="tabpanel"
+                  aria-labelledby="suite-tab-consents"
+                >
+                  {record ? (
+                    <Suspense fallback={<SubTabSkeleton />}>
+                      <fieldset disabled={!canMutate} className="space-y-4">
+                        <DentalConsentsPanel
                           dentalRecordId={record.id}
                           patientId={patientId}
                           defaultPatientName={resolvedPatientName}
@@ -1227,16 +2388,13 @@ export function OdontologyView({
                           defaultPractitionerName={fallbackPractitionerName}
                           defaultPractitionerLicenseCode={resolvedLicenseCode}
                           consents={record.consents ?? []}
-                          quotes={quotes}
-                          tariffs={tariffs}
-                          locale={locale}
                           onUpdated={() => void hydrateSuite()}
                         />
                       </fieldset>
                     </Suspense>
                   ) : (
                     <div className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground">
-                      {tDental("requiresRecordForConsentsQuotes")}
+                      {tDental("requiresRecordForConsents")}
                     </div>
                   )}
                 </div>
