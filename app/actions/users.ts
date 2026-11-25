@@ -7,8 +7,15 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { createClient } from "@/lib/supabase/server"
+import { getTranslations } from "next-intl/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import {
+  AUDIT_ACTIONS,
+  isSystemAdminActor,
+  logAuditEvent,
+  requireActiveActor,
+} from "@/lib/auth/server-guard"
+import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import type { ProfileRow, User, UserRole } from "@/lib/types/user"
 
 export interface UserActionResult {
@@ -21,6 +28,7 @@ const SPECIALTY_ENUM_VALUES = new Set<string>([
   "PSYCHOLOGY",
   "PSYCHIATRY",
   "DENTISTRY",
+  "ODONTOLOGY",
   "GENERAL_MEDICINE",
   "NEURODEVELOPMENT",
   "PEDIATRICS",
@@ -113,32 +121,29 @@ export async function createUserAction(input: {
   is_department_head?: boolean
   password?: string
 }): Promise<UserActionResult> {
+  const t = await getTranslations("Users")
+
   try {
-    const supabase = await createClient()
+    const { supabase, actor } = await requireActiveActor()
+    const canCreateUsers = hasExecutiveClinicalAccess(actor)
 
-    const {
-      data: { user: authUser },
-      error: userError,
-    } = await supabase.auth.getUser()
-
-    if (userError || !authUser) {
-      return { success: false, error: "Unauthorized" }
-    }
-
-    const { data: currentUser } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", authUser.id)
-      .single()
-
-    if (
-      !currentUser ||
-      !["SYSTEM_ADMIN", "CLINICAL_DIRECTOR"].includes(currentUser.role)
-    ) {
+    if (!canCreateUsers) {
+      await logAuditEvent(
+        supabase,
+        {
+          actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+          targetTable: "profiles",
+          ipAddress: actor.ip_address,
+          metadata: {
+            deniedOperation: "create_user",
+            actorRole: actor.role,
+          },
+        },
+        actor.ip_address
+      )
       return {
         success: false,
-        error:
-          "Forbidden: Only System Admins or Clinical Directors can create new users.",
+        error: t("errors.forbiddenCreate"),
       }
     }
 
@@ -166,11 +171,13 @@ export async function createUserAction(input: {
     if (authError || !authData.user) {
       return {
         success: false,
-        error: authError?.message || "Failed to create user in Auth",
+        error: authError?.message || t("errors.authCreateFailed"),
       }
     }
 
     const newUserId = authData.user.id
+    const allowDepartmentHead =
+      isSystemAdminActor(actor) && Boolean(input.is_department_head)
 
     const { data: profileData, error: profileError } = await adminAuthClient
       .from("profiles")
@@ -182,7 +189,7 @@ export async function createUserAction(input: {
           phone: input.phone || null,
           role: input.role,
           specialty: primarySpecialty,
-          is_department_head: input.is_department_head || false,
+          is_department_head: allowDepartmentHead,
           is_active: true,
         },
         { onConflict: "id" }
@@ -196,7 +203,9 @@ export async function createUserAction(input: {
       await adminAuthClient.auth.admin.deleteUser(newUserId)
       return {
         success: false,
-        error: `Failed to create user profile: ${profileError?.message ?? "Unknown error"}`,
+        error: t("errors.profileCreateFailed", {
+          message: profileError?.message ?? t("errors.unknownError"),
+        }),
       }
     }
 
@@ -207,7 +216,9 @@ export async function createUserAction(input: {
     if (syncResult.error) {
       return {
         success: false,
-        error: `Profile created, but failed saving specialties: ${syncResult.error}`,
+        error: t("errors.specialtiesSaveFailed", {
+          message: syncResult.error,
+        }),
       }
     }
 
@@ -221,7 +232,7 @@ export async function createUserAction(input: {
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Failed to create user",
+      error: err instanceof Error ? err.message : t("errors.createFailed"),
     }
   }
 }
@@ -234,41 +245,42 @@ export async function updateUserAction(input: {
   role?: UserRole
   specialty?: string | null
   specialties?: string[] | null
+  is_department_head?: boolean
   is_active?: boolean
 }): Promise<UserActionResult> {
+  const t = await getTranslations("Users")
+
   try {
-    const supabase = await createClient()
+    const { supabase, actor } = await requireActiveActor()
+    const isExecutive = hasExecutiveClinicalAccess(actor)
+    const isSysAdmin = isSystemAdminActor(actor)
 
-    const {
-      data: { user: authUser },
-      error: userError,
-    } = await supabase.auth.getUser()
-
-    if (userError || !authUser) {
-      return { success: false, error: "Unauthorized" }
-    }
-
-    const { data: currentUser } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", authUser.id)
-      .single()
-
-    const isAdmin =
-      currentUser?.role === "SYSTEM_ADMIN" ||
-      currentUser?.role === "CLINICAL_DIRECTOR"
-
-    if (!isAdmin && input.id !== authUser.id) {
+    if (!isExecutive && input.id !== actor.id) {
+      await logAuditEvent(
+        supabase,
+        {
+          actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+          targetTable: "profiles",
+          targetRecordId: input.id,
+          ipAddress: actor.ip_address,
+          metadata: {
+            deniedOperation: "update_user",
+            targetUserId: input.id,
+            actorRole: actor.role,
+          },
+        },
+        actor.ip_address
+      )
       return {
         success: false,
-        error: "Forbidden: You can only update your own profile.",
+        error: t("errors.forbiddenUpdate"),
       }
     }
 
     const { id, specialties, ...updates } = input
 
     const normalizedSpecialties =
-      specialties !== undefined
+      isExecutive && specialties !== undefined
         ? normalizeSpecialtiesList(specialties, updates.specialty)
         : undefined
 
@@ -280,18 +292,23 @@ export async function updateUserAction(input: {
     if (updates.phone !== undefined) {
       cleanUpdates.phone = updates.phone === "" ? null : updates.phone
     }
-    if (isAdmin && updates.role !== undefined) {
+    if (isExecutive && updates.role !== undefined) {
       cleanUpdates.role = updates.role
     }
-    if (isAdmin && updates.is_active !== undefined) {
+    if (isExecutive && updates.is_active !== undefined) {
       cleanUpdates.is_active = updates.is_active
     }
+    if (isSysAdmin && updates.is_department_head !== undefined) {
+      cleanUpdates.is_department_head = updates.is_department_head
+    }
 
-    if (normalizedSpecialties !== undefined) {
-      cleanUpdates.specialty = normalizedSpecialties[0] ?? null
-    } else if (updates.specialty !== undefined) {
-      cleanUpdates.specialty =
-        updates.specialty === "" ? null : updates.specialty
+    if (isExecutive) {
+      if (normalizedSpecialties !== undefined) {
+        cleanUpdates.specialty = normalizedSpecialties[0] ?? null
+      } else if (updates.specialty !== undefined) {
+        cleanUpdates.specialty =
+          updates.specialty === "" ? null : updates.specialty
+      }
     }
 
     const { data, error } = await supabase
@@ -306,7 +323,9 @@ export async function updateUserAction(input: {
     if (error || !data) {
       return {
         success: false,
-        error: `Failed to update user: ${error?.message ?? "Unknown error"}`,
+        error: t("errors.updateFailed", {
+          message: error?.message ?? t("errors.unknownError"),
+        }),
       }
     }
 
@@ -314,7 +333,7 @@ export async function updateUserAction(input: {
       normalizedSpecialties ??
       normalizeSpecialtiesList(undefined, (data as ProfileRow).specialty)
 
-    if (normalizedSpecialties !== undefined) {
+    if (isExecutive && normalizedSpecialties !== undefined) {
       const syncResult = await syncPractitionerSpecialties(
         id,
         normalizedSpecialties
@@ -322,7 +341,9 @@ export async function updateUserAction(input: {
       if (syncResult.error) {
         return {
           success: false,
-          error: `Profile updated, but failed saving specialties: ${syncResult.error}`,
+          error: t("errors.specialtiesSaveFailed", {
+            message: syncResult.error,
+          }),
         }
       }
     }
@@ -338,7 +359,7 @@ export async function updateUserAction(input: {
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Failed to update user",
+      error: err instanceof Error ? err.message : t("errors.unknownError"),
     }
   }
 }

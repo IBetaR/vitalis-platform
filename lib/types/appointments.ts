@@ -23,6 +23,16 @@ export const APPOINTMENT_CURRENCIES: readonly CurrencyCode[] = [
 
 export type AppointmentCurrency = CurrencyCode
 
+export const APPOINTMENT_STATUSES = [
+  "SCHEDULED",
+  "CONFIRMED",
+  "COMPLETED",
+  "CANCELLED",
+  "NO_SHOW",
+] as const
+
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number]
+
 export const APPOINTMENT_PAYMENT_METHODS: readonly PaymentMethodType[] = [
   "CASH",
   "BANK_TRANSFER",
@@ -30,6 +40,20 @@ export const APPOINTMENT_PAYMENT_METHODS: readonly PaymentMethodType[] = [
   "INSURANCE",
   "CORPORATE_AGREEMENT",
 ] as const
+
+export type AppointmentConflictCode =
+  | "PATIENT_APPOINTMENT_OVERLAP"
+  | "PRACTITIONER_APPOINTMENT_OVERLAP"
+  | "PATIENT_NOT_ASSIGNED"
+  | "PATIENT_INVALID_STATUS_TRANSITION"
+  | "UNKNOWN_ERROR"
+
+export interface AppointmentMutationResult {
+  ok: boolean
+  appointmentId?: string
+  errorCode?: AppointmentConflictCode
+  message?: string
+}
 
 export interface AppointmentPaymentMeta {
   price: number
@@ -57,13 +81,16 @@ export interface AppointmentRecordItem extends AppointmentPaymentMeta {
   practitionerName: string
   practitionerSpecialty: string | null
   serviceType: string
-  status: string
+  status: AppointmentStatus | string
   scheduledAt: string
   createdAt: string
   isAssignedToActor: boolean
   canManage: boolean
+  canConfirmOrCancel?: boolean
   dentalRecordId?: string | null
   dentalRecordCode?: string | null
+  psychologyRecordId?: string | null
+  focusTeeth?: number[]
   linkedOdontogramSessionCount?: number
 }
 

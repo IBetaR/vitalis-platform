@@ -8,13 +8,16 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { createClient } from "@/lib/supabase/server"
+import { getTranslations } from "next-intl/server"
 import {
   AUDIT_ACTIONS,
   logAuditEvent,
   requireActiveActor,
 } from "@/lib/auth/server-guard"
-import { resolveCrudScope } from "@/lib/auth/permissions"
+import {
+  hasExecutiveClinicalAccess,
+  resolveCrudScope,
+} from "@/lib/auth/permissions"
 import {
   assertPsychologyAccess,
   computeAgeLabel,
@@ -66,36 +69,53 @@ function resolveDefaultRegulatoryBody(
   return null
 }
 
+async function resolvePatientAssignmentFlag(
+  supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"],
+  actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"],
+  patientId: string
+): Promise<boolean> {
+  if (hasExecutiveClinicalAccess(actor)) return true
+  const { data: assignment } = await supabase
+    .from("patient_assignments")
+    .select("id")
+    .eq("patient_id", patientId)
+    .eq("practitioner_id", actor.id)
+    .maybeSingle()
+  return Boolean(assignment)
+}
+
 export async function upsertPsychologyRecordAction(
   rawInput: UpsertPsychologyRecordInput
 ) {
+  const t = await getTranslations("Psychology")
   const { supabase, actor } = await requireActiveActor()
   const parsed = upsertPsychologyRecordSchema.safeParse(rawInput)
 
   if (!parsed.success) {
     throw new Error(
-      parsed.error.issues[0]?.message || "Invalid psychology record payload."
+      parsed.error.issues[0]?.message || t("errors.invalidRecordPayload")
     )
   }
 
   const input = parsed.data
   const access = await assertPsychologyAccess(actor.id)
   if (!access.allowed) {
-    throw new Error(
-      "Forbidden: Psychology specialty or executive role required."
-    )
+    throw new Error(t("errors.forbiddenSpecialty"))
   }
 
-  const { data: existing } = await supabase
-    .from("psychology_records")
-    .select("id, practitioner_id, record_code, record_identifier, status")
-    .eq("patient_id", input.patient_id)
-    .is("deleted_at", null)
-    .maybeSingle()
+  const [{ data: existing }, isAssignedToPatient] = await Promise.all([
+    supabase
+      .from("psychology_records")
+      .select("id, practitioner_id, record_code, record_identifier, status")
+      .eq("patient_id", input.patient_id)
+      .is("deleted_at", null)
+      .maybeSingle(),
+    resolvePatientAssignmentFlag(supabase, actor, input.patient_id),
+  ])
 
   const scope = resolveCrudScope(actor, "PSYCHOLOGY_SUITE", {
-    ownerPractitionerId: existing?.practitioner_id ?? actor.id,
-    isAssignedToPatient: true,
+    ownerPractitionerId: existing?.practitioner_id ?? null,
+    isAssignedToPatient,
     recordSpecialty: input.specialty,
   })
 
@@ -118,9 +138,7 @@ export async function upsertPsychologyRecordAction(
       },
       actor.ip_address
     )
-    throw new Error(
-      "Forbidden: You do not have permission to save psychology records."
-    )
+    throw new Error(t("errors.forbiddenSaveRecord"))
   }
 
   const countryCode = input.country_code.trim().toUpperCase() || "VE"
@@ -161,7 +179,9 @@ export async function upsertPsychologyRecordAction(
       .eq("id", existing.id)
 
     if (error) {
-      throw new Error(`Failed to update psychology record: ${error.message}`)
+      throw new Error(
+        t("errors.updateRecordFailed", { message: error.message })
+      )
     }
   } else {
     const generatedCode = `PSY-${Date.now().toString(36).toUpperCase()}`
@@ -178,11 +198,29 @@ export async function upsertPsychologyRecordAction(
 
     if (error || !created) {
       throw new Error(
-        `Failed to create psychology record: ${error?.message ?? "Unknown error"}`
+        t("errors.createRecordFailed", {
+          message: error?.message ?? t("errors.unknownError"),
+        })
       )
     }
     recordId = created.id
   }
+
+  await logAuditEvent(
+    supabase,
+    {
+      actionType: AUDIT_ACTIONS.UPSERT_PSYCHOLOGY_RECORD,
+      targetTable: "psychology_records",
+      targetRecordId: recordId ?? null,
+      ipAddress: actor.ip_address,
+      metadata: {
+        patientId: input.patient_id,
+        mode: existing?.id ? "update" : "create",
+        status: input.status,
+      },
+    },
+    actor.ip_address
+  )
 
   revalidatePath(`/dashboard/patients/${input.patient_id}`)
   revalidatePath(`/dashboard/patients/${input.patient_id}/psychology`)
@@ -194,53 +232,64 @@ export async function upsertPsychologyRecordAction(
 export async function createPsychologyReportAction(
   rawInput: CreatePsychologyReportInput
 ) {
+  const t = await getTranslations("Psychology")
   const { supabase, actor } = await requireActiveActor()
   const parsed = createPsychologyReportSchema.safeParse(rawInput)
 
   if (!parsed.success) {
     throw new Error(
-      parsed.error.issues[0]?.message || "Invalid psychology report payload."
+      parsed.error.issues[0]?.message || t("errors.invalidReportPayload")
     )
   }
 
   const input = parsed.data
   const access = await assertPsychologyAccess(actor.id)
   if (!access.allowed) {
-    throw new Error(
-      "Forbidden: Psychology specialty or executive role required."
-    )
+    throw new Error(t("errors.forbiddenSpecialty"))
   }
 
-  const [{ data: recordRow }, { data: patientRow }] = await Promise.all([
-    supabase
-      .from("psychology_records")
-      .select("id, practitioner_id, patient_id, specialty")
-      .eq("id", input.psychology_record_id)
-      .is("deleted_at", null)
-      .single(),
-    supabase
-      .from("patients")
-      .select("id, date_of_birth")
-      .eq("id", input.patient_id)
-      .is("deleted_at", null)
-      .single(),
-  ])
+  const [{ data: recordRow }, { data: patientRow }, isAssignedToPatient] =
+    await Promise.all([
+      supabase
+        .from("psychology_records")
+        .select("id, practitioner_id, patient_id, specialty")
+        .eq("id", input.psychology_record_id)
+        .is("deleted_at", null)
+        .single(),
+      supabase
+        .from("patients")
+        .select("id, date_of_birth")
+        .eq("id", input.patient_id)
+        .is("deleted_at", null)
+        .single(),
+      resolvePatientAssignmentFlag(supabase, actor, input.patient_id),
+    ])
 
   if (!recordRow || !patientRow) {
-    throw new Error("Psychology record or patient not found.")
+    throw new Error(t("errors.recordOrPatientNotFound"))
   }
 
+  const existingReport = input.id
+    ? (
+        await supabase
+          .from("psychology_reports")
+          .select("id, practitioner_id")
+          .eq("id", input.id)
+          .eq("patient_id", input.patient_id)
+          .maybeSingle()
+      ).data
+    : null
+
   const scope = resolveCrudScope(actor, "PSYCHOLOGY_SUITE", {
-    ownerPractitionerId: recordRow.practitioner_id ?? actor.id,
-    isAssignedToPatient: true,
+    ownerPractitionerId:
+      existingReport?.practitioner_id ?? recordRow.practitioner_id ?? null,
+    isAssignedToPatient,
     recordSpecialty: recordRow.specialty ?? "PSYCHOLOGY",
   })
 
   const isUpdate = Boolean(input.id)
   if ((isUpdate && !scope.canUpdate) || (!isUpdate && !scope.canCreate)) {
-    throw new Error(
-      "Forbidden: You do not have permission to create or update psychology reports."
-    )
+    throw new Error(t("errors.forbiddenSaveReport"))
   }
 
   const signer = await resolvePractitionerSigner(
@@ -262,7 +311,7 @@ export async function createPsychologyReportAction(
     psychology_record_id: input.psychology_record_id,
     appointment_id: input.appointment_id ?? null,
     patient_id: input.patient_id,
-    practitioner_id: actor.id,
+    practitioner_id: existingReport?.practitioner_id ?? actor.id,
     practitioner_license_id: signer.practitioner_license_id,
     country_code: countryCode,
     regulatory_body: regulatoryBody,
@@ -312,7 +361,9 @@ export async function createPsychologyReportAction(
       .eq("patient_id", input.patient_id)
 
     if (error) {
-      throw new Error(`Failed to update psychology report: ${error.message}`)
+      throw new Error(
+        t("errors.updateReportFailed", { message: error.message })
+      )
     }
   } else {
     const reportCode = `FPV-${new Date().getUTCFullYear()}-${String(
@@ -331,10 +382,30 @@ export async function createPsychologyReportAction(
 
     if (error || !created) {
       throw new Error(
-        `Failed to create psychology report: ${error?.message ?? "Unknown error"}`
+        t("errors.createReportFailed", {
+          message: error?.message ?? t("errors.unknownError"),
+        })
       )
     }
     reportId = created.id
+  }
+
+  if (input.status === "FINALIZED") {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.SIGN_PSYCHOLOGY_REPORT,
+        targetTable: "psychology_reports",
+        targetRecordId: reportId ?? null,
+        ipAddress: actor.ip_address,
+        metadata: {
+          patientId: input.patient_id,
+          psychologyRecordId: input.psychology_record_id,
+          sessionNumber: input.session_number,
+        },
+      },
+      actor.ip_address
+    )
   }
 
   revalidatePath(`/dashboard/patients/${input.patient_id}`)

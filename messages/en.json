@@ -338,10 +338,20 @@
       "description": "Immutable traceability of clinical access, role permissions, and institutional security events."
     },
     "kpis": {
+      "assignedPatients": "Assigned Patients",
       "activePatients": "Active Patients",
-      "clinicalSessions": "Sessions This Month",
-      "monthlyRevenue": "Monthly Revenue",
-      "pendingReports": "Pending Reports"
+      "activePatientsBadge": "{count} active",
+      "psychologyReports": "F.P.V. Reports",
+      "clinicalRecords": "Clinical Records",
+      "finalizedBadge": "{count} finalized",
+      "dentalBadge": "{count} dental",
+      "upcomingSessions": "Upcoming Sessions",
+      "upcomingAppointments": "Upcoming Appointments",
+      "scheduledBadge": "Scheduled",
+      "unpaidBadge": "{count} unpaid",
+      "monthlyIncome": "Monthly Paid Income",
+      "receivablesBadge": "{amount} pending",
+      "currenciesCount": "{count, plural, one {# currency} other {# currencies}}"
     },
     "sections": {
       "financial_liquidity": "Liquidity & Financial Status",
@@ -708,7 +718,6 @@
     "suiteBadge": "PSYCHOLOGY_SUITE",
     "noRecordYet": "No longitudinal psychology record created yet.",
     "recordSummary": "Record {code} · {country} · {body}",
-   
     "defaults": {
       "regulatoryBody": "FPV"
     },
@@ -1263,6 +1272,17 @@
       "PEDIATRICS": "Pediatrics",
       "NEURODEVELOPMENT": "Neurodevelopment",
       "PHYSIOTHERAPY": "Physiotherapy & Rehabilitation"
+    },
+    "errors": {
+      "unauthorized": "Unauthorized",
+      "forbiddenCreate": "Forbidden: Only System Admins or Clinical Directors can create new users.",
+      "forbiddenUpdate": "Forbidden: You can only update your own profile.",
+      "authCreateFailed": "Failed to create user in Auth",
+      "profileCreateFailed": "Failed to create user profile: {message}",
+      "specialtiesSaveFailed": "Profile saved, but failed saving specialties: {message}",
+      "createFailed": "Failed to create user",
+      "updateFailed": "Failed to update user: {message}",
+      "unknownError": "Unknown error"
     }
   },
   "UserMenu": {
@@ -1475,6 +1495,62 @@
       "filteredDescription": "No sessions match your current search criteria or status filter.",
       "clearFilters": "Clear Filters",
       "scheduleAction": "Schedule First Appointment"
+    },
+    "errors": {
+      "invalidDetails": "Invalid appointment details provided.",
+      "invalidUpdate": "Invalid update payload.",
+      "patientNotAssigned": "Forbidden: Patient is not assigned to your practice.",
+      "patientNotFound": "Patient record not found.",
+      "invalidDateTime": "Invalid scheduled date/time.",
+      "appointmentNotFound": "Appointment not found.",
+      "forbiddenUpdateOwnOnly": "Forbidden: You can only update your own appointments.",
+      "forbiddenDeleteOwnOnly": "Forbidden: Only the owning practitioner or admin can remove this appointment.",
+      "forbiddenLinkOwnSessionOnly": "Forbidden: You can only link sessions you recorded.",
+      "sessionNotFound": "Odontogram session not found.",
+      "appointmentPatientMismatch": "Appointment does not match this patient.",
+      "patientOverlap": "This patient already has an appointment scheduled during this date and time with another session on the platform.",
+      "practitionerOverlap": "You already have an appointment scheduled during this date and time.",
+      "patientStatusOnly": "Patients can only confirm or cancel their own appointments.",
+      "patientImmutableFields": "Patients cannot modify appointment schedule, pricing, or practitioner.",
+      "saveFailed": "Failed to save appointment."
+    }
+  },
+  "DentalRecords": {
+    "errors": {
+      "unauthorized": "Unauthorized",
+      "recordNotFound": "Dental record not found",
+      "forbiddenView": "Forbidden: insufficient access to patient dental record",
+      "forbiddenSave": "Forbidden: insufficient dental/orthodontic permissions to save expedient",
+      "forbiddenSubAnalyses": "Forbidden: only the assigned specialist or executive clinical staff may update analyses",
+      "forbiddenPatientIdentity": "Forbidden: insufficient access to patient identity",
+      "saveFailed": "Failed to save dental record"
+    }
+  },
+  "PractitionerLicenses": {
+    "errors": {
+      "forbiddenOperation": "Forbidden: You do not have {operation} permissions for licenses of this user.",
+      "forbiddenVerify": "Forbidden: Only SYSTEM_ADMIN, CLINICAL_DIRECTOR, or department heads can verify license status.",
+      "invalidDateRange": "Expiration date cannot be earlier than issued date.",
+      "saveFailed": "Failed to save credential: {message}",
+      "updateFailed": "Failed to update credential: {message}",
+      "verifyFailed": "Failed to update verification status: {message}",
+      "archiveFailed": "Failed to archive credential: {message}",
+      "deleteFailed": "Failed to delete credential: {message}"
+    }
+  },
+  "Psychology": {
+    "errors": {
+      "invalidRecordPayload": "Invalid psychology record payload.",
+      "invalidReportPayload": "Invalid psychology report payload.",
+      "forbiddenSpecialty": "Forbidden: Psychology specialty or executive role required.",
+      "forbiddenSaveRecord": "Forbidden: You do not have permission to save psychology records.",
+      "forbiddenSaveReport": "Forbidden: You do not have permission to create or update psychology reports.",
+      "recordOrPatientNotFound": "Psychology record or patient not found.",
+      "updateRecordFailed": "Failed to update psychology record: {message}",
+      "createRecordFailed": "Failed to create psychology record: {message}",
+      "updateReportFailed": "Failed to update psychology report: {message}",
+      "createReportFailed": "Failed to create psychology report: {message}",
+      "unknownError": "Unknown error"
     }
   },
   "NotFound": {

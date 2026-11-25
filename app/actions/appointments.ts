@@ -7,6 +7,7 @@
  */
 
 import { revalidatePath } from "next/cache"
+import { getTranslations } from "next-intl/server"
 import {
   AUDIT_ACTIONS,
   logAuditEvent,
@@ -15,6 +16,7 @@ import {
 import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import {
   APPOINTMENT_CURRENCIES,
+  type AppointmentConflictCode,
   type AppointmentCurrency,
   type AppointmentRecordItem,
 } from "@/lib/types/appointments"
@@ -54,6 +56,44 @@ function normalizeCurrency(raw: unknown): AppointmentCurrency {
   return CURRENCY_SET.has(upper) ? (upper as AppointmentCurrency) : "USD"
 }
 
+function mapDbAppointmentError(
+  rawMessage: string | undefined,
+  t: Awaited<ReturnType<typeof getTranslations<"Appointments">>>
+): {
+  error: string
+  errorCode: AppointmentConflictCode
+} {
+  const msg = String(rawMessage ?? "")
+  if (msg.includes("PATIENT_APPOINTMENT_OVERLAP")) {
+    return {
+      errorCode: "PATIENT_APPOINTMENT_OVERLAP",
+      error: t("errors.patientOverlap"),
+    }
+  }
+  if (msg.includes("PRACTITIONER_APPOINTMENT_OVERLAP")) {
+    return {
+      errorCode: "PRACTITIONER_APPOINTMENT_OVERLAP",
+      error: t("errors.practitionerOverlap"),
+    }
+  }
+  if (msg.includes("PATIENT_INVALID_STATUS_TRANSITION")) {
+    return {
+      errorCode: "PATIENT_INVALID_STATUS_TRANSITION",
+      error: t("errors.patientStatusOnly"),
+    }
+  }
+  if (msg.includes("PATIENT_IMMUTABLE_APPOINTMENT_FIELDS")) {
+    return {
+      errorCode: "PATIENT_INVALID_STATUS_TRANSITION",
+      error: t("errors.patientImmutableFields"),
+    }
+  }
+  return {
+    errorCode: "UNKNOWN_ERROR",
+    error: msg || t("errors.saveFailed"),
+  }
+}
+
 async function canActorAccessPatient(
   supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"],
   actorId: string,
@@ -63,7 +103,19 @@ async function canActorAccessPatient(
 ): Promise<boolean> {
   if (isExecutive) return true
   if (role === "FINANCE_ADMIN" || role === "AUDITOR") return false
-  if (PRACTITIONER_ROLES.has(role)) return true
+
+  if (role === "PATIENT" || role === "CLIENT_VIEWER") {
+    const { data: ownPatient } = await supabase
+      .from("patients")
+      .select("id")
+      .eq("id", patientId)
+      .eq("user_id", actorId)
+      .is("deleted_at", null)
+      .maybeSingle()
+    return Boolean(ownPatient)
+  }
+
+  if (!PRACTITIONER_ROLES.has(role)) return false
 
   const { data: assignment } = await supabase
     .from("patient_assignments")
@@ -74,16 +126,14 @@ async function canActorAccessPatient(
 
   if (assignment) return true
 
-  const { data: ownApt } = await supabase
-    .from("appointments")
+  const { data: specialtyAssignment } = await supabase
+    .from("patient_specialties")
     .select("id")
     .eq("patient_id", patientId)
     .eq("practitioner_id", actorId)
-    .is("deleted_at", null)
-    .limit(1)
     .maybeSingle()
 
-  return Boolean(ownApt)
+  return Boolean(specialtyAssignment)
 }
 
 async function syncAppointmentFinancialTransaction(
@@ -198,11 +248,14 @@ export async function createAppointmentAction(
 ): Promise<{
   success: boolean
   error?: string
+  errorCode?: AppointmentConflictCode
   data?: AppointmentRecordItem
 }> {
+  const t = await getTranslations("Appointments")
+
   const parsed = createAppointmentSchema.safeParse(input)
   if (!parsed.success) {
-    return { success: false, error: "Invalid appointment details provided." }
+    return { success: false, error: t("errors.invalidDetails") }
   }
 
   const { supabase, actor } = await requireActiveActor()
@@ -242,7 +295,8 @@ export async function createAppointmentAction(
     )
     return {
       success: false,
-      error: "Forbidden: Patient is not assigned to your practice.",
+      errorCode: "PATIENT_NOT_ASSIGNED",
+      error: t("errors.patientNotAssigned"),
     }
   }
 
@@ -254,7 +308,7 @@ export async function createAppointmentAction(
     .single()
 
   if (!patientRow) {
-    return { success: false, error: "Patient record not found." }
+    return { success: false, error: t("errors.patientNotFound") }
   }
 
   const resolvedPartnerId =
@@ -264,7 +318,7 @@ export async function createAppointmentAction(
 
   const scheduledIso = new Date(parsed.data.scheduledAt).toISOString()
   if (Number.isNaN(Date.parse(scheduledIso))) {
-    return { success: false, error: "Invalid scheduled date/time." }
+    return { success: false, error: t("errors.invalidDateTime") }
   }
 
   const normalizedCurrency = normalizeCurrency(parsed.data.currency)
@@ -290,13 +344,14 @@ export async function createAppointmentAction(
     .single()
 
   if (insertError || !created) {
+    const mapped = mapDbAppointmentError(insertError?.message, t)
     return {
       success: false,
-      error: insertError?.message || "Failed to create appointment.",
+      errorCode: mapped.errorCode,
+      error: mapped.error,
     }
   }
 
-  // Ensure assignment exists for practitioner & patient
   await supabase.from("patient_assignments").upsert(
     {
       patient_id: parsed.data.patientId,
@@ -373,14 +428,24 @@ export async function createAppointmentAction(
 
 export async function updateAppointmentAction(
   input: UpdateAppointmentInput
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{
+  success: boolean
+  error?: string
+  errorCode?: AppointmentConflictCode
+}> {
+  const t = await getTranslations("Appointments")
+
   const parsed = updateAppointmentSchema.safeParse(input)
   if (!parsed.success) {
-    return { success: false, error: "Invalid update payload." }
+    return { success: false, error: t("errors.invalidUpdate") }
   }
 
   const { supabase, actor } = await requireActiveActor()
+  const role = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
   const isExecutive = hasExecutiveClinicalAccess(actor)
+  const isPatientOrViewer = role === "PATIENT" || role === "CLIENT_VIEWER"
 
   const { data: existing, error: fetchError } = await supabase
     .from("appointments")
@@ -392,21 +457,22 @@ export async function updateAppointmentAction(
     .single()
 
   if (fetchError || !existing) {
-    return { success: false, error: "Appointment not found." }
+    return { success: false, error: t("errors.appointmentNotFound") }
   }
 
-  let hasAssignment = existing.practitioner_id === actor.id
-  if (!hasAssignment && !isExecutive) {
-    const { data: assignment } = await supabase
-      .from("patient_assignments")
-      .select("id")
-      .eq("patient_id", existing.patient_id)
-      .eq("practitioner_id", actor.id)
-      .maybeSingle()
-    hasAssignment = Boolean(assignment)
-  }
+  const isPatientOwner =
+    isPatientOrViewer &&
+    (await canActorAccessPatient(
+      supabase,
+      actor.id,
+      role,
+      false,
+      existing.patient_id
+    ))
 
-  if (!isExecutive && !hasAssignment) {
+  const isOwnPractitioner = existing.practitioner_id === actor.id
+
+  if (!isExecutive && !isOwnPractitioner && !isPatientOwner) {
     await logAuditEvent(
       supabase,
       {
@@ -424,30 +490,42 @@ export async function updateAppointmentAction(
     )
     return {
       success: false,
-      error:
-        "Forbidden: You can only update your own or assigned appointments.",
+      error: t("errors.forbiddenUpdateOwnOnly"),
     }
   }
 
   const patch: Record<string, unknown> = {}
-  if (parsed.data.status !== undefined) patch.status = parsed.data.status
-  if (parsed.data.serviceType !== undefined)
-    patch.service_type = parsed.data.serviceType
-  if (parsed.data.price !== undefined) patch.price = parsed.data.price
-  if (parsed.data.currency !== undefined)
-    patch.currency = normalizeCurrency(parsed.data.currency)
-  if (parsed.data.scheduledAt !== undefined) {
-    const iso = new Date(parsed.data.scheduledAt).toISOString()
-    if (Number.isNaN(Date.parse(iso))) {
-      return { success: false, error: "Invalid date/time format." }
+
+  if (isPatientOwner) {
+    const nextStatus = String(parsed.data.status ?? "").toUpperCase()
+    if (nextStatus !== "CONFIRMED" && nextStatus !== "CANCELLED") {
+      return {
+        success: false,
+        errorCode: "PATIENT_INVALID_STATUS_TRANSITION",
+        error: t("errors.patientStatusOnly"),
+      }
     }
-    patch.scheduled_at = iso
-  }
-  if (parsed.data.isPaid !== undefined) {
-    patch.is_paid = parsed.data.isPaid
-    patch.paid_at = parsed.data.isPaid
-      ? (existing.paid_at ?? new Date().toISOString())
-      : null
+    patch.status = nextStatus
+  } else {
+    if (parsed.data.status !== undefined) patch.status = parsed.data.status
+    if (parsed.data.serviceType !== undefined)
+      patch.service_type = parsed.data.serviceType
+    if (parsed.data.price !== undefined) patch.price = parsed.data.price
+    if (parsed.data.currency !== undefined)
+      patch.currency = normalizeCurrency(parsed.data.currency)
+    if (parsed.data.scheduledAt !== undefined) {
+      const iso = new Date(parsed.data.scheduledAt).toISOString()
+      if (Number.isNaN(Date.parse(iso))) {
+        return { success: false, error: t("errors.invalidDateTime") }
+      }
+      patch.scheduled_at = iso
+    }
+    if (parsed.data.isPaid !== undefined) {
+      patch.is_paid = parsed.data.isPaid
+      patch.paid_at = parsed.data.isPaid
+        ? (existing.paid_at ?? new Date().toISOString())
+        : null
+    }
   }
 
   const { error: updateError } = await supabase
@@ -456,42 +534,49 @@ export async function updateAppointmentAction(
     .eq("id", existing.id)
 
   if (updateError) {
-    return { success: false, error: updateError.message }
+    const mapped = mapDbAppointmentError(updateError.message, t)
+    return {
+      success: false,
+      errorCode: mapped.errorCode,
+      error: mapped.error,
+    }
   }
 
-  const nextPrice =
-    parsed.data.price !== undefined
-      ? parsed.data.price
-      : Number(existing.price ?? 0)
-  const nextCurrency =
-    parsed.data.currency !== undefined
-      ? normalizeCurrency(parsed.data.currency)
-      : normalizeCurrency(existing.currency)
-  const nextIsPaid =
-    parsed.data.isPaid !== undefined
-      ? parsed.data.isPaid
-      : Boolean(existing.is_paid)
-  const nextPaidAt =
-    parsed.data.isPaid !== undefined
-      ? nextIsPaid
-        ? (existing.paid_at ?? new Date().toISOString())
-        : null
-      : (existing.paid_at ?? null)
-  const nextServiceType =
-    parsed.data.serviceType !== undefined
-      ? parsed.data.serviceType
-      : String(existing.service_type)
+  if (!isPatientOwner) {
+    const nextPrice =
+      parsed.data.price !== undefined
+        ? parsed.data.price
+        : Number(existing.price ?? 0)
+    const nextCurrency =
+      parsed.data.currency !== undefined
+        ? normalizeCurrency(parsed.data.currency)
+        : normalizeCurrency(existing.currency)
+    const nextIsPaid =
+      parsed.data.isPaid !== undefined
+        ? parsed.data.isPaid
+        : Boolean(existing.is_paid)
+    const nextPaidAt =
+      parsed.data.isPaid !== undefined
+        ? nextIsPaid
+          ? (existing.paid_at ?? new Date().toISOString())
+          : null
+        : (existing.paid_at ?? null)
+    const nextServiceType =
+      parsed.data.serviceType !== undefined
+        ? parsed.data.serviceType
+        : String(existing.service_type)
 
-  await syncAppointmentFinancialTransaction(supabase, {
-    appointmentId: existing.id,
-    practitionerId: existing.practitioner_id,
-    serviceType: nextServiceType,
-    price: nextPrice,
-    currency: nextCurrency,
-    isPaid: nextIsPaid,
-    paidAt: nextPaidAt,
-    partnerId: existing.partner_id ?? null,
-  })
+    await syncAppointmentFinancialTransaction(supabase, {
+      appointmentId: existing.id,
+      practitionerId: existing.practitioner_id,
+      serviceType: nextServiceType,
+      price: nextPrice,
+      currency: nextCurrency,
+      isPaid: nextIsPaid,
+      paidAt: nextPaidAt,
+      partnerId: existing.partner_id ?? null,
+    })
+  }
 
   revalidatePath("/dashboard")
   revalidatePath("/dashboard/appointments")
@@ -504,6 +589,7 @@ export async function linkOdontogramSessionToAppointmentAction(params: {
   sessionId: string
   appointmentId: string | null
 }): Promise<{ success: boolean; error?: string }> {
+  const t = await getTranslations("Appointments")
   const { supabase, actor } = await requireActiveActor()
   const isExecutive = hasExecutiveClinicalAccess(actor)
 
@@ -514,13 +600,13 @@ export async function linkOdontogramSessionToAppointmentAction(params: {
     .single()
 
   if (sessError || !sessionRow) {
-    return { success: false, error: "Odontogram session not found." }
+    return { success: false, error: t("errors.sessionNotFound") }
   }
 
   if (!isExecutive && sessionRow.practitioner_id !== actor.id) {
     return {
       success: false,
-      error: "Forbidden: You can only link sessions you recorded.",
+      error: t("errors.forbiddenLinkOwnSessionOnly"),
     }
   }
 
@@ -535,7 +621,7 @@ export async function linkOdontogramSessionToAppointmentAction(params: {
     if (!aptRow || aptRow.patient_id !== sessionRow.patient_id) {
       return {
         success: false,
-        error: "Appointment does not match this patient.",
+        error: t("errors.appointmentPatientMismatch"),
       }
     }
   }
@@ -559,6 +645,7 @@ export async function linkOdontogramSessionToAppointmentAction(params: {
 export async function softDeleteAppointmentAction(
   appointmentId: string
 ): Promise<{ success: boolean; error?: string }> {
+  const t = await getTranslations("Appointments")
   const { supabase, actor } = await requireActiveActor()
   const isExecutive = hasExecutiveClinicalAccess(actor)
 
@@ -570,7 +657,7 @@ export async function softDeleteAppointmentAction(
     .single()
 
   if (fetchError || !existing) {
-    return { success: false, error: "Appointment not found." }
+    return { success: false, error: t("errors.appointmentNotFound") }
   }
 
   if (!isExecutive && existing.practitioner_id !== actor.id) {
@@ -591,8 +678,7 @@ export async function softDeleteAppointmentAction(
     )
     return {
       success: false,
-      error:
-        "Forbidden: Only the owning practitioner or admin can remove this appointment.",
+      error: t("errors.forbiddenDeleteOwnOnly"),
     }
   }
 

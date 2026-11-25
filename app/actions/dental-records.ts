@@ -8,6 +8,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { getTranslations } from "next-intl/server"
 import { dentalRecordUpsertSchema } from "@/lib/schemas/dental"
 import {
   requireActiveActor,
@@ -91,6 +92,8 @@ function hydrateConsentRow(row: DentalInformedConsent): DentalInformedConsent {
 export async function getDentalRecordByPatientAction(
   patientId: string
 ): Promise<DentalActionResult<DentalRecord | null>> {
+  const t = await getTranslations("DentalRecords")
+
   let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
   let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
 
@@ -101,7 +104,7 @@ export async function getDentalRecordByPatientAction(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unauthorized",
+      error: err instanceof Error ? err.message : t("errors.unauthorized"),
     }
   }
 
@@ -135,7 +138,9 @@ export async function getDentalRecordByPatientAction(
   }
 
   const domain =
-    record.specialty === "ORTHODONTICS" ? "ORTHODONTICS_SUITE" : "DENTAL_SUITE"
+    String(record.specialty ?? "").toUpperCase() === "ORTHODONTICS"
+      ? "ORTHODONTICS_SUITE"
+      : "DENTAL_SUITE"
 
   const scope = resolveCrudScope(actor, domain, {
     ownerPractitionerId: record.practitioner_id,
@@ -146,7 +151,7 @@ export async function getDentalRecordByPatientAction(
   if (!scope.canView) {
     return {
       success: false,
-      error: "Forbidden: insufficient access to patient dental record",
+      error: t("errors.forbiddenView"),
     }
   }
 
@@ -225,6 +230,8 @@ export async function getDentalRecordByPatientAction(
 export async function upsertDentalRecordAction(
   input: unknown
 ): Promise<DentalActionResult<DentalRecord>> {
+  const t = await getTranslations("DentalRecords")
+
   const parsed = dentalRecordUpsertSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -235,7 +242,9 @@ export async function upsertDentalRecordAction(
 
   const values = parsed.data
   const domain =
-    values.specialty === "ORTHODONTICS" ? "ORTHODONTICS_SUITE" : "DENTAL_SUITE"
+    String(values.specialty ?? "").toUpperCase() === "ORTHODONTICS"
+      ? "ORTHODONTICS_SUITE"
+      : "DENTAL_SUITE"
 
   let supabase: Awaited<ReturnType<typeof requireDomainOperation>>["supabase"]
   let actor: Awaited<ReturnType<typeof requireDomainOperation>>["actor"]
@@ -247,7 +256,7 @@ export async function upsertDentalRecordAction(
       values.id ? "update" : "create",
       {
         ownerPractitionerId: null,
-        isAssignedToPatient: true,
+        isAssignedToPatient: false,
         recordSpecialty: values.specialty,
       }
     )
@@ -265,7 +274,7 @@ export async function upsertDentalRecordAction(
         .maybeSingle()
 
       if (!existingRow) {
-        return { success: false, error: "Dental record not found" }
+        return { success: false, error: t("errors.recordNotFound") }
       }
       existingPractitionerId = existingRow.practitioner_id
     }
@@ -291,14 +300,13 @@ export async function upsertDentalRecordAction(
     if (!allowed) {
       return {
         success: false,
-        error:
-          "Forbidden: insufficient dental/orthodontic permissions to save expedient",
+        error: t("errors.forbiddenSave"),
       }
     }
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unauthorized",
+      error: err instanceof Error ? err.message : t("errors.unauthorized"),
     }
   }
 
@@ -343,7 +351,7 @@ export async function upsertDentalRecordAction(
   if (dbError || !data) {
     return {
       success: false,
-      error: dbError?.message ?? "Failed to save dental record",
+      error: dbError?.message ?? t("errors.saveFailed"),
     }
   }
 
@@ -378,6 +386,8 @@ export async function upsertOrthodonticSubAnalysesAction(
     vtoPlanning?: Omit<DentalVtoPlanning, "dental_record_id"> | null
   }
 ): Promise<DentalActionResult<void>> {
+  const t = await getTranslations("DentalRecords")
+
   let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
   let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
 
@@ -388,7 +398,7 @@ export async function upsertOrthodonticSubAnalysesAction(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unauthorized",
+      error: err instanceof Error ? err.message : t("errors.unauthorized"),
     }
   }
 
@@ -400,7 +410,7 @@ export async function upsertOrthodonticSubAnalysesAction(
     .single()
 
   if (parentError || !parent) {
-    return { success: false, error: "Dental record not found" }
+    return { success: false, error: t("errors.recordNotFound") }
   }
 
   const isExecutive = hasExecutiveClinicalAccess(actor)
@@ -416,7 +426,9 @@ export async function upsertOrthodonticSubAnalysesAction(
   }
 
   const domain =
-    parent.specialty === "ORTHODONTICS" ? "ORTHODONTICS_SUITE" : "DENTAL_SUITE"
+    String(parent.specialty ?? "").toUpperCase() === "ORTHODONTICS"
+      ? "ORTHODONTICS_SUITE"
+      : "DENTAL_SUITE"
 
   const scope = resolveCrudScope(actor, domain, {
     ownerPractitionerId: parent.practitioner_id,
@@ -427,8 +439,7 @@ export async function upsertOrthodonticSubAnalysesAction(
   if (!scope.canUpdate) {
     return {
       success: false,
-      error:
-        "Forbidden: only the assigned specialist or executive clinical staff may update analyses",
+      error: t("errors.forbiddenSubAnalyses"),
     }
   }
 
@@ -525,6 +536,8 @@ export async function upsertOrthodonticSubAnalysesAction(
 export async function getPatientIdentificationAction(
   patientId: string
 ): Promise<DentalActionResult<PatientIdentitySummary | null>> {
+  const t = await getTranslations("DentalRecords")
+
   let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
   let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
 
@@ -535,7 +548,7 @@ export async function getPatientIdentificationAction(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unauthorized",
+      error: err instanceof Error ? err.message : t("errors.unauthorized"),
     }
   }
 
@@ -553,12 +566,13 @@ export async function getPatientIdentificationAction(
 
   const scope = resolveCrudScope(actor, "PATIENTS", {
     isAssignedToPatient,
+    recordSpecialty: "DENTISTRY",
   })
 
   if (!scope.canView) {
     return {
       success: false,
-      error: "Forbidden: insufficient access to patient identity",
+      error: t("errors.forbiddenPatientIdentity"),
     }
   }
 

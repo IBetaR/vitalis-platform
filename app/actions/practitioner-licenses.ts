@@ -8,6 +8,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { getTranslations } from "next-intl/server"
 import {
   AUDIT_ACTIONS,
   isSystemAdminActor,
@@ -57,6 +58,7 @@ async function authorizeLicenseOperation(
   operation: "view" | "create" | "update" | "delete",
   targetRecordId?: string | null
 ) {
+  const t = await getTranslations("PractitionerLicenses")
   const { supabase, actor } = await requireActiveActor()
   const isExecutive = hasExecutiveClinicalAccess(actor)
   const isAdmin = isSystemAdminActor(actor)
@@ -65,9 +67,9 @@ async function authorizeLicenseOperation(
   })
 
   const allowed =
-    (operation === "view" && scope.canView) ||
-    (operation === "create" && scope.canCreate) ||
-    (operation === "update" && scope.canUpdate) ||
+    (operation === "view" && (scope.canView || isExecutive)) ||
+    (operation === "create" && (scope.canCreate || isExecutive)) ||
+    (operation === "update" && (scope.canUpdate || isExecutive)) ||
     (operation === "delete" && scope.canDelete && isAdmin)
 
   if (!allowed) {
@@ -89,12 +91,10 @@ async function authorizeLicenseOperation(
       actor.ip_address
     )
 
-    throw new Error(
-      `Forbidden: You do not have ${operation} permissions for licenses of this user.`
-    )
+    throw new Error(t("errors.forbiddenOperation", { operation }))
   }
 
-  return { supabase, actor, isExecutive, isAdmin }
+  return { supabase, actor, isExecutive, isAdmin, t }
 }
 
 export async function getLicensesByPractitionerServer(
@@ -120,7 +120,7 @@ export async function getLicensesByPractitionerServer(
 export async function createPractitionerLicenseAction(
   input: CreateLicenseInput
 ) {
-  const { supabase, actor, isExecutive } = await authorizeLicenseOperation(
+  const { supabase, actor, isExecutive, t } = await authorizeLicenseOperation(
     input.practitioner_id,
     "create"
   )
@@ -129,7 +129,7 @@ export async function createPractitionerLicenseAction(
   const expirationDate = normalizeOptionalText(input.expiration_date)
 
   if (issuedDate && expirationDate && expirationDate < issuedDate) {
-    throw new Error("Expiration date cannot be earlier than issued date.")
+    throw new Error(t("errors.invalidDateRange"))
   }
 
   const countryCode = normalizeCountryCode(input.country_code)
@@ -168,7 +168,7 @@ export async function createPractitionerLicenseAction(
 
   if (error) {
     console.error("Error creating practitioner license:", error.message)
-    throw new Error(`Failed to save credential: ${error.message}`)
+    throw new Error(t("errors.saveFailed", { message: error.message }))
   }
 
   if (isExecutive && resolvedStatus !== "PENDING_VERIFICATION" && created?.id) {
@@ -202,7 +202,7 @@ export async function updatePractitionerLicenseAction(
   practitionerId: string,
   input: Partial<CreateLicenseInput>
 ) {
-  const { supabase } = await authorizeLicenseOperation(
+  const { supabase, t } = await authorizeLicenseOperation(
     practitionerId,
     "update",
     licenseId
@@ -218,7 +218,7 @@ export async function updatePractitionerLicenseAction(
       : undefined
 
   if (issuedDate && expirationDate && expirationDate < issuedDate) {
-    throw new Error("Expiration date cannot be earlier than issued date.")
+    throw new Error(t("errors.invalidDateRange"))
   }
 
   const updatePayload: Record<string, unknown> = {
@@ -281,7 +281,7 @@ export async function updatePractitionerLicenseAction(
 
   if (error) {
     console.error("Error updating practitioner license:", error.message)
-    throw new Error(`Failed to update credential: ${error.message}`)
+    throw new Error(t("errors.updateFailed", { message: error.message }))
   }
 
   revalidatePath(`/dashboard/users/${practitionerId}`)
@@ -300,7 +300,7 @@ export async function verifyPractitionerLicenseStatusAction(
     metadata?: Record<string, unknown>
   }
 ) {
-  const { supabase, actor, isExecutive } = await authorizeLicenseOperation(
+  const { supabase, actor, isExecutive, t } = await authorizeLicenseOperation(
     practitionerId,
     "update",
     licenseId
@@ -325,9 +325,7 @@ export async function verifyPractitionerLicenseStatusAction(
       actor.ip_address
     )
 
-    throw new Error(
-      "Forbidden: Only SYSTEM_ADMIN, CLINICAL_DIRECTOR, or department heads can verify license status."
-    )
+    throw new Error(t("errors.forbiddenVerify"))
   }
 
   const now = new Date().toISOString()
@@ -369,7 +367,7 @@ export async function verifyPractitionerLicenseStatusAction(
 
   if (error) {
     console.error("Error updating license verification status:", error.message)
-    throw new Error(`Failed to update verification status: ${error.message}`)
+    throw new Error(t("errors.verifyFailed", { message: error.message }))
   }
 
   await logAuditEvent(
@@ -400,7 +398,7 @@ export async function softDeletePractitionerLicenseAction(
   practitionerId: string,
   reason?: string | null
 ) {
-  const { supabase, actor } = await authorizeLicenseOperation(
+  const { supabase, actor, t } = await authorizeLicenseOperation(
     practitionerId,
     "update",
     licenseId
@@ -415,7 +413,7 @@ export async function softDeletePractitionerLicenseAction(
 
   if (error) {
     console.error("Error soft-deleting license:", error.message)
-    throw new Error(`Failed to archive credential: ${error.message}`)
+    throw new Error(t("errors.archiveFailed", { message: error.message }))
   }
 
   revalidatePath(`/dashboard/users/${practitionerId}`)
@@ -427,7 +425,7 @@ export async function deletePractitionerLicenseAction(
   licenseId: string,
   practitionerId: string
 ) {
-  const { supabase, actor } = await authorizeLicenseOperation(
+  const { supabase, actor, t } = await authorizeLicenseOperation(
     practitionerId,
     "delete",
     licenseId
@@ -441,7 +439,7 @@ export async function deletePractitionerLicenseAction(
 
   if (error) {
     console.error("Error deleting license:", error.message)
-    throw new Error(`Failed to delete credential: ${error.message}`)
+    throw new Error(t("errors.deleteFailed", { message: error.message }))
   }
 
   await logAuditEvent(

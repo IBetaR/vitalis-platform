@@ -338,10 +338,20 @@
       "description": "Trazabilidad inmutable de accesos clínicos, permisos de roles y eventos de seguridad institucional."
     },
     "kpis": {
+      "assignedPatients": "Pacientes Asignados",
       "activePatients": "Pacientes Activos",
-      "clinicalSessions": "Sesiones Este Mes",
-      "monthlyRevenue": "Ingresos Mensuales",
-      "pendingReports": "Informes Pendientes"
+      "activePatientsBadge": "{count} activos",
+      "psychologyReports": "Informes F.P.V.",
+      "clinicalRecords": "Historias Clínicas",
+      "finalizedBadge": "{count} finalizados",
+      "dentalBadge": "{count} odontológicos",
+      "upcomingSessions": "Próximas Sesiones",
+      "upcomingAppointments": "Próximas Citas",
+      "scheduledBadge": "Programadas",
+      "unpaidBadge": "{count} por cobrar",
+      "monthlyIncome": "Ingreso Cobrado del Mes",
+      "receivablesBadge": "{amount} pendiente",
+      "currenciesCount": "{count, plural, one {# moneda} other {# monedas}}"
     },
     "sections": {
       "financial_liquidity": "Liquidez y Estado Financiero",
@@ -724,7 +734,7 @@
       "COMPLETED": "Completada",
       "DISCHARGED": "Alta Clínica"
     },
-   "reportStatuses": {
+    "reportStatuses": {
       "DRAFT": "Borrador",
       "FINALIZED": "Finalizado",
       "SIGNED": "Firmado",
@@ -1262,6 +1272,17 @@
       "PEDIATRICS": "Pediatría",
       "NEURODEVELOPMENT": "Neurodesarrollo",
       "PHYSIOTHERAPY": "Fisioterapia y Rehabilitación"
+    },
+    "errors": {
+      "unauthorized": "No autorizado",
+      "forbiddenCreate": "Acceso denegado: solo los administradores del sistema o directores clínicos pueden crear nuevos usuarios.",
+      "forbiddenUpdate": "Acceso denegado: solo puede actualizar su propio perfil.",
+      "authCreateFailed": "No se pudo crear el usuario en autenticación",
+      "profileCreateFailed": "No se pudo crear el perfil del usuario: {message}",
+      "specialtiesSaveFailed": "Perfil guardado, pero falló el guardado de especialidades: {message}",
+      "createFailed": "No se pudo crear el usuario",
+      "updateFailed": "No se pudo actualizar el usuario: {message}",
+      "unknownError": "Error desconocido"
     }
   },
   "UserMenu": {
@@ -1474,6 +1495,62 @@
       "filteredDescription": "Ninguna sesión coincide con los criterios de búsqueda o filtros actuales.",
       "clearFilters": "Limpiar Filtros",
       "scheduleAction": "Programar Primera Cita"
+    },
+    "errors": {
+      "invalidDetails": "Los datos de la cita proporcionados no son válidos.",
+      "invalidUpdate": "Los datos de actualización no son válidos.",
+      "patientNotAssigned": "Acceso denegado: el paciente no está asignado a su práctica.",
+      "patientNotFound": "No se encontró el registro del paciente.",
+      "invalidDateTime": "La fecha u hora programada no es válida.",
+      "appointmentNotFound": "No se encontró la cita.",
+      "forbiddenUpdateOwnOnly": "Acceso denegado: solo puede actualizar sus propias citas.",
+      "forbiddenDeleteOwnOnly": "Acceso denegado: solo el profesional responsable o un administrador puede eliminar esta cita.",
+      "forbiddenLinkOwnSessionOnly": "Acceso denegado: solo puede vincular sesiones registradas por usted.",
+      "sessionNotFound": "No se encontró la sesión de odontograma.",
+      "appointmentPatientMismatch": "La cita no corresponde a este paciente.",
+      "patientOverlap": "Este paciente ya tiene una cita programada en esta fecha y hora con otra sesión en la plataforma.",
+      "practitionerOverlap": "Usted ya tiene una cita programada en ese horario.",
+      "patientStatusOnly": "Los pacientes solo pueden confirmar o cancelar sus propias citas.",
+      "patientImmutableFields": "Los pacientes no pueden modificar el horario, el precio ni el profesional de la cita.",
+      "saveFailed": "No se pudo guardar la cita."
+    }
+  },
+  "DentalRecords": {
+    "errors": {
+      "unauthorized": "No autorizado",
+      "recordNotFound": "No se encontró el expediente odontológico",
+      "forbiddenView": "Acceso denegado: permisos insuficientes para ver el expediente odontológico del paciente",
+      "forbiddenSave": "Acceso denegado: permisos odontológicos u ortodónticos insuficientes para guardar el expediente",
+      "forbiddenSubAnalyses": "Acceso denegado: solo el especialista asignado o el personal clínico ejecutivo pueden actualizar los análisis",
+      "forbiddenPatientIdentity": "Acceso denegado: permisos insuficientes para ver la identidad del paciente",
+      "saveFailed": "No se pudo guardar el expediente odontológico"
+    }
+  },
+  "PractitionerLicenses": {
+    "errors": {
+      "forbiddenOperation": "Acceso denegado: no tiene permisos de {operation} para las licencias de este usuario.",
+      "forbiddenVerify": "Acceso denegado: solo SYSTEM_ADMIN, CLINICAL_DIRECTOR o jefes de departamento pueden verificar el estado de la licencia.",
+      "invalidDateRange": "La fecha de vencimiento no puede ser anterior a la fecha de emisión.",
+      "saveFailed": "No se pudo guardar la credencial: {message}",
+      "updateFailed": "No se pudo actualizar la credencial: {message}",
+      "verifyFailed": "No se pudo actualizar el estado de verificación: {message}",
+      "archiveFailed": "No se pudo archivar la credencial: {message}",
+      "deleteFailed": "No se pudo eliminar la credencial: {message}"
+    }
+  },
+  "Psychology": {
+    "errors": {
+      "invalidRecordPayload": "Los datos del expediente psicológico no son válidos.",
+      "invalidReportPayload": "Los datos del informe psicológico no son válidos.",
+      "forbiddenSpecialty": "Acceso denegado: se requiere especialidad en psicología o rol ejecutivo.",
+      "forbiddenSaveRecord": "Acceso denegado: no tiene permiso para guardar expedientes psicológicos.",
+      "forbiddenSaveReport": "Acceso denegado: no tiene permiso para crear o actualizar informes psicológicos.",
+      "recordOrPatientNotFound": "No se encontró el expediente psicológico o el paciente.",
+      "updateRecordFailed": "No se pudo actualizar el expediente psicológico: {message}",
+      "createRecordFailed": "No se pudo crear el expediente psicológico: {message}",
+      "updateReportFailed": "No se pudo actualizar el informe psicológico: {message}",
+      "createReportFailed": "No se pudo crear el informe psicológico: {message}",
+      "unknownError": "Error desconocido"
     }
   },
   "NotFound": {
