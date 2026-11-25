@@ -164,7 +164,9 @@ export default async function DashboardPage() {
   if (isPatientOrClient) {
     return (
       <div className="flex flex-col pb-10">
-        <UnauthorizedAlert />
+        <Suspense fallback={null}>
+          <UnauthorizedAlert />
+        </Suspense>
         <Suspense fallback={<SpecialistDashboardSkeleton />}>
           <PatientWorkspaceStream currentUser={currentUser} />
         </Suspense>
@@ -190,7 +192,9 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col pb-10">
-      <UnauthorizedAlert />
+      <Suspense fallback={null}>
+        <UnauthorizedAlert />
+      </Suspense>
       <Suspense
         fallback={
           usePsychologySkeleton ? (
