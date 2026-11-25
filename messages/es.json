@@ -94,6 +94,59 @@
       "empty": "Aún no se emitieron facturas.",
       "defaultConcept": "Prestación clínica",
       "subtitle": "{concept} · {practitionerName}"
+    },
+    "consents": {
+      "title": "Consentimientos Informados ({count})",
+      "pendingBanner": "{count} pendiente(s) de tu firma",
+      "empty": "Aún no tienes consentimientos informados emitidos.",
+      "reviewAndSignButton": "Revisar y Firmar",
+      "copyHash": "Copiar SHA-256",
+      "copiedHash": "Copiado",
+      "revokeButton": "Revocar",
+      "recommendationsLabel": "Recomendaciones",
+      "indicationsLabel": "Indicaciones",
+      "signedByGuardianLabel": "Firmado por representante legal",
+      "revokedAtLabel": "Revocado el {date}",
+      "reviewDialogTitle": "Revisar y Firmar Consentimiento Informado",
+      "reviewDialogDescription": "Lee atentamente la información clínica antes de aprobar, firmar o rechazar el consentimiento.",
+      "practitionerLabel": "Profesional",
+      "locationLabel": "Lugar de Atención",
+      "signerCapacityLabel": "Firmando en carácter de",
+      "capacityPatient": "Paciente",
+      "capacityGuardian": "Representante Legal / Tutor",
+      "guardianNameLabel": "Nombre del Tutor",
+      "guardianIdLabel": "DNI / ID del Tutor",
+      "guardianRelationLabel": "Vínculo",
+      "guardianRelationPlaceholder": "ej. Madre, Padre, Tutor",
+      "typedNameLabel": "Escribe tu nombre legal completo para firmar",
+      "typedNamePlaceholder": "Nombre y apellido completo",
+      "documentConfirmationLabel": "Confirmar N° de Documento / DNI",
+      "documentConfirmationPlaceholder": "DNI / Cédula / Pasaporte",
+      "optionalNoteLabel": "Nota u observación opcional",
+      "optionalNotePlaceholder": "Agrega cualquier consulta o motivo si rechazas...",
+      "legalAttestationCheckbox": "Declaro haber leído y comprendido el diagnóstico, los riesgos, alternativas y resultados esperados, y otorgo mi consentimiento informado voluntariamente.",
+      "declineButton": "Rechazar Consentimiento",
+      "approveAndSignButton": "Aprobar y Firmar",
+      "signingButton": "Firmando...",
+      "revokeDialogTitle": "Revocar Consentimiento Informado",
+      "revokeDialogDescription": "Tienes derecho a retirar tu consentimiento en cualquier momento. El registro firmado original se conserva para auditoría legal.",
+      "revokeReasonLabel": "Motivo de revocación",
+      "revokeReasonPlaceholder": "Indica brevemente el motivo de la revocación...",
+      "cancelButton": "Cancelar",
+      "confirmRevokeButton": "Confirmar Revocación",
+      "revokingButton": "Revocando...",
+      "signedSuccess": "Consentimiento informado firmado y sellado con SHA-256.",
+      "declinedSuccess": "Consentimiento informado rechazado y registrado.",
+      "revokedSuccess": "Consentimiento informado revocado.",
+      "actionError": "No se pudo procesar la respuesta al consentimiento.",
+      "status": {
+        "DRAFT": "BORRADOR",
+        "PENDING_PATIENT_SIGNATURE": "PENDIENTE DE FIRMA",
+        "SIGNED": "FIRMADO",
+        "DECLINED": "RECHAZADO",
+        "REVOKED": "REVOCADO",
+        "EXPIRED": "VENCIDO"
+      }
     }
   },
   "ProfileSelector": {
@@ -302,11 +355,13 @@
       "subtitle": "Historial cronológico de registros clínicos, pacientes asignados y movimientos de pago.",
       "empty": "No hay actividad reciente con este filtro.",
       "viewRecord": "Ver registro",
+      "openItem": "Abrir",
       "clinicalNote": "Registro de sesión clínica",
       "patientAssigned": "Paciente asignado",
       "filters": {
         "all": "Todo",
         "clinical": "Clínica",
+        "appointments": "Citas",
         "patients": "Pacientes",
         "payments": "Pagos"
       },
@@ -315,6 +370,12 @@
         "patients": "Paciente",
         "payments": "Pago"
       }
+    },
+    "specialistSection": {
+      "dentalSuiteBadge": "Suite Odontológica",
+      "dentalRecordsTitle": "Historias Odontológicas ({count})",
+      "openDentalChart": "Abrir Ficha Odontológica",
+      "fdiTeethNote": "FDI [{teeth}]"
     },
     "psychologySection": {
       "suiteBadge": "PSYCHOLOGY_SUITE · F.P.V.",
@@ -336,6 +397,11 @@
     "auditsSection": {
       "title": "Registros de Auditoría del Sistema",
       "description": "Trazabilidad inmutable de accesos clínicos, permisos de roles y eventos de seguridad institucional."
+    },
+    "unauthorizedAlert": {
+      "title": "Acceso Restringido",
+      "description": "No tienes los permisos necesarios para acceder a esa sección.",
+      "dismissAriaLabel": "Cerrar aviso de acceso restringido"
     },
     "kpis": {
       "assignedPatients": "Pacientes Asignados",

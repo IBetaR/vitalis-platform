@@ -94,6 +94,59 @@
       "empty": "No invoices issued yet.",
       "defaultConcept": "Clinical service",
       "subtitle": "{concept} · {practitionerName}"
+    },
+    "consents": {
+      "title": "Informed Consents ({count})",
+      "pendingBanner": "{count} awaiting your signature",
+      "empty": "No informed consents issued yet.",
+      "reviewAndSignButton": "Review & Sign",
+      "copyHash": "Copy SHA-256",
+      "copiedHash": "Copied",
+      "revokeButton": "Revoke",
+      "recommendationsLabel": "Recommendations",
+      "indicationsLabel": "Indications",
+      "signedByGuardianLabel": "Signed by legal guardian",
+      "revokedAtLabel": "Revoked on {date}",
+      "reviewDialogTitle": "Review & Sign Informed Consent",
+      "reviewDialogDescription": "Please carefully read the clinical disclosure below before signing or declining.",
+      "practitionerLabel": "Practitioner",
+      "locationLabel": "Treatment Location",
+      "signerCapacityLabel": "Signing as",
+      "capacityPatient": "Patient",
+      "capacityGuardian": "Legal Guardian",
+      "guardianNameLabel": "Guardian Full Name",
+      "guardianIdLabel": "Guardian ID / DNI",
+      "guardianRelationLabel": "Relationship",
+      "guardianRelationPlaceholder": "e.g. Mother, Father, Tutor",
+      "typedNameLabel": "Type your full legal name to sign",
+      "typedNamePlaceholder": "Full legal name",
+      "documentConfirmationLabel": "Confirm ID / Document Number",
+      "documentConfirmationPlaceholder": "DNI / ID / Passport",
+      "optionalNoteLabel": "Optional note or questions",
+      "optionalNotePlaceholder": "Add any observation or reason if declining...",
+      "legalAttestationCheckbox": "I confirm that I have read and understood the diagnosis, risks, alternatives, and expected outcomes, and I voluntarily grant my informed consent.",
+      "declineButton": "Decline Consent",
+      "approveAndSignButton": "Approve & Sign",
+      "signingButton": "Signing...",
+      "revokeDialogTitle": "Revoke Informed Consent",
+      "revokeDialogDescription": "You have the right to withdraw your consent at any time. The original signed record remains preserved for legal audit.",
+      "revokeReasonLabel": "Reason for revocation",
+      "revokeReasonPlaceholder": "Briefly explain why you are revoking consent...",
+      "cancelButton": "Cancel",
+      "confirmRevokeButton": "Confirm Revocation",
+      "revokingButton": "Revoking...",
+      "signedSuccess": "Informed consent signed and sealed with SHA-256.",
+      "declinedSuccess": "Informed consent declined and recorded.",
+      "revokedSuccess": "Informed consent revoked.",
+      "actionError": "Could not process informed consent response.",
+      "status": {
+        "DRAFT": "DRAFT",
+        "PENDING_PATIENT_SIGNATURE": "PENDING SIGNATURE",
+        "SIGNED": "SIGNED",
+        "DECLINED": "DECLINED",
+        "REVOKED": "REVOKED",
+        "EXPIRED": "EXPIRED"
+      }
     }
   },
   "ProfileSelector": {
@@ -302,11 +355,13 @@
       "subtitle": "Chronological feed of clinical records, assigned patients, and payment movements.",
       "empty": "No recent activity matches this filter.",
       "viewRecord": "Open record",
+      "openItem": "Open",
       "clinicalNote": "Clinical session record",
       "patientAssigned": "Assigned patient record",
       "filters": {
         "all": "All",
         "clinical": "Clinical",
+        "appointments": "Appointments",
         "patients": "Patients",
         "payments": "Payments"
       },
@@ -315,6 +370,12 @@
         "patients": "Patient",
         "payments": "Payment"
       }
+    },
+    "specialistSection": {
+      "dentalSuiteBadge": "Dental Suite",
+      "dentalRecordsTitle": "Dental Records ({count})",
+      "openDentalChart": "Open Dental Chart",
+      "fdiTeethNote": "FDI [{teeth}]"
     },
     "psychologySection": {
       "suiteBadge": "PSYCHOLOGY_SUITE · F.P.V.",
@@ -336,6 +397,11 @@
     "auditsSection": {
       "title": "System Audit Logs",
       "description": "Immutable traceability of clinical access, role permissions, and institutional security events."
+    },
+    "unauthorizedAlert": {
+      "title": "Access Restricted",
+      "description": "You do not have the required permissions to access that section.",
+      "dismissAriaLabel": "Dismiss access restricted notice"
     },
     "kpis": {
       "assignedPatients": "Assigned Patients",
