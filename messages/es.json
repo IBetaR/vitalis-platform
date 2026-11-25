@@ -351,7 +351,15 @@
       "unpaidBadge": "{count} por cobrar",
       "monthlyIncome": "Ingreso Cobrado del Mes",
       "receivablesBadge": "{amount} pendiente",
-      "currenciesCount": "{count, plural, one {# moneda} other {# monedas}}"
+      "currenciesCount": "{count, plural, one {# moneda} other {# monedas}}",
+      "totalActivePatients": "Pacientes Activos Totales",
+      "myAssignedPatients": "Mis Pacientes Asignados",
+      "psychologyRecordsLabel": "Informes y Registros Psicológicos",
+      "clinicalDentalRecordsLabel": "Registros Clínicos y Odontológicos",
+      "dentalRecordsBadge": "{count} odontológicos",
+      "monthlyPaidIncome": "Ingresos Mensuales Pagados",
+      "pendingAmountBadge": "{amount} pendientes",
+      "upToDateBadge": "Al día"
     },
     "sections": {
       "financial_liquidity": "Liquidez y Estado Financiero",
@@ -1527,6 +1535,24 @@
     }
   },
   "PractitionerLicenses": {
+    "status": {
+      "VERIFIED": "Verificada",
+      "PENDING_VERIFICATION": "Pendiente de verificación",
+      "REJECTED": "Rechazada",
+      "EXPIRED": "Vencida",
+      "REVOKED": "Revocada"
+    },
+    "externalStatus": {
+      "MANUAL": "Revisión manual",
+      "VERIFIED_API": "Verificada por registro",
+      "UNVERIFIED": "Sin verificar",
+      "FAILED": "Verificación fallida"
+    },
+    "labels": {
+      "noLicenses": "No hay credenciales activas registradas",
+      "expiredBadge": "Vencida",
+      "primaryCredential": "Credencial principal"
+    },
     "errors": {
       "forbiddenOperation": "Acceso denegado: no tiene permisos de {operation} para las licencias de este usuario.",
       "forbiddenVerify": "Acceso denegado: solo SYSTEM_ADMIN, CLINICAL_DIRECTOR o jefes de departamento pueden verificar el estado de la licencia.",
@@ -1541,6 +1567,7 @@
   "Psychology": {
     "errors": {
       "invalidRecordPayload": "Los datos del expediente psicológico no son válidos.",
+      "accessDeniedSpecialty": "Acceso denegado: se requiere especialidad en psicología",
       "invalidReportPayload": "Los datos del informe psicológico no son válidos.",
       "forbiddenSpecialty": "Acceso denegado: se requiere especialidad en psicología o rol ejecutivo.",
       "forbiddenSaveRecord": "Acceso denegado: no tiene permiso para guardar expedientes psicológicos.",

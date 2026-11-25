@@ -351,7 +351,15 @@
       "unpaidBadge": "{count} unpaid",
       "monthlyIncome": "Monthly Paid Income",
       "receivablesBadge": "{amount} pending",
-      "currenciesCount": "{count, plural, one {# currency} other {# currencies}}"
+      "currenciesCount": "{count, plural, one {# currency} other {# currencies}}",
+      "totalActivePatients": "Total Active Patients",
+      "myAssignedPatients": "My Assigned Patients",
+      "psychologyRecordsLabel": "Psychology Reports & Records",
+      "clinicalDentalRecordsLabel": "Clinical & Dental Records",
+      "dentalRecordsBadge": "{count} dental",
+      "monthlyPaidIncome": "Monthly Paid Income",
+      "pendingAmountBadge": "{amount} pending",
+      "upToDateBadge": "Up to date"
     },
     "sections": {
       "financial_liquidity": "Liquidity & Financial Status",
@@ -1527,6 +1535,24 @@
     }
   },
   "PractitionerLicenses": {
+    "status": {
+      "VERIFIED": "Verified",
+      "PENDING_VERIFICATION": "Pending Verification",
+      "REJECTED": "Rejected",
+      "EXPIRED": "Expired",
+      "REVOKED": "Revoked"
+    },
+    "externalStatus": {
+      "MANUAL": "Manual Review",
+      "VERIFIED_API": "Verified via Registry",
+      "UNVERIFIED": "Unverified",
+      "FAILED": "Verification Failed"
+    },
+    "labels": {
+      "noLicenses": "No active credentials registered",
+      "expiredBadge": "Expired",
+      "primaryCredential": "Primary Credential"
+    },
     "errors": {
       "forbiddenOperation": "Forbidden: You do not have {operation} permissions for licenses of this user.",
       "forbiddenVerify": "Forbidden: Only SYSTEM_ADMIN, CLINICAL_DIRECTOR, or department heads can verify license status.",
@@ -1541,6 +1567,7 @@
   "Psychology": {
     "errors": {
       "invalidRecordPayload": "Invalid psychology record payload.",
+      "accessDeniedSpecialty": "Access denied: Psychology specialty required",
       "invalidReportPayload": "Invalid psychology report payload.",
       "forbiddenSpecialty": "Forbidden: Psychology specialty or executive role required.",
       "forbiddenSaveRecord": "Forbidden: You do not have permission to save psychology records.",
