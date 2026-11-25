@@ -106,11 +106,71 @@ export const odontogramEntrySchema = z.object({
   notes: z.string().trim().max(255).optional().nullable(),
 })
 
-/** Zod schema for saving a dental session, odontogram snapshot, and optional billing. */
+/** Zod schema for a billing adjustment (referral, family/friends, courtesy voucher, or pro-bono donation). */
+export const dentalBillingAdjustmentSchema = z.object({
+  id: z.string().trim().max(80).optional(),
+  discountCodeId: z.uuid().optional().nullable(),
+  code: z.string().trim().max(60).optional().nullable(),
+  voucherReference: z.string().trim().max(80).optional().nullable(),
+  label: z.string().trim().min(1).max(160),
+  adjustmentType: z.enum([
+    "REFERRAL",
+    "FAMILY_GROUP",
+    "FRIENDS",
+    "COURTESY_VOUCHER",
+    "DONATION_PRO_BONO",
+    "PROMOTIONAL",
+    "PARTNER_BENEFIT",
+  ]),
+  discountMode: z.enum(["PERCENTAGE", "FIXED_AMOUNT", "FULL_WAIVER"]),
+  discountValue: z.number().nonnegative().max(10_000_000),
+  reason: z.string().trim().max(300).optional().nullable(),
+})
+
+/** Zod schema for an itemized billable line attached to a dental session. */
+export const dentalSessionBillingItemSchema = z.object({
+  id: z.string().trim().max(80).optional(),
+  source: z
+    .enum([
+      "APPOINTMENT_BASE",
+      "QUOTE_ITEM",
+      "TARIFF",
+      "INVENTORY",
+      "SOFTWARE_FEE",
+      "MATERIAL",
+      "CUSTOM",
+    ])
+    .default("CUSTOM"),
+  quoteItemId: z.uuid().optional().nullable(),
+  tariffId: z.uuid().optional().nullable(),
+  inventoryItemId: z.uuid().optional().nullable(),
+  itemType: z
+    .enum([
+      "CONSUMABLE",
+      "MATERIAL",
+      "SOFTWARE_FEE",
+      "EQUIPMENT_USAGE",
+      "SESSION_OVERHEAD",
+    ])
+    .optional()
+    .nullable(),
+  code: z.string().trim().min(1).max(32),
+  description: z.string().trim().min(1).max(200),
+  toothFdi: fdiToothSchema.optional().nullable(),
+  surface: toothSurfaceSchema.optional().nullable(),
+  quantity: z.number().int().min(1).max(500).default(1),
+  unitPrice: z.number().nonnegative().max(10_000_000),
+  unitCost: z.number().nonnegative().max(10_000_000).optional().default(0),
+  coveragePct: z.number().min(0).max(100).optional(),
+})
+
+/** Zod schema for saving a dental session, odontogram snapshot, linked appointment & itemized billing. */
 export const saveDentalSessionSchema = z.object({
   dentalRecordId: z.uuid(),
   patientId: z.uuid(),
+  practiceId: z.uuid().optional().nullable(),
   appointmentId: z.uuid().optional().nullable(),
+  quoteId: z.uuid().optional().nullable(),
   specialty: z.enum(["DENTISTRY", "ORTHODONTICS"]).default("DENTISTRY"),
   dentitionType: dentitionTypeSchema.default("PERMANENT"),
   diagnosisSummary: z.string().trim().min(1).max(2000),
@@ -118,6 +178,7 @@ export const saveDentalSessionSchema = z.object({
   entries: z.array(odontogramEntrySchema).default([]),
   billing: z
     .object({
+      appointmentBasePrice: z.number().nonnegative().max(10_000_000).optional(),
       price: z.number().nonnegative().max(10_000_000),
       currency: currencyCodeSchema.default("USD"),
       isPaid: z.boolean().default(false),
@@ -126,8 +187,38 @@ export const saveDentalSessionSchema = z.object({
       externalGatewayId: z.string().trim().max(255).optional().nullable(),
       partnerId: z.uuid().optional().nullable(),
       isCorporateBilling: z.boolean().optional(),
+      partnerCoveragePct: z.number().min(0).max(100).optional().default(0),
+      items: z.array(dentalSessionBillingItemSchema).optional().default([]),
+      adjustments: z
+        .array(dentalBillingAdjustmentSchema)
+        .optional()
+        .default([]),
     })
     .optional(),
+})
+
+/** Zod schema for updating billing & payment status on an already-saved dental session and its linked appointment. */
+export const updateDentalSessionBillingSchema = z.object({
+  sessionId: z.uuid(),
+  patientId: z.uuid(),
+  practiceId: z.uuid().optional().nullable(),
+  appointmentId: z.uuid().optional().nullable(),
+  quoteId: z.uuid().optional().nullable(),
+  appointmentBasePrice: z.number().nonnegative().max(10_000_000).default(0),
+  currency: currencyCodeSchema.default("USD"),
+  isPaid: z.boolean().default(false),
+  paymentMethod: paymentMethodTypeSchema.optional().nullable(),
+  partnerId: z.uuid().optional().nullable(),
+  isCorporateBilling: z.boolean().optional().default(false),
+  partnerCoveragePct: z.number().min(0).max(100).optional().default(0),
+  items: z.array(dentalSessionBillingItemSchema).default([]),
+  adjustments: z.array(dentalBillingAdjustmentSchema).optional().default([]),
+})
+
+/** Zod schema for updating quote status (practitioner or owning patient approval). */
+export const updateDentalQuoteStatusSchema = z.object({
+  quoteId: z.uuid(),
+  status: z.enum(["PROPOSED", "APPROVED", "CANCELLED"]),
 })
 
 /** Zod schema validating two-party informed consent signer role. */
@@ -268,18 +359,21 @@ export const revokeDentalConsentSchema = z.object({
   reason: z.string().trim().min(5).max(2000),
 })
 
-/** Zod schema for creating a dental treatment quote with partner coverage splits. */
+/** Zod schema for creating a dental treatment quote with partner coverage splits & adjustments. */
 export const createDentalQuoteSchema = z.object({
   dentalRecordId: z.uuid(),
   patientId: z.uuid(),
+  practiceId: z.uuid().optional().nullable(),
   partnerId: z.uuid().optional().nullable(),
   isCorporateBilling: z.boolean().default(false),
   currency: currencyCodeSchema.default("USD"),
   validUntil: z.string().trim().optional().nullable(),
+  adjustments: z.array(dentalBillingAdjustmentSchema).optional().default([]),
   items: z
     .array(
       z.object({
         tariffId: z.uuid().optional().nullable(),
+        inventoryItemId: z.uuid().optional().nullable(),
         odontogramEntryId: z.uuid().optional().nullable(),
         procedureCode: z.string().trim().min(1).max(48),
         description: z.string().trim().min(1).max(200),

@@ -6,6 +6,10 @@
  */
 
 import type { CurrencyCode, PaymentMethodType } from "@/lib/types/financial"
+import type {
+  BillingAdjustmentEntry,
+  InventoryItemType,
+} from "@/lib/types/practice"
 
 export type { CurrencyCode, PaymentMethodType }
 
@@ -315,12 +319,80 @@ export interface OdontogramEntryInput {
   notes?: string | null
 }
 
-/** Immutable odontogram session snapshot linked to a clinical record. */
+/** Individual billable line item attached to a dental session (procedure, odontogram work, inventory material, or software fee). */
+export interface DentalSessionBillingItem {
+  id?: string
+  source:
+    | "APPOINTMENT_BASE"
+    | "QUOTE_ITEM"
+    | "TARIFF"
+    | "INVENTORY"
+    | "SOFTWARE_FEE"
+    | "MATERIAL"
+    | "CUSTOM"
+  quote_item_id?: string | null
+  tariff_id?: string | null
+  inventory_item_id?: string | null
+  item_type?: InventoryItemType | null
+  code: string
+  description: string
+  tooth_fdi?: number | null
+  surface?: ToothSurface | null
+  quantity: number
+  unit_price: number
+  unit_cost?: number
+  line_total: number
+  coverage_pct?: number
+}
+
+/** Itemized session billing snapshot persisted on `odontogram_sessions.billing_summary`. */
+export interface DentalSessionBillingSummary {
+  practice_id?: string | null
+  practice_name?: string | null
+  appointment_base_price: number
+  items_subtotal: number
+  materials_cost_total?: number
+  software_fee_total?: number
+  gross_total: number
+  discount_total?: number
+  donation_waiver_total?: number
+  net_billable_total?: number
+  is_non_monetary?: boolean
+  adjustments?: BillingAdjustmentEntry[]
+  partner_id?: string | null
+  partner_name?: string | null
+  is_corporate_billing: boolean
+  partner_coverage_pct: number
+  partner_coverage_amount: number
+  patient_copay_amount: number
+  currency: CurrencyCode
+  is_paid: boolean
+  payment_method?: PaymentMethodType | null
+  quote_id?: string | null
+  quote_number?: string | null
+  transaction_id?: string | null
+  line_items: DentalSessionBillingItem[]
+  updated_at?: string
+}
+
+/** Minimal B2B partner / insurance option for dental billing and quotes. */
+export interface DentalBillingPartnerOption {
+  id: string
+  name: string
+  entity_type: string
+  tax_id?: string | null
+}
+
+/** Immutable odontogram session snapshot linked to a clinical record and optional practice/appointment/quote. */
 export interface OdontogramSessionRecord {
   id: string
   dental_record_id: string
   clinical_record_id?: string | null
+  practice_id?: string | null
   appointment_id?: string | null
+  quote_id?: string | null
+  partner_id?: string | null
+  billing_summary?: DentalSessionBillingSummary | null
   patient_id: string
   practitioner_id: string
   session_number: number
@@ -341,9 +413,10 @@ export interface OdontogramSessionDelta {
   current_status?: DentalFindingStatus
 }
 
-/** Line item input for creating a dental treatment quote. */
+/** Line item input / persisted row for a dental treatment quote. */
 export interface DentalQuoteLineInput {
   id?: string
+  quote_id?: string
   tariff_id?: string | null
   odontogram_entry_id?: string | null
   procedure_code: string
@@ -354,14 +427,18 @@ export interface DentalQuoteLineInput {
   unit_price: number
   unit_cost: number
   coverage_pct: number
+  line_total?: number
+  line_partner_share?: number
+  line_patient_share?: number
   status?: DentalQuoteItemStatus
   settled_transaction_id?: string | null
 }
 
-/** Treatment quote with partner coverage and patient copay totals. */
+/** Treatment quote with partner coverage, discounts/vouchers/donations, and patient copay totals. */
 export interface DentalTreatmentQuote {
   id: string
   quote_number: string
+  practice_id?: string | null
   dental_record_id: string
   patient_id: string
   practitioner_id: string
@@ -370,6 +447,10 @@ export interface DentalTreatmentQuote {
   currency: CurrencyCode
   status: DentalQuoteStatus
   gross_amount: number
+  discount_total?: number
+  donation_waiver_total?: number
+  net_amount?: number
+  adjustments?: BillingAdjustmentEntry[]
   partner_coverage_amount: number
   patient_copay_amount: number
   estimated_cost_amount: number
