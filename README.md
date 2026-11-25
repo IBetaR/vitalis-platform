@@ -28,3 +28,4 @@ See [docs/README.md](./docs/README.md) for the complete platform documentation:
 - [Security, RBAC & Compliance](./docs/security-rbac-and-compliance.md)
 - [Clinical Suites (Dental, Two-Party E-Consent, Psychology, Appointments)](./docs/clinical-suites.md)
 - [Financials & B2B Partners](./docs/financial-and-partners.md)
+- [Notifications, Messaging & Integrations (Roadmap)](./docs/notifications-messaging-and-integrations-roadmap.md)

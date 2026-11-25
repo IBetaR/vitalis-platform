@@ -14,6 +14,7 @@ Each document owns a single non-overlapping domain:
 | [Security, RBAC & Compliance](./security-rbac-and-compliance.md) | Defense-in-depth auth (`proxy.ts`, `server-guard.ts`, RLS), 12 roles & 10 domains CRUD matrix, AES-256-GCM encryption, canonical SHA-256 document signing, audit logs, and practitioner licensing/regulatory registries. |
 | [Clinical Suites](./clinical-suites.md) | Dental & Orthodontics suite (FDI odontogram, 6 ortho analyses, tariffs & quotes), Native Two-Party E-Consent (Patient Portal + Chairside Tablet + Guardians), Psychology suite (F.P.V. reports), and Appointments overlap protection. |
 | [Financials & B2B Partners](./financial-and-partners.md) | Multi-currency ledgers, payment methods, idempotent transaction settlement, country-aware fiscal invoicing, atomic partner batch billing, and roadmap integrations. |
+| [Notifications, Messaging & Integrations (Roadmap)](./notifications-messaging-and-integrations-roadmap.md) | Proposal for unified in-platform notifications, encrypted direct messages, transactional email, Google Calendar two-way sync, and WhatsApp Cloud API / AI bot integrations. |
 
 ---
 
