@@ -6,6 +6,7 @@
 
 import "server-only"
 
+import { getTranslations } from "next-intl/server"
 import { createClient } from "@/lib/supabase/server"
 import {
   decryptClinicalData,
@@ -210,7 +211,7 @@ export async function assertPsychologyAccess(
   const [{ data: profile }, { data: specRows }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("role, specialty, is_active")
+      .select("role, specialty, is_active, is_department_head")
       .eq("id", userId)
       .single(),
     supabase
@@ -226,7 +227,10 @@ export async function assertPsychologyAccess(
   const normalizedRole = String(profile.role ?? "")
     .trim()
     .toUpperCase()
-  if (ADMIN_OVERRIDE_ROLES.has(normalizedRole)) {
+  if (
+    ADMIN_OVERRIDE_ROLES.has(normalizedRole) ||
+    Boolean(profile.is_department_head)
+  ) {
     return { allowed: true, role: normalizedRole }
   }
 
@@ -322,9 +326,10 @@ export async function getPatientPsychologyWorkspace(
   patientId: string,
   currentUserId: string
 ): Promise<PsychologyWorkspaceData | null> {
+  const t = await getTranslations("Psychology")
   const access = await assertPsychologyAccess(currentUserId)
   if (!access.allowed) {
-    throw new Error("Access denied: Psychology specialty required")
+    throw new Error(t("errors.accessDeniedSpecialty"))
   }
 
   const supabase = await createClient()
