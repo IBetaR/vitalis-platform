@@ -9,6 +9,7 @@ export type ClinicalDomain =
   | "USERS"
   | "LICENSES"
   | "PATIENTS"
+  | "APPOINTMENTS"
   | "CLINICAL_RECORDS"
   | "PSYCHOLOGY_SUITE"
   | "DENTAL_SUITE"
@@ -60,6 +61,7 @@ const CLINICAL_PRACTITIONER_ROLES = new Set([
   "ODONTOLOGIST",
 ])
 const AUDIT_ONLY_ROLES = new Set(["AUDITOR", "CLIENT_VIEWER"])
+const PATIENT_PORTAL_ROLES = new Set(["PATIENT", "CLIENT_VIEWER"])
 
 function collectSpecialties(
   actor: Pick<ActorContext, "specialty" | "specialties"> & {
@@ -205,6 +207,7 @@ export function resolveCrudScope(
     ownerPractitionerId?: string | null
     isAssignedToPatient?: boolean
     recordSpecialty?: string | null
+    isOwnPatientRecord?: boolean
   }
 ): CrudScope {
   const deny: CrudScope = {
@@ -224,6 +227,7 @@ export function resolveCrudScope(
     Boolean(options?.ownerPractitionerId) &&
     options?.ownerPractitionerId === actor.id
   const isAssigned = Boolean(options?.isAssignedToPatient)
+  const isOwnPatient = Boolean(options?.isOwnPatientRecord)
 
   if (hasExecutiveClinicalAccess(actor)) {
     return {
@@ -233,6 +237,51 @@ export function resolveCrudScope(
       canDelete: role === "SYSTEM_ADMIN",
       isReadOnlyAudit: false,
     }
+  }
+
+  if (domain === "APPOINTMENTS") {
+    if (role === "AUDITOR") {
+      return {
+        canView: true,
+        canCreate: false,
+        canUpdate: false,
+        canDelete: false,
+        isReadOnlyAudit: true,
+      }
+    }
+    if (PATIENT_PORTAL_ROLES.has(role)) {
+      return {
+        canView: isOwnPatient,
+        canCreate: false,
+        canUpdate: isOwnPatient, // DB guard restricts patients to CONFIRMED / CANCELLED only
+        canDelete: false,
+        isReadOnlyAudit: false,
+      }
+    }
+    if (CLINICAL_PRACTITIONER_ROLES.has(role)) {
+      const ownsRow = isOwner || !options?.ownerPractitionerId
+      return {
+        canView: ownsRow,
+        canCreate: isAssigned || ownsRow,
+        canUpdate: ownsRow,
+        canDelete: ownsRow,
+        isReadOnlyAudit: false,
+      }
+    }
+    if (role === "CLINICAL_ASSISTANT") {
+      const allowed =
+        isOwner && matchesAssistantSpecialty(actor, options?.recordSpecialty)
+      return allowed
+        ? {
+            canView: true,
+            canCreate: true,
+            canUpdate: true,
+            canDelete: false,
+            isReadOnlyAudit: false,
+          }
+        : deny
+    }
+    return deny
   }
 
   if (AUDIT_ONLY_ROLES.has(role)) {
@@ -294,13 +343,13 @@ export function resolveCrudScope(
         return deny
       }
 
-      const canMutate = isOwner || isAssigned || !options?.ownerPractitionerId
+      const canAccess = isOwner || isAssigned || !options?.ownerPractitionerId
       return {
-        canView: true,
-        canCreate: canMutate,
-        canUpdate: canMutate,
+        canView: canAccess,
+        canCreate: canAccess,
+        canUpdate: canAccess,
         canDelete: false,
-        isReadOnlyAudit: !canMutate,
+        isReadOnlyAudit: !canAccess,
       }
     }
 

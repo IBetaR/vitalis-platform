@@ -27,6 +27,7 @@ export const AUDIT_ACTIONS = {
   SOFT_DELETE: "SOFT_DELETE",
   HARD_DELETE: "HARD_DELETE",
   FORBIDDEN_ACCESS: "FORBIDDEN_ACCESS",
+  APPOINTMENT_CONFLICT: "APPOINTMENT_CONFLICT",
 } as const
 
 export type AuditActionType = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS]
@@ -172,6 +173,7 @@ export async function requireDomainOperation(
   options?: {
     ownerPractitionerId?: string | null
     isAssignedToPatient?: boolean
+    isOwnPatientRecord?: boolean
     recordSpecialty?: string | null
     targetRecordId?: string | null
     auditDenied?: boolean

@@ -14,7 +14,9 @@ const ALL_DOMAINS: ClinicalDomain[] = [
   "USERS",
   "LICENSES",
   "PATIENTS",
+  "APPOINTMENTS",
   "CLINICAL_RECORDS",
+  "PSYCHOLOGY_SUITE",
   "DENTAL_SUITE",
   "ORTHODONTICS_SUITE",
   "BILLING",
@@ -92,6 +94,7 @@ describe("Multi-Specialty RBAC, Department Head & Assistant Isolation Suite", ()
         true
       )
       expect(resolveCrudScope(canelaHead, "DENTAL_SUITE").canUpdate).toBe(true)
+      expect(resolveCrudScope(canelaHead, "APPOINTMENTS").canUpdate).toBe(true)
       expect(resolveCrudScope(canelaHead, "USERS").canUpdate).toBe(true)
       expect(resolveCrudScope(canelaHead, "USERS").canDelete).toBe(false)
       expect(resolveCrudScope(canelaHead, "CLINICAL_RECORDS").canDelete).toBe(
@@ -205,6 +208,71 @@ describe("Multi-Specialty RBAC, Department Head & Assistant Isolation Suite", ()
         canDelete: false,
         isReadOnlyAudit: true,
       })
+    })
+  })
+
+  describe("Case 3: Appointments practitioner isolation & patient self-service", () => {
+    it("prevents a specialist from viewing or mutating another practitioner's appointments for a shared patient", () => {
+      const canela: ActorContext = {
+        id: "pract-canela",
+        role: "ODONTOLOGIST",
+        specialty: "ODONTOLOGY",
+        is_active: true,
+      }
+
+      // Own appointment with shared patient Ilich
+      expect(
+        resolveCrudScope(canela, "APPOINTMENTS", {
+          ownerPractitionerId: "pract-canela",
+          isAssignedToPatient: true,
+        })
+      ).toEqual({
+        canView: true,
+        canCreate: true,
+        canUpdate: true,
+        canDelete: true,
+        isReadOnlyAudit: false,
+      })
+
+      // Maria Eugenia's psychology appointment for the same shared patient Ilich
+      expect(
+        resolveCrudScope(canela, "APPOINTMENTS", {
+          ownerPractitionerId: "pract-maria-eugenia",
+          isAssignedToPatient: true,
+        })
+      ).toEqual({
+        canView: false,
+        canCreate: true,
+        canUpdate: false,
+        canDelete: false,
+        isReadOnlyAudit: false,
+      })
+    })
+
+    it("allows a PATIENT or CLIENT_VIEWER to view and confirm/cancel only their own appointments", () => {
+      const patientActor: ActorContext = {
+        id: "user-ilich",
+        role: "PATIENT",
+        is_active: true,
+      }
+
+      expect(
+        resolveCrudScope(patientActor, "APPOINTMENTS", {
+          isOwnPatientRecord: true,
+        })
+      ).toEqual({
+        canView: true,
+        canCreate: false,
+        canUpdate: true,
+        canDelete: false,
+        isReadOnlyAudit: false,
+      })
+
+      expect(
+        resolveCrudScope(patientActor, "APPOINTMENTS", {
+          isOwnPatientRecord: false,
+        }).canView
+      ).toBe(false)
     })
   })
 

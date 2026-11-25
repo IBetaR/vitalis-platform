@@ -23,6 +23,10 @@ import {
   deletePractitionerLicenseAction,
   softDeletePractitionerLicenseAction,
 } from "@/app/actions/practitioner-licenses"
+import {
+  createAppointmentAction,
+  updateAppointmentAction,
+} from "@/app/actions/appointments"
 
 vi.mock("@/lib/api/request-ip", () => ({
   getClientIpAddress: vi.fn(),
@@ -40,42 +44,84 @@ const ALL_DOMAINS: ClinicalDomain[] = [
   "USERS",
   "LICENSES",
   "PATIENTS",
+  "APPOINTMENTS",
   "CLINICAL_RECORDS",
+  "PSYCHOLOGY_SUITE",
   "DENTAL_SUITE",
   "ORTHODONTICS_SUITE",
   "BILLING",
   "AUDIT_LOGS",
 ]
 
+const NON_APPOINTMENT_DOMAINS: ClinicalDomain[] = ALL_DOMAINS.filter(
+  (d) => d !== "APPOINTMENTS"
+)
+
 function makeSupabaseMock(tableHandlers: Record<string, any> = {}) {
   const rpc = vi.fn().mockResolvedValue({ data: null, error: null })
 
   const from = vi.fn((table: string) => {
     const handler = tableHandlers[table] ?? {}
-    const chain: any = {
-      select: vi.fn(() => chain),
-      insert: vi.fn(() => chain),
-      update: vi.fn(() => chain),
-      upsert: vi.fn(() => chain),
-      delete: vi.fn(() => chain),
-      eq: vi.fn(() => chain),
-      is: vi.fn(() => chain),
-      in: vi.fn(() => chain),
-      order: vi.fn(() => chain),
-      limit: vi.fn(() => chain),
-      maybeSingle:
-        handler.maybeSingle ??
-        vi.fn().mockResolvedValue({ data: null, error: null }),
-      single:
-        handler.single ??
-        vi.fn().mockResolvedValue({ data: { id: "rec-1" }, error: null }),
-      then: (resolve: any, reject: any) =>
-        Promise.resolve(handler.listResult ?? { data: [], error: null }).then(
-          resolve,
-          reject
-        ),
+
+    const makeBuilder = () => {
+      const builder: any = {
+        select: vi.fn(() => builder),
+        insert:
+          handler.insert ??
+          vi.fn(() => {
+            const ins: any = {
+              select: vi.fn(() => ({
+                single:
+                  handler.insertSingle ??
+                  vi
+                    .fn()
+                    .mockResolvedValue({ data: { id: "rec-1" }, error: null }),
+              })),
+              then: (resolve: any, reject: any) =>
+                Promise.resolve(
+                  handler.insertResult ?? { data: null, error: null }
+                ).then(resolve, reject),
+            }
+            return ins
+          }),
+        update:
+          handler.update ??
+          vi.fn(() => {
+            const upd: any = {
+              eq: vi.fn(() => upd),
+              then: (resolve: any, reject: any) =>
+                Promise.resolve(
+                  handler.updateResult ?? { data: null, error: null }
+                ).then(resolve, reject),
+            }
+            return upd
+          }),
+        upsert: vi.fn(() => ({
+          then: (resolve: any, reject: any) =>
+            Promise.resolve({ data: null, error: null }).then(resolve, reject),
+        })),
+        delete: vi.fn(() => builder),
+        eq: vi.fn(() => builder),
+        is: vi.fn(() => builder),
+        in: vi.fn(() => builder),
+        order: vi.fn(() => builder),
+        limit: vi.fn(() => builder),
+        maybeSingle:
+          handler.maybeSingle ??
+          vi.fn().mockResolvedValue({ data: null, error: null }),
+        single:
+          handler.single ??
+          vi.fn().mockResolvedValue({ data: { id: "rec-1" }, error: null }),
+        then: (resolve: any, reject: any) =>
+          Promise.resolve(handler.listResult ?? { data: [], error: null }).then(
+            resolve,
+            reject
+          ),
+      }
+      return builder
     }
-    return chain
+
+    return makeBuilder()
   })
 
   return {
@@ -90,7 +136,7 @@ function makeSupabaseMock(tableHandlers: Record<string, any> = {}) {
   }
 }
 
-describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billing & Consents", () => {
+describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billing, Consents & Appointments", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(getClientIpAddress).mockResolvedValue("203.0.113.42")
@@ -124,14 +170,8 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
       ).toBe(false)
     })
 
-    it("blocks canDelete across all domains for non-admins", () => {
-      const nonAdminActors: ActorContext[] = [
-        {
-          id: "u-dir",
-          role: "CLINICAL_DIRECTOR",
-          is_active: true,
-          is_department_head: true,
-        },
+    it("blocks canDelete across non-appointment domains for non-executive roles and blocks APPOINTMENT delete for patients/auditors", () => {
+      const nonExecutiveActors: ActorContext[] = [
         { id: "u-fin", role: "FINANCE_ADMIN", is_active: true },
         { id: "u-aud", role: "AUDITOR", is_active: true },
         {
@@ -140,13 +180,32 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
           specialty: "PSYCHOLOGY",
           is_active: true,
         },
+        {
+          id: "u-pat",
+          role: "PATIENT",
+          is_active: true,
+        },
       ]
 
-      for (const actor of nonAdminActors) {
-        for (const domain of ALL_DOMAINS) {
+      for (const actor of nonExecutiveActors) {
+        for (const domain of NON_APPOINTMENT_DOMAINS) {
           expect(resolveCrudScope(actor, domain).canDelete).toBe(false)
         }
       }
+
+      expect(
+        resolveCrudScope(
+          { id: "u-pat", role: "PATIENT", is_active: true },
+          "APPOINTMENTS",
+          { isOwnPatientRecord: true }
+        ).canDelete
+      ).toBe(false)
+      expect(
+        resolveCrudScope(
+          { id: "u-aud", role: "AUDITOR", is_active: true },
+          "APPOINTMENTS"
+        ).canDelete
+      ).toBe(false)
     })
 
     it("logs FORBIDDEN_ACCESS with client IP when requireDomainOperation denies a restricted action", async () => {
@@ -203,6 +262,9 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
       })
 
       const sb = makeSupabaseMock({
+        practitioner_licenses: {
+          insert: insertSpy,
+        },
         profiles: {
           maybeSingle: vi.fn().mockResolvedValue({
             data: {
@@ -217,27 +279,6 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
             error: null,
           }),
         },
-      })
-      sb.from.mockImplementation((table: string) => {
-        if (table === "practitioner_licenses") {
-          return { insert: insertSpy } as any
-        }
-        return {
-          select: vi.fn().mockReturnThis(),
-          eq: vi.fn().mockReturnThis(),
-          maybeSingle: vi.fn().mockResolvedValue({
-            data: {
-              id: "psy-1",
-              full_name: "Dra. Psychology",
-              email: "psy@example.com",
-              role: "PSYCHOLOGIST",
-              specialty: "PSYCHOLOGY",
-              is_active: true,
-              is_department_head: false,
-            },
-            error: null,
-          }),
-        } as any
       })
       vi.mocked(createClient).mockResolvedValue(sb as never)
 
@@ -507,6 +548,120 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
       if (!result.success) {
         expect(result.error).toBeTruthy()
       }
+    })
+  })
+
+  describe("6. Appointments: Shared Patient Overlap & Ownership Boundaries", () => {
+    it("returns PATIENT_APPOINTMENT_OVERLAP when another specialist already booked the patient in that window", async () => {
+      const { createClient } = await import("@/lib/supabase/server")
+      const sb = makeSupabaseMock({
+        profiles: {
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: {
+              id: "11111111-1111-4111-8111-111111111111",
+              full_name: "Canela Betancourt",
+              email: "canela@example.com",
+              role: "ODONTOLOGIST",
+              specialty: "ODONTOLOGY",
+              is_active: true,
+              is_department_head: false,
+            },
+            error: null,
+          }),
+        },
+        patient_assignments: {
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: { id: "44444444-4444-4444-8444-444444444444" },
+            error: null,
+          }),
+        },
+        patients: {
+          single: vi.fn().mockResolvedValue({
+            data: {
+              id: "22222222-2222-4222-8222-222222222222",
+              full_name: "Ilich Betancourt",
+              document_number: "12345678",
+              partner_id: null,
+            },
+            error: null,
+          }),
+        },
+        appointments: {
+          insertSingle: vi.fn().mockResolvedValue({
+            data: null,
+            error: {
+              message:
+                "ERROR: PATIENT_APPOINTMENT_OVERLAP: Patient already has an appointment scheduled during this time window.",
+            },
+          }),
+        },
+      })
+      vi.mocked(createClient).mockResolvedValue(sb as never)
+
+      const res = await createAppointmentAction({
+        patientId: "22222222-2222-4222-8222-222222222222",
+        serviceType: "APPOINTMENT",
+        status: "SCHEDULED",
+        price: 50,
+        currency: "USD",
+        isPaid: false,
+        scheduledAt: "2026-12-01T14:00:00.000Z",
+      })
+
+      expect(res.success).toBe(false)
+      expect(res.errorCode).toBe("PATIENT_APPOINTMENT_OVERLAP")
+      expect(res.error).toMatch(/already has an appointment/i)
+    })
+
+    it("allows a PATIENT owner to update status to CONFIRMED on their own appointment", async () => {
+      const { createClient } = await import("@/lib/supabase/server")
+      const sb = makeSupabaseMock({
+        profiles: {
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: {
+              id: "55555555-5555-4555-8555-555555555555",
+              full_name: "Ilich Betancourt",
+              email: "ilich@example.com",
+              role: "PATIENT",
+              specialty: null,
+              is_active: true,
+              is_department_head: false,
+            },
+            error: null,
+          }),
+        },
+        patients: {
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: { id: "22222222-2222-4222-8222-222222222222" },
+            error: null,
+          }),
+        },
+        appointments: {
+          single: vi.fn().mockResolvedValue({
+            data: {
+              id: "33333333-3333-4333-8333-333333333333",
+              patient_id: "22222222-2222-4222-8222-222222222222",
+              practitioner_id: "66666666-6666-4666-8666-666666666666",
+              service_type: "APPOINTMENT",
+              price: 40,
+              currency: "USD",
+              is_paid: false,
+              paid_at: null,
+              partner_id: null,
+            },
+            error: null,
+          }),
+          updateResult: { data: null, error: null },
+        },
+      })
+      vi.mocked(createClient).mockResolvedValue(sb as never)
+
+      const res = await updateAppointmentAction({
+        id: "33333333-3333-4333-8333-333333333333",
+        status: "CONFIRMED",
+      })
+
+      expect(res.success).toBe(true)
     })
   })
 })
