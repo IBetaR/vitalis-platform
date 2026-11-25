@@ -155,6 +155,88 @@ export function PsychologyDashboardView({
 
   const displayName = user.full_name || user.name || t("defaultSpecialistName")
 
+  const activePatientsCount = useMemo(
+    () =>
+      psychologyPatients.filter(
+        (p) => String(p.status ?? "").toUpperCase() === "ACTIVE"
+      ).length,
+    [psychologyPatients]
+  )
+
+  const finalizedReportsCount = useMemo(
+    () =>
+      psychologyRecords.filter((r) => {
+        const st = String(r.status ?? "").toUpperCase()
+        return st === "FINALIZED" || st === "SIGNED" || st === "COMPLETED"
+      }).length,
+    [psychologyRecords]
+  )
+
+  const localizedKpis = useMemo(() => {
+    const fin = data.financial_summary
+    const currency = fin?.currency || "USD"
+    const monthlyIncome = Number(fin?.monthly_income ?? 0)
+    const pendingReceivables = Number(fin?.pending_receivables ?? 0)
+
+    const currencyBuckets = (fin?.balances_by_currency ?? []).filter(
+      (b) =>
+        Number(b.monthly_pending_amount ?? 0) > 0 ||
+        Number(b.monthly_paid_income ?? 0) > 0
+    )
+
+    const pendingBreakdown = currencyBuckets
+      .filter((b) => Number(b.monthly_pending_amount ?? 0) > 0)
+      .map((b) => ({
+        label: b.currency,
+        value: `${b.currency} ${Number(b.monthly_pending_amount ?? 0).toFixed(2)}`,
+      }))
+
+    const incomeValue = `${currency} ${monthlyIncome.toFixed(2)}`
+    const pendingBadge =
+      pendingReceivables > 0
+        ? t("kpis.receivablesBadge", {
+            amount: `${currency} ${pendingReceivables.toFixed(2)}`,
+          })
+        : t("kpis.scheduledBadge")
+
+    return [
+      {
+        label: t("kpis.assignedPatients"),
+        value: String(psychologyPatients.length),
+        change: t("kpis.activePatientsBadge", { count: activePatientsCount }),
+        tone: "info" as const,
+      },
+      {
+        label: t("kpis.psychologyReports"),
+        value: String(psychologyRecords.length),
+        change: t("kpis.finalizedBadge", { count: finalizedReportsCount }),
+        tone: "positive" as const,
+      },
+      {
+        label: t("kpis.upcomingSessions"),
+        value: String(upcomingAppointments.length),
+        change: t("kpis.scheduledBadge"),
+        tone: "neutral" as const,
+      },
+      {
+        label: t("kpis.monthlyIncome"),
+        value: incomeValue,
+        change: pendingBadge,
+        tone:
+          pendingReceivables > 0 ? ("warning" as const) : ("positive" as const),
+        breakdown: pendingBreakdown.length > 1 ? pendingBreakdown : undefined,
+      },
+    ]
+  }, [
+    data.financial_summary,
+    psychologyPatients.length,
+    activePatientsCount,
+    psychologyRecords.length,
+    finalizedReportsCount,
+    upcomingAppointments.length,
+    t,
+  ])
+
   return (
     <div className="flex w-full flex-col gap-3.5 sm:gap-4">
       {/* Compact Psychology Specialty Strip */}
@@ -239,7 +321,7 @@ export function PsychologyDashboardView({
       </div>
 
       {/* KPI Summary */}
-      <StatsGrid kpis={data.kpis} />
+      <StatsGrid kpis={localizedKpis} />
 
       <Tabs
         value={activeTab}
