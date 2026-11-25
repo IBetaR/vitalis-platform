@@ -209,7 +209,33 @@ export interface DentalVtoPlanning {
   updated_at?: string
 }
 
-/** Signed or draft digital informed consent record with SHA-256 hash support. */
+/** Lifecycle status of a two-party dental informed consent. */
+export type DentalConsentStatus =
+  | "DRAFT"
+  | "PENDING_PATIENT_SIGNATURE"
+  | "SIGNED"
+  | "DECLINED"
+  | "REVOKED"
+  | "EXPIRED"
+
+/** Channel used to verify the patient or legal guardian when signing consent. */
+export type DentalConsentVerificationMethod =
+  | "PORTAL_SESSION"
+  | "CHAIRSIDE_KIOSK"
+  | "MAGIC_LINK_OTP"
+  | "LEGAL_GUARDIAN"
+
+/** Legal capacity of the signing party on an informed consent. */
+export type DentalConsentSignerRole = "PATIENT" | "LEGAL_GUARDIAN"
+
+/** Signature authority engine (pluggable for future external QES providers). */
+export type DentalSignatureProvider =
+  | "NATIVE_VITALIS"
+  | "DOCUMENSO"
+  | "DOCUSIGN"
+  | "ZAPSIGN"
+
+/** Two-party digital informed consent record with canonical SHA-256 sealing. */
 export interface DentalInformedConsent {
   id?: string
   dental_record_id: string
@@ -228,9 +254,27 @@ export interface DentalInformedConsent {
   treatment_abandonment?: string | null
   consent_final_content: string
   give_consent: boolean
+  status?: DentalConsentStatus
+  signature_provider?: DentalSignatureProvider
+  verification_method?: DentalConsentVerificationMethod | null
+  signer_role?: DentalConsentSignerRole
+  guardian_name?: string | null
+  guardian_identification_number?: string | null
+  guardian_relationship?: string | null
+  practitioner_signed_at?: string | null
+  practitioner_signature_hash?: string | null
+  patient_signer_user_id?: string | null
+  patient_typed_name?: string | null
+  patient_ip_address?: string | null
+  patient_user_agent?: string | null
+  patient_decision_note?: string | null
+  revoked_at?: string | null
+  revocation_reason?: string | null
+  expires_at?: string | null
   signed_at?: string | null
   signature_hash?: string | null
   created_at?: string
+  updated_at?: string
 }
 
 /** Master dental and orthodontic expedient with optional normalized sub-analyses. */
