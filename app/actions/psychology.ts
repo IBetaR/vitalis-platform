@@ -7,6 +7,7 @@
 
 "use server"
 
+import { randomBytes, randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { getTranslations } from "next-intl/server"
 import {
@@ -29,28 +30,47 @@ import {
   type CreatePsychologyReportInput,
   type UpsertPsychologyRecordInput,
 } from "@/lib/schemas/psychology"
+import { generateDocumentSignatureHash } from "@/lib/security/document-signature"
 import {
   encryptClinicalData,
   encryptNullableClinicalData,
 } from "@/lib/security/encryption"
 
-function encryptStringList(items?: string[]): string[] {
-  if (!Array.isArray(items)) return []
-  return items
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .map((item) => encryptClinicalData(item))
+function normalizeNullableText(value?: string | null): string | null {
+  if (value === null || value === undefined) return null
+  const trimmed = value.trim()
+  return trimmed || null
 }
 
-function encryptStringMap(
+function normalizeStringList(items?: string[]): string[] {
+  if (!Array.isArray(items)) return []
+  return items.map((item) => item.trim()).filter(Boolean)
+}
+
+function normalizeStringMap(
   raw?: Record<string, string | undefined>
 ): Record<string, string> {
   if (!raw || typeof raw !== "object") return {}
   const out: Record<string, string> = {}
   for (const [key, val] of Object.entries(raw)) {
     if (typeof val === "string" && val.trim()) {
-      out[key] = encryptClinicalData(val.trim())
+      out[key] = val.trim()
     }
+  }
+  return out
+}
+
+function encryptStringList(items?: string[]): string[] {
+  return normalizeStringList(items).map((item) => encryptClinicalData(item))
+}
+
+function encryptStringMap(
+  raw?: Record<string, string | undefined>
+): Record<string, string> {
+  const normalized = normalizeStringMap(raw)
+  const out: Record<string, string> = {}
+  for (const [key, val] of Object.entries(normalized)) {
+    out[key] = encryptClinicalData(val)
   }
   return out
 }
@@ -273,7 +293,7 @@ export async function createPsychologyReportAction(
     ? (
         await supabase
           .from("psychology_reports")
-          .select("id, practitioner_id")
+          .select("id, practitioner_id, report_code")
           .eq("id", input.id)
           .eq("patient_id", input.patient_id)
           .maybeSingle()
@@ -306,6 +326,71 @@ export async function createPsychologyReportAction(
     input.evaluation_date
   )
   const nowIso = new Date().toISOString()
+  const reportId = input.id ?? randomUUID()
+  const reportCode =
+    existingReport?.report_code ??
+    `FPV-${new Date().getUTCFullYear()}-${String(input.session_number).padStart(
+      2,
+      "0"
+    )}-${randomBytes(2).toString("hex").toUpperCase()}`
+  const isFinalized = input.status === "FINALIZED"
+  const signedAt = isFinalized ? nowIso : null
+
+  const professionalSignature = {
+    ...signer.signature,
+    country_code: countryCode,
+    regulatory_body: regulatoryBody,
+    signed_at: signedAt,
+  }
+
+  // Compute canonical SHA-256 over normalized plaintext before encrypting fields at rest
+  const signatureHash =
+    isFinalized && signedAt
+      ? generateDocumentSignatureHash({
+          documentId: reportId,
+          documentType: "PSYCHOLOGY_REPORT",
+          signerId: actor.id,
+          signedAt,
+          content: {
+            reportCode,
+            psychologyRecordId: input.psychology_record_id,
+            appointmentId: input.appointment_id ?? null,
+            patientId: input.patient_id,
+            practitionerId: existingReport?.practitioner_id ?? actor.id,
+            practitionerLicenseId: signer.practitioner_license_id,
+            countryCode,
+            regulatoryBody,
+            sessionNumber: input.session_number,
+            reportType: input.report_type,
+            evaluationDate: input.evaluation_date,
+            evaluationPeriod: normalizeNullableText(input.evaluation_period),
+            reportDate: input.report_date,
+            patientAgeAtEval,
+            educationLevel: normalizeNullableText(input.education_level),
+            motiveOfConsultation: normalizeNullableText(
+              input.motive_of_consultation
+            ),
+            explorationMethods: normalizeStringList(input.exploration_methods),
+            physicalAppearance: normalizeNullableText(
+              input.physical_appearance
+            ),
+            behaviorDuringEvaluation: normalizeNullableText(
+              input.behavior_during_evaluation
+            ),
+            cognitiveAffectiveAreas: normalizeStringMap(
+              input.cognitive_affective_areas
+            ),
+            appliedTests: normalizeStringList(input.applied_tests),
+            testsSummary: normalizeNullableText(input.tests_summary),
+            primaryDiagnosis: normalizeNullableText(input.primary_diagnosis),
+            secondaryDiagnoses: normalizeStringList(input.secondary_diagnoses),
+            generalConclusion: normalizeNullableText(input.general_conclusion),
+            recommendations: normalizeStringList(input.recommendations),
+            interventionAreas: normalizeStringMap(input.intervention_areas),
+            professionalSignature,
+          },
+        })
+      : null
 
   const payload = {
     psychology_record_id: input.psychology_record_id,
@@ -318,10 +403,10 @@ export async function createPsychologyReportAction(
     session_number: input.session_number,
     report_type: input.report_type,
     evaluation_date: input.evaluation_date,
-    evaluation_period: input.evaluation_period?.trim() || null,
+    evaluation_period: normalizeNullableText(input.evaluation_period),
     report_date: input.report_date,
     patient_age_at_eval: patientAgeAtEval,
-    education_level: input.education_level?.trim() || null,
+    education_level: normalizeNullableText(input.education_level),
     motive_of_consultation: encryptNullableClinicalData(
       input.motive_of_consultation
     ),
@@ -340,18 +425,14 @@ export async function createPsychologyReportAction(
     general_conclusion: encryptNullableClinicalData(input.general_conclusion),
     recommendations: encryptStringList(input.recommendations),
     intervention_areas: encryptStringMap(input.intervention_areas),
-    professional_signature: {
-      ...signer.signature,
-      country_code: countryCode,
-      regulatory_body: regulatoryBody,
-      signed_at: input.status === "FINALIZED" ? nowIso : null,
-    },
-    signed_at: input.status === "FINALIZED" ? nowIso : null,
+    professional_signature: professionalSignature,
+    signed_at: signedAt,
+    signature_hash: signatureHash,
     status: input.status,
     updated_at: nowIso,
   }
 
-  let reportId = input.id
+  let persistedReportId = reportId
 
   if (input.id) {
     const { error } = await supabase
@@ -366,13 +447,10 @@ export async function createPsychologyReportAction(
       )
     }
   } else {
-    const reportCode = `FPV-${new Date().getUTCFullYear()}-${String(
-      input.session_number
-    ).padStart(2, "0")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
-
     const { data: created, error } = await supabase
       .from("psychology_reports")
       .insert({
+        id: reportId,
         ...payload,
         report_code: reportCode,
         created_at: nowIso,
@@ -387,21 +465,23 @@ export async function createPsychologyReportAction(
         })
       )
     }
-    reportId = created.id
+    persistedReportId = created.id
   }
 
-  if (input.status === "FINALIZED") {
+  if (isFinalized) {
     await logAuditEvent(
       supabase,
       {
         actionType: AUDIT_ACTIONS.SIGN_PSYCHOLOGY_REPORT,
         targetTable: "psychology_reports",
-        targetRecordId: reportId ?? null,
+        targetRecordId: persistedReportId ?? null,
         ipAddress: actor.ip_address,
         metadata: {
           patientId: input.patient_id,
           psychologyRecordId: input.psychology_record_id,
           sessionNumber: input.session_number,
+          signedAt,
+          signatureHash,
         },
       },
       actor.ip_address
@@ -412,5 +492,5 @@ export async function createPsychologyReportAction(
   revalidatePath(`/dashboard/patients/${input.patient_id}/psychology`)
   revalidatePath("/dashboard")
 
-  return { success: true, reportId }
+  return { success: true, reportId: persistedReportId, signatureHash }
 }

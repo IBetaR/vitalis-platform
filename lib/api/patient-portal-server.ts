@@ -3,8 +3,11 @@
  * @description Server-side data loader scoped strictly to a PATIENT / CLIENT_VIEWER user.
  */
 
+import "server-only"
 import { requireActiveActor } from "@/lib/auth/server-guard"
-import { decryptClinicalData } from "../security/encryption"
+import { decryptClinicalData } from "@/lib/security/encryption"
+import { hydrateDentalConsentRow } from "@/lib/security/dental-consent-crypto"
+import type { DentalInformedConsent } from "@/lib/types/dental"
 
 export interface AssignedPractitionerItem {
   assignmentId: string
@@ -59,18 +62,19 @@ export interface PatientPortalData {
   patientFullName: string | null
   patientPhone: string | null
   patientEmail: string | null
+  patientDocumentNumber: string | null
   affiliationCode: string | null
   partner: PatientPartnerInfo | null
   assignments: AssignedPractitionerItem[]
   appointments: PatientAppointmentItem[]
   invoices: PatientInvoiceItem[]
+  consents: DentalInformedConsent[]
 }
 
 export async function getPatientPortalData(
   userId?: string
 ): Promise<PatientPortalData> {
   const { supabase, actor } = await requireActiveActor()
-  const targetUserId = userId ?? actor.id
 
   const normalizedRole = String(actor.role ?? "")
     .trim()
@@ -86,10 +90,15 @@ export async function getPatientPortalData(
     )
   }
 
+  const targetUserId =
+    normalizedRole === "SYSTEM_ADMIN" ? (userId ?? actor.id) : actor.id
+
   // 1. Locate patient row linked to this auth/profile user
   const { data: patient } = await supabase
     .from("patients")
-    .select("id, full_name, email, phone, partner_id, affiliation_code")
+    .select(
+      "id, full_name, email, phone, document_number, partner_id, affiliation_code"
+    )
     .eq("user_id", targetUserId)
     .is("deleted_at", null)
     .maybeSingle()
@@ -100,16 +109,18 @@ export async function getPatientPortalData(
       patientFullName: null,
       patientPhone: null,
       patientEmail: null,
+      patientDocumentNumber: null,
       affiliationCode: null,
       partner: null,
       assignments: [],
       appointments: [],
       invoices: [],
+      consents: [],
     }
   }
 
-  // 2. Fetch partner org, assignments, appointments, and invoices in parallel
-  const [partnerRes, assignmentsRes, appointmentsRes, invoicesRes] =
+  // 2. Fetch partner org, assignments, appointments, invoices, and informed consents in parallel
+  const [partnerRes, assignmentsRes, appointmentsRes, invoicesRes, consentsRes] =
     await Promise.all([
       patient.partner_id
         ? supabase
@@ -143,6 +154,12 @@ export async function getPatientPortalData(
         )
         .eq("patient_id", patient.id)
         .order("issued_at", { ascending: false }),
+
+      supabase
+        .from("dental_informed_consents")
+        .select("*")
+        .eq("patient_id", patient.id)
+        .order("created_at", { ascending: false }),
     ])
 
   const assignmentRows = assignmentsRes.data ?? []
@@ -235,11 +252,16 @@ export async function getPatientPortalData(
     }
   })
 
+  const consents: DentalInformedConsent[] = (consentsRes.data ?? []).map((row) =>
+    hydrateDentalConsentRow(row as DentalInformedConsent)
+  )
+
   return {
     patientId: patient.id,
     patientFullName: patient.full_name,
     patientPhone: patient.phone,
     patientEmail: patient.email,
+    patientDocumentNumber: patient.document_number ?? null,
     affiliationCode: patient.affiliation_code,
     partner: partner
       ? {
@@ -255,5 +277,6 @@ export async function getPatientPortalData(
     assignments,
     appointments,
     invoices,
+    consents,
   }
 }

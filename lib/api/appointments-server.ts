@@ -116,6 +116,7 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
     .toUpperCase()
   const isExecutive = hasExecutiveClinicalAccess(actor)
   const isFinanceOrAuditor = role === "FINANCE_ADMIN" || role === "AUDITOR"
+  const isPatientOrViewer = role === "PATIENT" || role === "CLIENT_VIEWER"
   const isPractitionerLike = PRACTITIONER_ROLES.has(role)
 
   // Fetch accessible appointments (RLS + application-level scoping)
@@ -134,7 +135,7 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
   const appointmentRows = rawAppointments ?? []
   const appointmentIds = appointmentRows.map((a) => a.id)
 
-  // Fetch patient_assignments to identify practitioner-owned / assigned patients
+  // Fetch patient_assignments to identify practitioner-assigned patients for booking/management
   const { data: assignmentsData } = await supabase
     .from("patient_assignments")
     .select("patient_id, practitioner_id, specialty")
@@ -235,7 +236,7 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
   // Filter patient options by role/ownership
   const accessiblePatients = allPatients.filter((p) => {
     if (isExecutive || isFinanceOrAuditor) return true
-    if (role === "PATIENT" || role === "CLIENT_VIEWER") {
+    if (isPatientOrViewer) {
       return p.user_id === actor.id
     }
     if (role === "CLINICAL_ASSISTANT") {
@@ -257,29 +258,24 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
 
   const accessiblePatientIds = new Set(accessiblePatients.map((p) => p.id))
 
-  // Scope appointments strictly to actor's role, practitioner ownership, or assigned patients
+  // Scope appointments strictly:
+  // - Supervisors / Finance / Auditors: all appointments
+  // - Patients / Client Viewers: all of their own appointments across every practitioner
+  // - Practitioners / Assistants: ONLY appointments where practitioner_id === actor.id
   const scopedAppointments = appointmentRows.filter((apt) => {
     if (isExecutive || isFinanceOrAuditor) return true
-    if (role === "PATIENT" || role === "CLIENT_VIEWER") {
+    if (isPatientOrViewer) {
       return accessiblePatientIds.has(apt.patient_id)
     }
     if (role === "CLINICAL_ASSISTANT") {
       const pat = patientMap.get(apt.patient_id)
-      const specialtyOk = matchesAssistantSpecialty(
-        actor,
-        pat?.specialty ?? null
-      )
       return (
-        specialtyOk &&
-        (apt.practitioner_id === actor.id ||
-          actorAssignedPatientIds.has(apt.patient_id))
+        apt.practitioner_id === actor.id &&
+        matchesAssistantSpecialty(actor, pat?.specialty ?? null)
       )
     }
     if (isPractitionerLike) {
-      return (
-        apt.practitioner_id === actor.id ||
-        actorAssignedPatientIds.has(apt.patient_id)
-      )
+      return apt.practitioner_id === actor.id
     }
     return false
   })
@@ -298,9 +294,17 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
       role !== "CLINICAL_ASSISTANT" ||
       matchesAssistantSpecialty(actor, pat?.specialty ?? null)
 
+    const isOwnAppointment = apt.practitioner_id === actor.id
     const canManage =
       isExecutive ||
-      (isPractitionerLike && assistantAllowed && isAssignedToActor)
+      (isPractitionerLike && assistantAllowed && isOwnAppointment)
+
+    const normalizedStatus = String(apt.status ?? "SCHEDULED").toUpperCase()
+    const canConfirmOrCancel =
+      isPatientOrViewer &&
+      accessiblePatientIds.has(apt.patient_id) &&
+      normalizedStatus !== "CANCELLED" &&
+      normalizedStatus !== "COMPLETED"
 
     const isPaid =
       Boolean(apt.is_paid) ||
@@ -328,7 +332,7 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
       practitionerName: prac?.full_name ?? "Practitioner",
       practitionerSpecialty: prac?.specialty ?? null,
       serviceType: String(apt.service_type ?? "APPOINTMENT"),
-      status: String(apt.status ?? "SCHEDULED").toUpperCase(),
+      status: normalizedStatus,
       price: Number(tx?.amount ?? apt.price ?? 0),
       currency: normalizeCurrency(tx?.currency ?? apt.currency),
       isPaid,
@@ -349,6 +353,7 @@ export async function getAppointmentsWorkspaceData(): Promise<AppointmentsWorksp
       createdAt: apt.created_at,
       isAssignedToActor,
       canManage,
+      canConfirmOrCancel,
     }
   })
 

@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import {
   Activity,
   ArrowUpRight,
@@ -74,10 +74,10 @@ function parseSortTime(raw?: string | null): number {
   return Number.isNaN(parsed) ? 0 : parsed
 }
 
-function formatActivityTime(raw: string): string {
+function formatActivityTime(raw: string, locale: string): string {
   const ts = Date.parse(raw)
   if (Number.isNaN(ts)) return raw
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale === "es" ? "es-AR" : "en-US", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(ts))
@@ -123,6 +123,7 @@ export function SpecialistDashboardView({
   initialTransactions,
 }: SpecialistDashboardViewProps) {
   const t = useTranslations("Dashboard")
+  const locale = useLocale()
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("clinical")
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all")
@@ -233,7 +234,9 @@ export function SpecialistDashboardView({
       const rawDate = apt.scheduled_at || ""
       const teethNote =
         apt.focus_teeth && apt.focus_teeth.length > 0
-          ? ` · FDI [${apt.focus_teeth.join(", ")}]`
+          ? ` · ${t("specialistSection.fdiTeethNote", {
+              teeth: apt.focus_teeth.join(", "),
+            })}`
           : ""
       items.push({
         id: `apt-${apt.id}`,
@@ -321,7 +324,7 @@ export function SpecialistDashboardView({
               variant="outline"
               className="border-teal-600/30 bg-teal-600/15 font-mono text-[10px] font-semibold text-teal-800 dark:text-teal-200"
             >
-              DENTAL_SUITE
+              {t("specialistSection.dentalSuiteBadge")}
             </Badge>
           )}
           <Badge variant="secondary" className="font-mono text-[10px]">
@@ -412,7 +415,9 @@ export function SpecialistDashboardView({
                     className="h-4 w-4 text-teal-700 dark:text-teal-300"
                     aria-hidden
                   />
-                  Dental Records ({dentalRecords.length})
+                  {t("specialistSection.dentalRecordsTitle", {
+                    count: dentalRecords.length,
+                  })}
                 </h3>
               </div>
               <ul className="max-h-[48vh] divide-y divide-border/70 overflow-y-auto pr-1 text-xs">
@@ -436,7 +441,7 @@ export function SpecialistDashboardView({
                       href={`/dashboard/patients/${dr.patient_id}`}
                       className="inline-flex items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
                     >
-                      <span>Open Dental Chart</span>
+                      <span>{t("specialistSection.openDentalChart")}</span>
                       <ArrowUpRight className="h-3 w-3" aria-hidden />
                     </Link>
                   </li>
@@ -539,7 +544,7 @@ export function SpecialistDashboardView({
                   [
                     ["all", t("activityTab.filters.all")],
                     ["clinical", t("activityTab.filters.clinical")],
-                    ["appointments", "Appointments"],
+                    ["appointments", t("activityTab.filters.appointments")],
                     ["patients", t("activityTab.filters.patients")],
                     ["payments", t("activityTab.filters.payments")],
                   ] as const
@@ -623,7 +628,7 @@ export function SpecialistDashboardView({
                       <div className="flex items-center gap-3 self-end sm:self-center">
                         {entry.timestamp && (
                           <span className="text-[11px] text-muted-foreground tabular-nums">
-                            {formatActivityTime(entry.timestamp)}
+                            {formatActivityTime(entry.timestamp, locale)}
                           </span>
                         )}
                         {entry.recordId ? (
@@ -642,7 +647,7 @@ export function SpecialistDashboardView({
                             href={entry.patientHref}
                             className="inline-flex items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
                           >
-                            <span>Open</span>
+                            <span>{t("activityTab.openItem")}</span>
                             <ArrowUpRight className="h-3 w-3" aria-hidden />
                           </Link>
                         ) : null}

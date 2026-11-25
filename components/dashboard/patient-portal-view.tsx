@@ -21,6 +21,7 @@ import {
   UserCog,
 } from "lucide-react"
 import { updateOwnPatientProfileAction } from "@/app/actions/patient-profile"
+import { PatientConsentsPanel } from "@/components/dashboard/patient-consents-panel"
 import type { PatientPortalData } from "@/lib/api/patient-portal-server"
 import type { User } from "@/lib/types/user"
 
@@ -93,6 +94,12 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             aria-label="Portal sections"
             className="flex flex-wrap items-center gap-1.5 text-xs"
           >
+            <a
+              href="#portal-consents"
+              className="rounded-md bg-background/80 px-2.5 py-1 font-medium text-foreground ring-1 ring-border transition-colors hover:bg-muted"
+            >
+              {t("consents.title", { count: portal.consents.length })}
+            </a>
             <a
               href="#portal-specialists"
               className="rounded-md bg-background/80 px-2.5 py-1 font-medium text-foreground ring-1 ring-border transition-colors hover:bg-muted"
@@ -170,6 +177,13 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
           </div>
         </section>
       )}
+
+      {/* Two-Party Digital Informed Consents */}
+      <PatientConsentsPanel
+        consents={portal.consents}
+        defaultFullName={fullName || portal.patientFullName || ""}
+        defaultDocumentNumber={portal.patientDocumentNumber ?? ""}
+      />
 
       {/* Grid: Assigned Specialists + Own Profile Update */}
       <div className="grid gap-6 lg:grid-cols-2">

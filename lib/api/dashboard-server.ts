@@ -7,6 +7,7 @@
  */
 
 import "server-only"
+import { getTranslations } from "next-intl/server"
 import { createClient } from "@/lib/supabase/server"
 import {
   DENTAL_SPECIALTIES,
@@ -152,7 +153,11 @@ export async function getDashboardData(
     additionalSpecialties?: string[]
   }
 ): Promise<DashboardData> {
-  const supabase = await createClient()
+  const [supabase, t] = await Promise.all([
+    createClient(),
+    getTranslations("Dashboard"),
+  ])
+
   const normalizedRole = String(userRole ?? "")
     .trim()
     .toUpperCase()
@@ -182,12 +187,24 @@ export async function getDashboardData(
       .order("created_at", { ascending: false })
     patientsData = (data || []) as RawPatientSummaryRow[]
   } else {
-    const { data: assignments } = await supabase
-      .from("patient_assignments")
-      .select("patient_id")
-      .eq("practitioner_id", userId)
+    const [{ data: assignments }, { data: specialtyAssignments }] =
+      await Promise.all([
+        supabase
+          .from("patient_assignments")
+          .select("patient_id")
+          .eq("practitioner_id", userId),
+        supabase
+          .from("patient_specialties")
+          .select("patient_id")
+          .eq("practitioner_id", userId),
+      ])
 
-    const patientIds = (assignments || []).map((a) => a.patient_id)
+    const patientIds = Array.from(
+      new Set([
+        ...(assignments || []).map((a) => a.patient_id),
+        ...(specialtyAssignments || []).map((s) => s.patient_id),
+      ])
+    )
 
     if (patientIds.length > 0) {
       const { data } = await supabase
@@ -504,31 +521,61 @@ export async function getDashboardData(
     ? formattedRecords.length
     : formattedRecords.length + formattedDentalRecords.length
 
+  const activePatientsCount = formattedPatients.filter(
+    (p) => String(p.status ?? "").toUpperCase() === "ACTIVE"
+  ).length
+
+  const finalizedRecordsCount = formattedRecords.filter((r) => {
+    const st = String(r.status ?? "").toUpperCase()
+    return st === "FINALIZED" || st === "SIGNED" || st === "COMPLETED"
+  }).length
+
+  const formattedMonthlyIncome = `${financialSummary.currency} ${Number(
+    financialSummary.monthly_income ?? 0
+  ).toFixed(2)}`
+
+  const formattedPendingReceivables = `${financialSummary.currency} ${Number(
+    financialSummary.pending_receivables ?? 0
+  ).toFixed(2)}`
+
   return {
     financial_summary: financialSummary,
     kpis: [
       {
         label: hasWideReadAccess
-          ? "Total Active Patients"
-          : "My Assigned Patients",
+          ? t("kpis.totalActivePatients")
+          : t("kpis.myAssignedPatients"),
         value: formattedPatients.length.toString(),
-        change: "+5%",
+        change: t("kpis.activePatientsBadge", { count: activePatientsCount }),
       },
       {
         label: isPsychFocus
-          ? "Psychology Reports & Records"
-          : "Clinical & Dental Records",
+          ? t("kpis.psychologyRecordsLabel")
+          : t("kpis.clinicalDentalRecordsLabel"),
         value: totalActiveRecordsCount.toString(),
         change: isPsychFocus
-          ? "PSYCHOLOGY"
-          : `${formattedDentalRecords.length} dental`,
+          ? t("kpis.finalizedBadge", { count: finalizedRecordsCount })
+          : t("kpis.dentalRecordsBadge", {
+              count: formattedDentalRecords.length,
+            }),
       },
       {
-        label: "Upcoming Appointments",
+        label: isPsychFocus
+          ? t("kpis.upcomingSessions")
+          : t("kpis.upcomingAppointments"),
         value: formattedAppointments.length.toString(),
-        change: "Scheduled",
+        change: t("kpis.scheduledBadge"),
       },
-      { label: "Institutional Security", value: "100%", change: "Secure" },
+      {
+        label: t("kpis.monthlyPaidIncome"),
+        value: formattedMonthlyIncome,
+        change:
+          Number(financialSummary.pending_receivables ?? 0) > 0
+            ? t("kpis.pendingAmountBadge", {
+                amount: formattedPendingReceivables,
+              })
+            : t("kpis.upToDateBadge"),
+      },
     ],
     recent_records: formattedRecords,
     dental_records: isPsychFocus ? [] : formattedDentalRecords,
