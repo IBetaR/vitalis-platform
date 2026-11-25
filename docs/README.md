@@ -1,0 +1,46 @@
+# Vitalis Platform Documentation
+
+Vitalis Platform is a multi-specialty clinical governance, electronic health record (EHR), patient portal, and multi-currency financial platform built with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS v4 + shadcn/ui**, **Supabase (PostgreSQL 17 + RLS)**, **next-intl (`en`/`es`)**, and **Vitest**.
+
+---
+
+## Documentation Map
+
+Each document owns a single non-overlapping domain:
+
+| Document | Scope |
+| :--- | :--- |
+| [Architecture & Database Schema](./architecture-and-schema.md) | Directory map, App Router routes, Server Actions, Server API loaders, PostgreSQL 17 tables/RPCs/triggers, migrations, i18n, and testing. |
+| [Security, RBAC & Compliance](./security-rbac-and-compliance.md) | Defense-in-depth auth (`proxy.ts`, `server-guard.ts`, RLS), 12 roles & 10 domains CRUD matrix, AES-256-GCM encryption, canonical SHA-256 document signing, audit logs, and practitioner licensing/regulatory registries. |
+| [Clinical Suites](./clinical-suites.md) | Dental & Orthodontics suite (FDI odontogram, 6 ortho analyses, tariffs & quotes), Native Two-Party E-Consent (Patient Portal + Chairside Tablet + Guardians), Psychology suite (F.P.V. reports), and Appointments overlap protection. |
+| [Financials & B2B Partners](./financial-and-partners.md) | Multi-currency ledgers, payment methods, idempotent transaction settlement, country-aware fiscal invoicing, atomic partner batch billing, and roadmap integrations. |
+
+---
+
+## Quick Start
+
+```bash
+pnpm install
+pnpm dev          # Generates lib/config/version.ts and starts Next.js dev server
+```
+
+### Common Commands
+
+| Command | Purpose |
+| :--- | :--- |
+| `pnpm typecheck` | Run TypeScript strict type-checking (`tsc --noEmit`) |
+| `pnpm test` | Run all Vitest unit & security suites (`lib/auth` + `lib/security`) |
+| `pnpm db:migrate <file.sql>` | Apply a SQL migration via `psql` using `DATABASE_URL` from `.env.local` (pass `--local` for local Docker Supabase) |
+| `pnpm db:push:dry` / `pnpm db:push` | Dry-run / apply tracked Supabase CLI migrations (`supabase/migrations/`) |
+| `pnpm db:pull` | Pull remote Supabase schema into `supabase/migrations/` |
+| `pnpm db:types` | Generate TypeScript database types (`lib/supabase/database.types.ts`) |
+
+### Required Environment Variables (`.env.local`)
+
+| Variable | Description |
+| :--- | :--- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase anon/publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only service-role key (user provisioning & privileged admin flows) |
+| `CLINICAL_ENCRYPTION_KEY` | 64-character hex string (32 bytes) for AES-256-GCM PHI encryption |
+| `DATABASE_URL` *(optional, CLI)* | Postgres Session Pooler / Direct URI for `pnpm db:migrate` |

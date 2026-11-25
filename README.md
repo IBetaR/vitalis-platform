@@ -1,21 +1,30 @@
-# Next.js template
+# Vitalis Platform
 
-This is a Next.js template with shadcn/ui.
+Multi-specialty clinical governance, electronic health record (EHR), patient portal, and multi-currency financial platform built with **Next.js 16**, **React 19**, **TypeScript**, **Tailwind CSS v4 (shadcn/ui)**, **Supabase (PostgreSQL 17 + RLS)**, **next-intl (`en`/`es`)**, and **Vitest**.
 
-## Adding components
-
-To add components to your app, run the following command:
+## Getting Started
 
 ```bash
-npx shadcn@latest add button
+pnpm install
+pnpm dev
 ```
 
-This will place the ui components in the `components` directory.
+## Scripts
 
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button";
+```bash
+pnpm typecheck                  # TypeScript strict check
+pnpm test                       # Run Vitest suites (RBAC, security, signed actions)
+pnpm db:migrate                 # List or apply SQL migrations via psql (DATABASE_URL or --local)
+pnpm db:push:dry                # Dry-run Supabase CLI migrations
+pnpm db:push                    # Push Supabase CLI migrations
+pnpm db:pull                    # Pull remote Supabase schema
+pnpm db:types                   # Generate lib/supabase/database.types.ts
 ```
+
+## Documentation
+
+See [docs/README.md](./docs/README.md) for the complete platform documentation:
+- [Architecture & Database Schema](./docs/architecture-and-schema.md)
+- [Security, RBAC & Compliance](./docs/security-rbac-and-compliance.md)
+- [Clinical Suites (Dental, Two-Party E-Consent, Psychology, Appointments)](./docs/clinical-suites.md)
+- [Financials & B2B Partners](./docs/financial-and-partners.md)
