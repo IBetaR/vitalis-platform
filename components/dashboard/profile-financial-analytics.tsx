@@ -285,7 +285,7 @@ export function ProfileFinancialAnalytics({
               {ledgers.map((item) => (
                 <Card
                   key={item.id}
-                  className="border-emerald-500/25 bg-emerald-500/[0.04] shadow-none"
+                  className="border-emerald-500/25 bg-emerald-500/4 shadow-none"
                 >
                   <CardContent className="p-3.5">
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -491,7 +491,7 @@ export function ProfileFinancialAnalytics({
           <div className="overflow-hidden rounded-xl border border-border">
             <Table className="text-xs">
               <TableHeader>
-                <TableRow className="bg-emerald-500/[0.05] hover:bg-emerald-500/[0.05]">
+                <TableRow className="bg-emerald-500/5 hover:bg-emerald-500/5">
                   <TableHead
                     className="w-8 px-2"
                     aria-label={t("expandColumnAria")}
@@ -595,7 +595,7 @@ export function ProfileFinancialAnalytics({
                       </TableRow>
 
                       {isExpanded && (
-                        <TableRow className="bg-emerald-500/[0.03] hover:bg-emerald-500/[0.03]">
+                        <TableRow className="bg-emerald-500/3 hover:bg-emerald-500/3">
                           <TableCell colSpan={6} className="space-y-4 p-4">
                             <div className="grid gap-3 rounded-lg border bg-background p-3.5 text-[11px] sm:grid-cols-2 lg:grid-cols-3">
                               <div>

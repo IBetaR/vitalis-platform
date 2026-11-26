@@ -72,7 +72,7 @@ export function RecentClinicalRecords({ records }: RecentClinicalRecordsProps) {
         ) : (
           <Table className="text-xs">
             <TableHeader>
-              <TableRow className="bg-teal-500/[0.05] hover:bg-teal-500/[0.05]">
+              <TableRow className="bg-teal-500/5 hover:bg-teal-500/5">
                 <TableHead className="text-[11px] font-semibold uppercase">
                   {t("recentRecords.colPatient")}
                 </TableHead>
