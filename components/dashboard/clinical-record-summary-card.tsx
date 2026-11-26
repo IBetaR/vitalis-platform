@@ -47,7 +47,7 @@ export function ClinicalRecordSummaryCard({
   } as unknown as ClinicalRecordItem
 
   return (
-    <Card className="border-l-2 border-l-sky-500/70 bg-sky-500/[0.02] shadow-2xs">
+    <Card className="border-l-2 border-l-sky-500/70 bg-sky-500/2 shadow-2xs">
       <CardContent className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1.5">

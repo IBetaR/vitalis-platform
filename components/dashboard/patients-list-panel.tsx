@@ -111,7 +111,7 @@ export function PatientsListPanel({ patients, title }: PatientsListPanelProps) {
                 <Link
                   key={patient.id}
                   href={`/dashboard/patients/${patient.id}`}
-                  className="group flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-xs transition-colors hover:bg-indigo-500/[0.05]"
+                  className="group flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-xs transition-colors hover:bg-indigo-500/5"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
