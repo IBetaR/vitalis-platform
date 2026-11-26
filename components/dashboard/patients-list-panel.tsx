@@ -2,15 +2,16 @@
 
 /**
  * @file patients-list-panel.tsx
- * @description Searchable patient directory panel for dashboard views,
- * operating on lightweight DashboardPatientSummary DTOs with direct links
- * to full patient profiles and clinical/dental workspaces.
+ * @description Searchable shadcn/ui patient directory panel with soft indigo
+ * accents, localized badges/dates, and direct links to full clinical workspaces.
  */
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { useTranslations } from "next-intl"
-import { Search } from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
+import { ArrowUpRight, Search, Users } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import type { DashboardPatientSummary } from "@/lib/types/dashboard"
 
@@ -19,18 +20,18 @@ interface PatientsListPanelProps {
   title?: string
 }
 
-function getPatientCreatedDate(
-  patient: DashboardPatientSummary
-): string | null {
-  const raw = patient.created_at
-  if (!raw) return null
-  const date = new Date(raw)
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString()
-}
-
 export function PatientsListPanel({ patients, title }: PatientsListPanelProps) {
   const t = useTranslations("Dashboard")
+  const locale = useLocale()
   const [query, setQuery] = useState("")
+
+  const dateFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale === "es" ? "es-AR" : "en-US", {
+        dateStyle: "medium",
+      }),
+    [locale]
+  )
 
   const filteredPatients = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -53,99 +54,121 @@ export function PatientsListPanel({ patients, title }: PatientsListPanelProps) {
   }, [patients, query])
 
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-xs">
-      <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-foreground">
-          {title || t("myAssignedPatients")}
-        </h3>
-        <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-medium text-primary tabular-nums">
-          {filteredPatients.length}/{patients.length}
-        </span>
-      </div>
-
-      {patients.length > 4 && (
-        <div className="relative mb-2.5">
-          <Search
-            className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-muted-foreground"
+    <Card className="border-t-2 border-t-indigo-500/70 shadow-2xs">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground sm:text-base">
+          <Users
+            className="h-4 w-4 text-indigo-600 dark:text-indigo-400"
             aria-hidden
           />
-          <Input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("searchPatientsPlaceholder")}
-            className="h-7 rounded-lg bg-background pl-8 text-xs"
-          />
-        </div>
-      )}
+          <span>{title || t("myAssignedPatients")}</span>
+        </CardTitle>
+        <Badge
+          variant="outline"
+          className="border-indigo-500/35 bg-indigo-500/10 font-mono text-[11px] font-medium text-indigo-700 tabular-nums dark:text-indigo-300"
+        >
+          {filteredPatients.length}/{patients.length}
+        </Badge>
+      </CardHeader>
 
-      <div className="max-h-72 divide-y overflow-y-auto pr-0.5">
-        {filteredPatients.length === 0 ? (
-          <p className="py-5 text-center text-xs text-muted-foreground">
-            {t("noPatients")}
-          </p>
-        ) : (
-          filteredPatients.map((patient) => {
-            const formattedDate = getPatientCreatedDate(patient)
-            const isActive = (patient.status || "ACTIVE") === "ACTIVE"
-            const email =
-              "email" in patient && typeof patient.email === "string"
-                ? patient.email
-                : null
-
-            return (
-              <Link
-                key={patient.id}
-                href={`/dashboard/patients/${patient.id}`}
-                className="flex items-center justify-between gap-3 py-2 text-xs transition-colors first:pt-0 last:pb-0 hover:bg-muted/30"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate font-medium text-foreground">
-                      {patient.full_name}
-                    </p>
-                    {patient.specialty && (
-                      <span className="shrink-0 text-[11px] text-muted-foreground">
-                        · {patient.specialty}
-                      </span>
-                    )}
-                    {patient.has_dental_record && (
-                      <span className="py-0.2 shrink-0 rounded bg-teal-500/10 px-1.5 font-mono text-[10px] font-medium text-teal-700 dark:text-teal-300">
-                        DENTAL
-                      </span>
-                    )}
-                  </div>
-                  <p className="truncate text-[11px] text-muted-foreground">
-                    {email ||
-                      (patient.document_number
-                        ? `${patient.document_type || "DNI"}: ${patient.document_number}`
-                        : patient.affiliation_code
-                          ? `Ref: ${patient.affiliation_code}`
-                          : "")}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  {formattedDate && (
-                    <span className="hidden text-[11px] text-muted-foreground tabular-nums sm:inline">
-                      {formattedDate}
-                    </span>
-                  )}
-                  <span
-                    className={
-                      isActive
-                        ? "rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400"
-                        : "rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground"
-                    }
-                  >
-                    {patient.status || "ACTIVE"}
-                  </span>
-                </div>
-              </Link>
-            )
-          })
+      <CardContent className="space-y-3 pt-0">
+        {patients.length > 4 && (
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("searchPatientsPlaceholder")}
+              className="h-8 bg-background pl-8 text-xs"
+            />
+          </div>
         )}
-      </div>
-    </div>
+
+        <div className="max-h-96 divide-y divide-border/70 overflow-y-auto pr-0.5">
+          {filteredPatients.length === 0 ? (
+            <p className="py-6 text-center text-xs text-muted-foreground">
+              {t("noPatients")}
+            </p>
+          ) : (
+            filteredPatients.map((patient) => {
+              const parsedDate = patient.created_at
+                ? Date.parse(patient.created_at)
+                : Number.NaN
+              const formattedDate = Number.isNaN(parsedDate)
+                ? null
+                : dateFormatter.format(new Date(parsedDate))
+              const isActive = (patient.status || "ACTIVE") === "ACTIVE"
+              const email =
+                "email" in patient && typeof patient.email === "string"
+                  ? patient.email
+                  : null
+
+              return (
+                <Link
+                  key={patient.id}
+                  href={`/dashboard/patients/${patient.id}`}
+                  className="group flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-xs transition-colors hover:bg-indigo-500/[0.05]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate font-semibold text-foreground group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
+                        {patient.full_name}
+                      </p>
+                      {patient.specialty && (
+                        <span className="shrink-0 text-[11px] text-muted-foreground">
+                          · {patient.specialty}
+                        </span>
+                      )}
+                      {patient.has_dental_record && (
+                        <Badge
+                          variant="outline"
+                          className="border-teal-500/35 bg-teal-500/10 px-1.5 py-0 font-mono text-[10px] font-medium text-teal-700 dark:text-teal-300"
+                        >
+                          {t("patientsPanel.dentalBadge")}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                      {email ||
+                        (patient.document_number
+                          ? `${patient.document_type || t("patientsPanel.defaultDocType")}: ${patient.document_number}`
+                          : patient.affiliation_code
+                            ? `${t("patientsPanel.refPrefix")}: ${patient.affiliation_code}`
+                            : "")}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    {formattedDate && (
+                      <span className="hidden text-[11px] text-muted-foreground tabular-nums sm:inline">
+                        {formattedDate}
+                      </span>
+                    )}
+                    <Badge
+                      variant="outline"
+                      className={
+                        isActive
+                          ? "border-emerald-500/35 bg-emerald-500/12 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                          : "text-[10px] font-semibold text-muted-foreground"
+                      }
+                    >
+                      {patient.status || t("patientsPanel.statusActive")}
+                    </Badge>
+                    <ArrowUpRight
+                      className="h-3.5 w-3.5 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+                      aria-hidden
+                    />
+                  </div>
+                </Link>
+              )
+            })
+          )}
+        </div>
+      </CardContent>
+    </Card>
   )
 }

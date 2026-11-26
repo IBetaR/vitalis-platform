@@ -1,8 +1,8 @@
 /**
  * @file specialist-dashboard-view.tsx
- * @description Tabbed specialist clinical workspace for Vitalis Platform,
- * separating clinical/dental summaries & inspection, assigned patients directory,
- * recent activity stream, and personal financial ledger / earnings analytics.
+ * @description Tabbed specialist clinical workspace built with shadcn/ui Card,
+ * Tabs, Button, and Badge primitives, featuring soft color-coded tabs and
+ * section accents (Teal Clinical, Indigo Patients, Amber Activity, Emerald Financials).
  */
 
 "use client"
@@ -22,8 +22,16 @@ import {
   Users,
   Wallet,
 } from "lucide-react"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatsGrid } from "@/components/dashboard/stats-grid"
 import { RecentClinicalRecords } from "@/components/dashboard/recent-clinical-records"
 import { PatientsListPanel } from "@/components/dashboard/patients-list-panel"
@@ -156,7 +164,6 @@ export function SpecialistDashboardView({
     useState<boolean>(hasInitialFinancials)
   const [loadingFinancials, setLoadingFinancials] = useState<boolean>(false)
 
-  // Fetch personal financials when opening Financials or Activity tab (if not already loaded)
   useEffect(() => {
     if (
       (activeTab !== "financials" && activeTab !== "activity") ||
@@ -186,7 +193,7 @@ export function SpecialistDashboardView({
       }
     }
 
-    loadSpecialistFinancials()
+    void loadSpecialistFinancials()
     return () => {
       active = false
     }
@@ -306,12 +313,12 @@ export function SpecialistDashboardView({
   }
 
   return (
-    <div className="flex w-full flex-col gap-3.5 sm:gap-4">
+    <div className="flex w-full flex-col gap-4">
       {/* Compact Welcome Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-600/20 bg-teal-600/5 px-3.5 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-500/25 bg-teal-500/6 px-4 py-2.5 text-xs">
         <div className="flex min-w-0 items-center gap-2 text-foreground">
           <Sparkles
-            className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300"
+            className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400"
             aria-hidden
           />
           <span className="truncate font-medium">
@@ -322,7 +329,7 @@ export function SpecialistDashboardView({
           {isDentalUser && (
             <Badge
               variant="outline"
-              className="border-teal-600/30 bg-teal-600/15 font-mono text-[10px] font-semibold text-teal-800 dark:text-teal-200"
+              className="border-teal-600/35 bg-teal-500/15 font-mono text-[10px] font-semibold text-teal-800 dark:text-teal-200"
             >
               {t("specialistSection.dentalSuiteBadge")}
             </Badge>
@@ -334,209 +341,242 @@ export function SpecialistDashboardView({
       </div>
 
       {/* Header + Quick Actions */}
-      <div className="flex flex-col gap-3 rounded-2xl border bg-card px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
-            {t("specialistTitle")}
-          </h1>
-          <p className="truncate text-xs text-muted-foreground">
-            {t("specialistSubtitle", { name: displayName })}
-          </p>
-        </div>
-        <QuickActions />
-      </div>
+      <Card className="shadow-2xs">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
+              {t("specialistTitle")}
+            </h1>
+            <p className="truncate text-xs text-muted-foreground">
+              {t("specialistSubtitle", { name: displayName })}
+            </p>
+          </div>
+          <QuickActions />
+        </CardContent>
+      </Card>
 
       {/* Always-visible KPI Summary */}
       <StatsGrid kpis={data.kpis} />
 
-      {/* Workspace Tabs */}
+      {/* Color-Coded Workspace Tabs */}
       <Tabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as WorkspaceTab)}
-        className="w-full space-y-3.5"
+        className="w-full space-y-4"
       >
-        <TabsList className="h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-xl border bg-muted/40 p-1 sm:w-fit">
-          <TabsTrigger
-            value="clinical"
-            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-teal-600/35 data-[state=active]:bg-teal-600/12 data-[state=active]:text-teal-700 data-[state=active]:shadow-none dark:data-[state=active]:text-teal-300"
-          >
-            <Stethoscope className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>{t("tabs.clinicalWorkspace")}</span>
-            <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-teal-600/15 group-data-[state=active]:text-teal-800 dark:group-data-[state=active]:text-teal-200">
-              {specialistRecords.length + dentalRecords.length}
-            </span>
-          </TabsTrigger>
-
-          <TabsTrigger
-            value="patients"
-            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-indigo-500/35 data-[state=active]:bg-indigo-500/12 data-[state=active]:text-indigo-700 data-[state=active]:shadow-none dark:data-[state=active]:text-indigo-300"
-          >
-            <Users className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>{t("tabs.myPatients")}</span>
-            <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-indigo-500/15 group-data-[state=active]:text-indigo-800 dark:group-data-[state=active]:text-indigo-200">
-              {data.patients.length}
-            </span>
-          </TabsTrigger>
-
-          <TabsTrigger
-            value="activity"
-            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-amber-600/35 data-[state=active]:bg-amber-500/12 data-[state=active]:text-amber-800 data-[state=active]:shadow-none dark:data-[state=active]:text-amber-300"
-          >
-            <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>{t("tabs.recentActivity")}</span>
-            <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-amber-500/15 group-data-[state=active]:text-amber-800 dark:group-data-[state=active]:text-amber-200">
-              {activityEntries.length}
-            </span>
-          </TabsTrigger>
-
-          <TabsTrigger
-            value="financials"
-            className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-emerald-600/35 data-[state=active]:bg-emerald-500/12 data-[state=active]:text-emerald-700 data-[state=active]:shadow-none dark:data-[state=active]:text-emerald-300"
-          >
-            <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>{t("tabs.earningsAndLedger")}</span>
-            {financialsLoaded && (
-              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-emerald-600/15 group-data-[state=active]:text-emerald-800 dark:group-data-[state=active]:text-emerald-200">
-                {transactions.length}
+        <div className="rounded-xl border border-border bg-card p-1.5 shadow-2xs sm:w-fit">
+          <TabsList className="h-auto w-full justify-start gap-1.5 overflow-x-auto bg-muted/45 p-1 sm:w-fit">
+            <TabsTrigger
+              value="clinical"
+              className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-teal-500/35 data-[state=active]:bg-teal-500/12 data-[state=active]:text-teal-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-teal-300"
+            >
+              <Stethoscope
+                className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400"
+                aria-hidden
+              />
+              <span>{t("tabs.clinicalWorkspace")}</span>
+              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-teal-500/15 group-data-[state=active]:text-teal-800 dark:group-data-[state=active]:text-teal-200">
+                {specialistRecords.length + dentalRecords.length}
               </span>
-            )}
-          </TabsTrigger>
-        </TabsList>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="patients"
+              className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-indigo-500/35 data-[state=active]:bg-indigo-500/12 data-[state=active]:text-indigo-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-indigo-300"
+            >
+              <Users
+                className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400"
+                aria-hidden
+              />
+              <span>{t("tabs.myPatients")}</span>
+              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-indigo-500/15 group-data-[state=active]:text-indigo-800 dark:group-data-[state=active]:text-indigo-200">
+                {data.patients.length}
+              </span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="activity"
+              className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-amber-500/35 data-[state=active]:bg-amber-500/12 data-[state=active]:text-amber-800 data-[state=active]:shadow-2xs dark:data-[state=active]:text-amber-300"
+            >
+              <Activity
+                className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                aria-hidden
+              />
+              <span>{t("tabs.recentActivity")}</span>
+              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-amber-500/15 group-data-[state=active]:text-amber-800 dark:group-data-[state=active]:text-amber-200">
+                {activityEntries.length}
+              </span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="financials"
+              className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-emerald-500/35 data-[state=active]:bg-emerald-500/12 data-[state=active]:text-emerald-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-emerald-300"
+            >
+              <Wallet
+                className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                aria-hidden
+              />
+              <span>{t("tabs.earningsAndLedger")}</span>
+              {financialsLoaded && (
+                <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-emerald-500/15 group-data-[state=active]:text-emerald-800 dark:group-data-[state=active]:text-emerald-200">
+                  {transactions.length}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* TAB 1: Clinical / Dental Workspace */}
         <TabsContent value="clinical" className="mt-0 space-y-4">
           <RecentClinicalRecords records={specialistRecords} />
 
           {dentalRecords.length > 0 && (
-            <div className="space-y-3 rounded-2xl border border-teal-600/20 bg-card p-4 shadow-2xs">
-              <div className="flex items-center justify-between border-b pb-2.5">
-                <h3 className="flex items-center gap-2 text-sm font-bold text-teal-800 sm:text-base dark:text-teal-300">
-                  <Stethoscope
-                    className="h-4 w-4 text-teal-700 dark:text-teal-300"
-                    aria-hidden
-                  />
+            <Card className="border-t-2 border-t-teal-500/70 shadow-2xs">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-teal-800 sm:text-base dark:text-teal-300">
+                  <Stethoscope className="h-4 w-4" aria-hidden />
                   {t("specialistSection.dentalRecordsTitle", {
                     count: dentalRecords.length,
                   })}
-                </h3>
-              </div>
-              <ul className="max-h-[48vh] divide-y divide-border/70 overflow-y-auto pr-1 text-xs">
-                {dentalRecords.map((dr) => (
-                  <li
-                    key={dr.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <div>
-                      <p className="font-medium text-foreground">
-                        {dr.patient} ·{" "}
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          {dr.record_code}
-                        </span>
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {dr.specialty} · {dr.status}
-                      </p>
-                    </div>
-                    <Link
-                      href={`/dashboard/patients/${dr.patient_id}`}
-                      className="inline-flex items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                </CardTitle>
+                <Badge
+                  variant="outline"
+                  className="border-teal-500/35 bg-teal-500/10 font-mono text-[11px] text-teal-700 dark:text-teal-300"
+                >
+                  {dentalRecords.length}
+                </Badge>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <ul className="max-h-[48vh] divide-y divide-border/70 overflow-y-auto pr-1 text-xs">
+                  {dentalRecords.map((dr) => (
+                    <li
+                      key={dr.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2.5 transition-colors hover:bg-teal-500/4"
                     >
-                      <span>{t("specialistSection.openDentalChart")}</span>
-                      <ArrowUpRight className="h-3 w-3" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                      <div>
+                        <p className="font-semibold text-foreground">
+                          {dr.patient}{" "}
+                          <Badge
+                            variant="secondary"
+                            className="ml-1 font-mono text-[10px]"
+                          >
+                            {dr.record_code}
+                          </Badge>
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          {dr.specialty} · {dr.status}
+                        </p>
+                      </div>
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-7 gap-1 border-teal-500/35 text-[11px] font-medium text-teal-700 hover:bg-teal-500/10 dark:text-teal-300"
+                      >
+                        <Link href={`/dashboard/patients/${dr.patient_id}`}>
+                          <span>{t("specialistSection.openDentalChart")}</span>
+                          <ArrowUpRight className="h-3 w-3" aria-hidden />
+                        </Link>
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           )}
 
-          {/* Clinical Record Summary Preview */}
-          <div className="space-y-3.5 rounded-2xl border bg-card p-4 shadow-2xs sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+          {/* Clinical Record Summary Preview (Soft Sky Accent) */}
+          <Card className="border-t-2 border-t-sky-500/70 shadow-2xs">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-bold text-foreground sm:text-base">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground sm:text-base">
                   <FileText
-                    className="h-4 w-4 text-teal-700 dark:text-teal-300"
+                    className="h-4 w-4 text-sky-600 dark:text-sky-400"
                     aria-hidden
                   />
                   {t("recordInspector.title")}
-                </h3>
-                <p className="text-xs text-muted-foreground">
+                </CardTitle>
+                <CardDescription className="text-xs">
                   {t("recordInspector.subtitle")}
-                </p>
+                </CardDescription>
               </div>
               {specialistRecords.length > 0 && (
-                <Badge variant="outline" className="font-mono text-[11px]">
+                <Badge
+                  variant="outline"
+                  className="border-sky-500/35 bg-sky-500/10 font-mono text-[11px] text-sky-700 dark:text-sky-300"
+                >
                   {specialistRecords.length}
                 </Badge>
               )}
-            </div>
+            </CardHeader>
 
-            {specialistRecords.length === 0 ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">
-                {t("recordInspector.empty")}
-              </p>
-            ) : (
-              <div className="space-y-3.5">
-                <div className="flex gap-2 overflow-x-auto border-b pb-2.5">
-                  {specialistRecords.map((rec) => {
-                    const isSelected = selectedRecord?.id === rec.id
-                    return (
-                      <button
-                        key={rec.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => setSelectedRecordId(rec.id)}
-                        className={cn(
-                          "shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-                          isSelected
-                            ? "bg-teal-700 text-white shadow-2xs"
-                            : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-                        )}
-                      >
-                        {t("sessionBadge", {
-                          patient: rec.patient,
-                          session: rec.session,
-                        })}
-                      </button>
-                    )
-                  })}
-                </div>
+            <CardContent className="space-y-3.5 pt-0">
+              {specialistRecords.length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">
+                  {t("recordInspector.empty")}
+                </p>
+              ) : (
+                <>
+                  <div className="flex gap-2 overflow-x-auto border-b border-border/70 pb-3">
+                    {specialistRecords.map((rec) => {
+                      const isSelected = selectedRecord?.id === rec.id
+                      return (
+                        <Button
+                          key={rec.id}
+                          type="button"
+                          size="sm"
+                          variant={isSelected ? "default" : "outline"}
+                          aria-pressed={isSelected}
+                          onClick={() => setSelectedRecordId(rec.id)}
+                          className={cn(
+                            "h-8 shrink-0 text-xs font-medium",
+                            isSelected
+                              ? "bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-600 dark:hover:bg-sky-500"
+                              : "bg-background text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {t("sessionBadge", {
+                            patient: rec.patient,
+                            session: rec.session,
+                          })}
+                        </Button>
+                      )
+                    })}
+                  </div>
 
-                {selectedRecord ? (
-                  <ClinicalRecordSummaryCard record={selectedRecord} />
-                ) : (
-                  <p className="py-6 text-center text-sm text-muted-foreground">
-                    {t("recordInspector.selectPrompt")}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+                  {selectedRecord ? (
+                    <ClinicalRecordSummaryCard record={selectedRecord} />
+                  ) : (
+                    <p className="py-6 text-center text-sm text-muted-foreground">
+                      {t("recordInspector.selectPrompt")}
+                    </p>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* TAB 2: My Assigned Patients */}
         <TabsContent value="patients" className="mt-0">
-          <div className="rounded-2xl border border-indigo-500/20 bg-card p-1 shadow-2xs">
-            <PatientsListPanel
-              patients={data.patients}
-              title={t("myAssignedPatients")}
-            />
-          </div>
+          <PatientsListPanel
+            patients={data.patients}
+            title={t("myAssignedPatients")}
+          />
         </TabsContent>
 
-        {/* TAB 3: Recent Activity */}
+        {/* TAB 3: Recent Activity (Soft Amber Accent) */}
         <TabsContent value="activity" className="mt-0">
-          <div className="space-y-4 rounded-2xl border border-amber-600/20 bg-card p-4 shadow-2xs sm:p-5">
-            <div className="flex flex-col gap-3 border-b pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <Card className="border-t-2 border-t-amber-500/70 shadow-2xs">
+            <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-bold text-amber-800 sm:text-base dark:text-amber-300">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-amber-800 sm:text-base dark:text-amber-300">
                   <Activity className="h-4 w-4" aria-hidden />
                   {t("activityTab.title")}
-                </h3>
-                <p className="text-xs text-muted-foreground">
+                </CardTitle>
+                <CardDescription className="text-xs">
                   {t("activityTab.subtitle")}
-                </p>
+                </CardDescription>
               </div>
 
               <div className="flex flex-wrap gap-1.5">
@@ -551,113 +591,126 @@ export function SpecialistDashboardView({
                 ).map(([key, label]) => {
                   const active = activityFilter === key
                   return (
-                    <button
+                    <Button
                       key={key}
                       type="button"
+                      size="sm"
+                      variant={active ? "default" : "outline"}
                       aria-pressed={active}
                       onClick={() => setActivityFilter(key)}
                       className={cn(
-                        "rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+                        "h-7 px-2.5 text-xs font-medium",
                         active
-                          ? "bg-amber-600 text-white shadow-2xs"
-                          : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                          ? "bg-amber-600 text-white hover:bg-amber-700"
+                          : "bg-background text-muted-foreground hover:text-foreground"
                       )}
                     >
                       {label}
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
-            </div>
+            </CardHeader>
 
-            {filteredActivity.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                {t("activityTab.empty")}
-              </p>
-            ) : (
-              <ul className="max-h-[60vh] divide-y divide-border/70 overflow-y-auto pr-1">
-                {filteredActivity.map((entry) => {
-                  const Icon =
-                    entry.category === "clinical"
-                      ? FileText
-                      : entry.category === "appointments"
-                        ? CalendarClock
-                        : entry.category === "patients"
-                          ? UserCheck
-                          : CreditCard
+            <CardContent className="pt-0">
+              {filteredActivity.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  {t("activityTab.empty")}
+                </p>
+              ) : (
+                <ul className="max-h-[60vh] divide-y divide-border/70 overflow-y-auto pr-1">
+                  {filteredActivity.map((entry) => {
+                    const Icon =
+                      entry.category === "clinical"
+                        ? FileText
+                        : entry.category === "appointments"
+                          ? CalendarClock
+                          : entry.category === "patients"
+                            ? UserCheck
+                            : CreditCard
 
-                  return (
-                    <li
-                      key={entry.id}
-                      className="flex flex-col gap-2 py-3 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex items-start gap-3">
-                        <span
-                          className={cn(
-                            "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-                            entry.category === "clinical" &&
-                              "bg-teal-600/10 text-teal-700 dark:text-teal-300",
-                            entry.category === "appointments" &&
-                              "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-                            entry.category === "patients" &&
-                              "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
-                            entry.category === "payments" &&
-                              "bg-emerald-600/10 text-emerald-700 dark:text-emerald-300"
-                          )}
-                        >
-                          <Icon className="h-4 w-4" aria-hidden />
-                        </span>
-
-                        <div className="space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-medium text-foreground">
-                              {entry.title}
-                            </p>
-                            <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
-                              {entry.badge}
-                            </span>
-                          </div>
-                          {entry.description && (
-                            <p className="text-xs text-muted-foreground">
-                              {entry.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 self-end sm:self-center">
-                        {entry.timestamp && (
-                          <span className="text-[11px] text-muted-foreground tabular-nums">
-                            {formatActivityTime(entry.timestamp, locale)}
+                    return (
+                      <li
+                        key={entry.id}
+                        className="flex flex-col gap-2 rounded-lg px-2 py-3 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="flex items-start gap-3">
+                          <span
+                            className={cn(
+                              "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+                              entry.category === "clinical" &&
+                                "bg-teal-500/12 text-teal-700 dark:text-teal-300",
+                              entry.category === "appointments" &&
+                                "bg-amber-500/12 text-amber-700 dark:text-amber-300",
+                              entry.category === "patients" &&
+                                "bg-indigo-500/12 text-indigo-700 dark:text-indigo-300",
+                              entry.category === "payments" &&
+                                "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                            )}
+                          >
+                            <Icon className="h-4 w-4" aria-hidden />
                           </span>
-                        )}
-                        {entry.recordId ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleOpenRecordFromActivity(entry.recordId!)
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
-                          >
-                            <span>{t("activityTab.viewRecord")}</span>
-                            <ArrowUpRight className="h-3 w-3" aria-hidden />
-                          </button>
-                        ) : entry.patientHref ? (
-                          <Link
-                            href={entry.patientHref}
-                            className="inline-flex items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
-                          >
-                            <span>{t("activityTab.openItem")}</span>
-                            <ArrowUpRight className="h-3 w-3" aria-hidden />
-                          </Link>
-                        ) : null}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </div>
+
+                          <div className="space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-medium text-foreground">
+                                {entry.title}
+                              </p>
+                              <Badge
+                                variant="secondary"
+                                className="font-mono text-[10px] font-medium"
+                              >
+                                {entry.badge}
+                              </Badge>
+                            </div>
+                            {entry.description && (
+                              <p className="text-xs text-muted-foreground">
+                                {entry.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 self-end sm:self-center">
+                          {entry.timestamp && (
+                            <span className="text-[11px] text-muted-foreground tabular-nums">
+                              {formatActivityTime(entry.timestamp, locale)}
+                            </span>
+                          )}
+                          {entry.recordId ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                handleOpenRecordFromActivity(entry.recordId!)
+                              }
+                              className="h-7 gap-1 text-[11px]"
+                            >
+                              <span>{t("activityTab.viewRecord")}</span>
+                              <ArrowUpRight className="h-3 w-3" aria-hidden />
+                            </Button>
+                          ) : entry.patientHref ? (
+                            <Button
+                              asChild
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1 text-[11px]"
+                            >
+                              <Link href={entry.patientHref}>
+                                <span>{t("activityTab.openItem")}</span>
+                                <ArrowUpRight className="h-3 w-3" aria-hidden />
+                              </Link>
+                            </Button>
+                          ) : null}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* TAB 4: Personal Financial Ledger & Earnings */}
@@ -670,14 +723,12 @@ export function SpecialistDashboardView({
               <FinancialAnalyticsSkeleton />
             </div>
           ) : (
-            <div className="rounded-2xl border border-emerald-600/20 bg-card p-1 shadow-2xs">
-              <ProfileFinancialAnalytics
-                ledgers={ledgers}
-                transactions={transactions}
-                title={t("financialSection.title")}
-                subtitle={t("financialSection.subtitle")}
-              />
-            </div>
+            <ProfileFinancialAnalytics
+              ledgers={ledgers}
+              transactions={transactions}
+              title={t("financialSection.title")}
+              subtitle={t("financialSection.subtitle")}
+            />
           )}
         </TabsContent>
       </Tabs>

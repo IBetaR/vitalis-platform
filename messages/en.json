@@ -352,6 +352,34 @@
     "defaultSpecialistName": "Specialist",
     "sessionBadge": "{patient} (Session #{session})",
     "searchPatientsPlaceholder": "Filter assigned patients...",
+    "statsGrid": {
+      "currenciesCount": "{count} currencies"
+    },
+    "quickActions": {
+      "newPatient": "New Patient",
+      "appointments": "Appointments",
+      "practicesInventory": "Practices & Stock",
+      "invoices": "Invoices"
+    },
+    "recentRecords": {
+      "colPatient": "Patient",
+      "colSpecialtySession": "Specialty & Session",
+      "colStatus": "Status",
+      "colDate": "Date",
+      "sessionLabel": "Session #{session}"
+    },
+    "recordSummaryCard": {
+      "noSummaryRecorded": "No summary recorded",
+      "sessionLabel": "Session #{session}",
+      "fullRecordButton": "Full Record",
+      "diagnosisSummaryLabel": "Diagnosis / Summary"
+    },
+    "patientsPanel": {
+      "dentalBadge": "DENTAL",
+      "defaultDocType": "ID",
+      "refPrefix": "Ref",
+      "statusActive": "ACTIVE"
+    },
     "financialSection": {
       "loading": "Loading your financial ledger, earnings, and payment audit...",
       "title": "My Financial Ledger, Earnings & Payment Audit",

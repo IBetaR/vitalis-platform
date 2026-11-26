@@ -352,6 +352,34 @@
     "defaultSpecialistName": "Especialista",
     "sessionBadge": "{patient} (Sesión #{session})",
     "searchPatientsPlaceholder": "Filtrar pacientes asignados...",
+    "statsGrid": {
+      "currenciesCount": "{count} monedas"
+    },
+    "quickActions": {
+      "newPatient": "Nuevo Paciente",
+      "appointments": "Citas",
+      "practicesInventory": "Consultorios y Stock",
+      "invoices": "Facturas"
+    },
+    "recentRecords": {
+      "colPatient": "Paciente",
+      "colSpecialtySession": "Especialidad y Sesión",
+      "colStatus": "Estado",
+      "colDate": "Fecha",
+      "sessionLabel": "Sesión #{session}"
+    },
+    "recordSummaryCard": {
+      "noSummaryRecorded": "Sin resumen registrado",
+      "sessionLabel": "Sesión #{session}",
+      "fullRecordButton": "Historia Completa",
+      "diagnosisSummaryLabel": "Diagnóstico / Resumen"
+    },
+    "patientsPanel": {
+      "dentalBadge": "DENTAL",
+      "defaultDocType": "DNI",
+      "refPrefix": "Ref",
+      "statusActive": "ACTIVO"
+    },
     "financialSection": {
       "loading": "Cargando tu libro contable, ingresos y auditoría de pagos...",
       "title": "Mi Libro Contable, Ingresos y Auditoría de Pagos",
