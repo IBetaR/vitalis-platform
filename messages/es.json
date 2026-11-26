@@ -899,6 +899,8 @@
     "adjustmentsTotalLabel": "Descuentos y Donaciones",
     "netCollectibleLabel": "Neto a Cobrar",
     "nonMonetaryDonationBadge": "Sin Cobro ($0)",
+    "insufficientStockBadge": "Supera stock (disponible: {available})",
+    "sessionSavedWithStockWarning": "Sesión guardada, pero el stock era insuficiente para: {items}.",
     "adjustmentTypes": {
       "REFERRAL": "Referido",
       "FAMILY_GROUP": "Grupo Familiar",
@@ -1783,6 +1785,9 @@
     "subtitle": "Administra consultorios vinculados a especialistas, insumos y gastos de escáner/software con precios sugeridos y control de stock, además de descuentos, vouchers de cortesía, referidos y donaciones.",
     "migrationNoticeTitle": "Migración de base de datos pendiente — ejecuta el comando debajo para activar Consultorios, Inventario y Descuentos:",
     "activePracticeLabel": "Consultorio activo",
+    "common": {
+      "cancel": "Cancelar"
+    },
     "tabs": {
       "practices": "Consultorios y Especialistas",
       "inventory": "Inventario y Software ({count})",
@@ -1793,26 +1798,56 @@
       "practitionerLinked": "Especialista vinculado al consultorio.",
       "catalogSeeded": "Se cargaron {count} materiales, insumos y gastos de software en el inventario del consultorio.",
       "inventorySaved": "Ítem de inventario guardado y precio sugerido actualizado.",
-      "stockUpdated": "Stock y precio sugerido actualizados.",
+      "priceUpdated": "Costo de proveedor, margen y precio sugerido actualizados (registrado en historial).",
+      "stockUpdated": "Stock, historial de movimientos y precio sugerido actualizados.",
       "discountSaved": "Código de descuento o voucher guardado.",
       "saveError": "No se pudieron guardar los cambios."
     },
+    "specialtyFocus": {
+      "ODONTOLOGY": "Odontología y Ortodoncia",
+      "MULTIDISCIPLINARY": "Multidisciplinario",
+      "PSYCHOLOGY": "Psicología y Neurodesarrollo",
+      "GENERAL_MEDICINE": "Medicina General"
+    },
+    "practiceRoles": {
+      "OWNER": "Titular / Propietario",
+      "DIRECTOR": "Director Clínico",
+      "ASSOCIATE": "Asociado",
+      "SPECIALIST": "Especialista",
+      "ASSISTANT": "Asistente Clínico"
+    },
     "practiceForm": {
       "title": "Crear Consultorio / Clínica",
+      "description": "Registra una clínica o consultorio para vincular especialistas, citas, inventario y facturación.",
+      "nameLabel": "Nombre del Consultorio / Clínica",
       "namePlaceholder": "Nombre del Consultorio o Clínica",
-      "codePlaceholder": "Código (opcional, ej. CLN-01)",
+      "codeLabel": "Código de Clínica",
+      "codePlaceholder": "Opcional (ej. CLN-01)",
+      "taxIdLabel": "Identificación Fiscal",
       "taxIdPlaceholder": "CUIT / RIF / NIT",
+      "cityLabel": "Ciudad",
       "cityPlaceholder": "Ciudad",
+      "specialtyLabel": "Enfoque de Especialidad",
+      "countryLabel": "País",
+      "currencyLabel": "Moneda Base",
       "overheadLabel": "Costo Base de Consultorio por Sesión",
       "submitButton": "Crear Consultorio"
     },
     "practitionersPanel": {
       "title": "Especialistas y Sillones Vinculados",
+      "description": "Asigna especialistas, sillón o box de atención y porcentaje de participación del consultorio activo.",
       "chairPlaceholder": "Box / Sillón",
       "linkButton": "Vincular",
+      "colSpecialist": "Especialista",
+      "colRole": "Rol en Clínica",
+      "colShare": "Partic.",
       "empty": "Crea un consultorio primero para vincular especialistas, inventario y turnos."
     },
     "inventory": {
+      "kpiTotalItems": "Ítems en Catálogo",
+      "kpiLowStock": "Alertas de Stock Bajo",
+      "kpiSoftwareItems": "Software y Equipamiento",
+      "kpiStockValue": "Valor de Inventario (Costo)",
       "lowStockBadge": "{count} stock bajo",
       "searchPlaceholder": "Buscar SKU, insumo, proveedor...",
       "allCategories": "Todas las categorías",
@@ -1829,6 +1864,7 @@
       "minStockLabel": "Stock Mínimo",
       "monthlyLicensePlaceholder": "Licencia mensual (opcional)",
       "monthlyUsesPlaceholder": "Usos est./mes",
+      "unitMeasurePlaceholder": "UNIDAD / KIT / ESCANEO",
       "trackStockLabel": "Controlar stock",
       "saveItemButton": "Guardar Ítem",
       "colSkuItem": "SKU / Ítem",
@@ -1837,12 +1873,56 @@
       "colCost": "Costo Unit.",
       "colSuggestedPrice": "Precio Sugerido",
       "colStock": "Stock",
-      "colActions": "Reponer",
+      "colActions": "Acciones",
+      "emptyFiltered": "Ningún ítem coincide con la búsqueda o categoría actual.",
+      "monthlyCostTag": "{amount} {currency}/mes",
+      "stockFraction": "{qty} / mín {min}",
       "digitalNoStock": "Software / amortizado",
-      "restockButton": "+Stock"
+      "editPriceButton": "Costo / Precio",
+      "moveStockButton": "Stock",
+      "templateBadge": "Plantilla"
+    },
+    "editPriceDialog": {
+      "title": "Actualizar Costo y Precio Sugerido ({sku})",
+      "lowStockMultiplierLabel": "Multiplicador Stock Bajo",
+      "reasonLabel": "Motivo del Cambio de Costo / Proveedor",
+      "reasonPlaceholder": "ej. Nueva lista de proveedor, ajuste por reposición...",
+      "defaultReason": "Actualización de costo de proveedor o precio",
+      "recalculatedLabel": "Precio Sugerido Recalculado",
+      "saveButton": "Actualizar y Registrar Historial"
+    },
+    "movementDialog": {
+      "title": "Registrar Movimiento de Stock ({sku})",
+      "currentStock": "Stock actual: {qty} {unit}",
+      "typeLabel": "Tipo de Movimiento",
+      "quantityLabel": "Cantidad",
+      "unitCostLabel": "Costo Unitario de Referencia",
+      "notesLabel": "Notas / Comprobante",
+      "notesPlaceholder": "Factura de proveedor, lote/vencimiento o motivo...",
+      "confirmButton": "Registrar Movimiento"
+    },
+    "movements": {
+      "title": "Movimientos Recientes de Stock ({count})",
+      "description": "Auditoría inmutable de compras, consumos en sesión clínica, reversiones, mermas y ajustes manuales.",
+      "empty": "Aún no se registraron movimientos de inventario en este consultorio.",
+      "colDate": "Fecha",
+      "colItem": "Ítem",
+      "colType": "Movimiento",
+      "colDelta": "Variación",
+      "colUnitCost": "Costo Unit.",
+      "colNotes": "Referencia / Notas"
+    },
+    "movementTypes": {
+      "PURCHASE_RECEIPT": "Compra / Reposición",
+      "SESSION_CONSUMPTION": "Consumo en Sesión",
+      "SESSION_REVERSAL": "Reversión de Sesión",
+      "ADJUSTMENT": "Ajuste Manual",
+      "WASTE_EXPIRED": "Merma / Vencido",
+      "RETURN": "Devolución a Stock"
     },
     "discounts": {
       "formTitle": "Crear Descuento, Voucher, Referido o Donación",
+      "formDescription": "Configura códigos reutilizables para referidos, grupos familiares, amigos, cortesías o donaciones 100% sin cobro.",
       "codePlaceholder": "CÓDIGO (ej. FAMILIA-20)",
       "namePlaceholder": "Nombre del Beneficio o Voucher",
       "modePercentage": "Porcentaje (%)",
@@ -1855,6 +1935,10 @@
       "submitButton": "Guardar Código",
       "listTitle": "Códigos, Vouchers y Donaciones Activos ({count})",
       "empty": "Aún no hay códigos de descuento, vouchers o reglas de donación.",
+      "colCodeCampaign": "Código / Programa",
+      "colType": "Tipo",
+      "colBenefit": "Beneficio",
+      "colUsage": "Usos",
       "fullWaiverBadge": "Bonificado 100% ($0)",
       "redemptionsCount": "Usado {used} / {max}"
     },

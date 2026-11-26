@@ -24,6 +24,7 @@ import {
 import { encryptClinicalData } from "@/lib/security/encryption"
 import {
   calculateBillingWithAdjustments,
+  calculateSuggestedInventoryPrice,
   type AdjustmentCalcInput,
 } from "@/lib/financial/billing-adjustments"
 import type {
@@ -193,6 +194,13 @@ function buildBillingComputation(params: {
   }
 }
 
+export interface DentalInventoryWarning {
+  inventoryItemId: string
+  sku: string
+  requested: number
+  available: number
+}
+
 async function syncSessionInventoryConsumption(params: {
   supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
   practiceId: string | null | undefined
@@ -200,18 +208,25 @@ async function syncSessionInventoryConsumption(params: {
   actorId: string
   nextItems: DentalSessionBillingItem[]
   previousItems?: DentalSessionBillingItem[]
-}) {
-  if (!params.practiceId) return
-  const nextQtyByItem = new Map<string, { qty: number; unitCost: number }>()
+}): Promise<DentalInventoryWarning[]> {
+  const warnings: DentalInventoryWarning[] = []
+  if (!params.practiceId) return warnings
+
+  const nextQtyByItem = new Map<
+    string,
+    { qty: number; unitCost: number; code: string }
+  >()
   for (const item of params.nextItems) {
     if (!item.inventory_item_id) continue
     const prev = nextQtyByItem.get(item.inventory_item_id) ?? {
       qty: 0,
       unitCost: item.unit_cost ?? 0,
+      code: item.code,
     }
     nextQtyByItem.set(item.inventory_item_id, {
       qty: prev.qty + item.quantity,
       unitCost: item.unit_cost ?? prev.unitCost,
+      code: item.code || prev.code,
     })
   }
 
@@ -228,7 +243,7 @@ async function syncSessionInventoryConsumption(params: {
     ...nextQtyByItem.keys(),
     ...prevQtyByItem.keys(),
   ])
-  if (allItemIds.size === 0) return
+  if (allItemIds.size === 0) return warnings
 
   for (const itemId of allItemIds) {
     const consumedNow = nextQtyByItem.get(itemId)?.qty ?? 0
@@ -239,23 +254,55 @@ async function syncSessionInventoryConsumption(params: {
     try {
       const { data: invRow } = await params.supabase
         .from("practice_inventory_items")
-        .select("id, stock_quantity, track_inventory, unit_cost")
+        .select(
+          "id, sku, item_type, stock_quantity, min_stock_threshold, track_inventory, unit_cost, markup_pct, low_stock_price_multiplier, monthly_license_cost, estimated_monthly_uses"
+        )
         .eq("id", itemId)
         .eq("practice_id", params.practiceId)
         .maybeSingle()
 
       if (!invRow || !invRow.track_inventory) continue
 
+      const availableStock = Number(invRow.stock_quantity ?? 0)
+      if (netUsedDelta > availableStock) {
+        warnings.push({
+          inventoryItemId: invRow.id,
+          sku: String(invRow.sku ?? nextQtyByItem.get(itemId)?.code ?? itemId),
+          requested: netUsedDelta,
+          available: availableStock,
+        })
+      }
+
       const stockDelta = -netUsedDelta
       const nextStock = Math.max(
         0,
-        Number((Number(invRow.stock_quantity ?? 0) + stockDelta).toFixed(3))
+        Number((availableStock + stockDelta).toFixed(3))
       )
+
+      const pricing = calculateSuggestedInventoryPrice({
+        itemType: (invRow.item_type ?? "CONSUMABLE") as
+          | "CONSUMABLE"
+          | "MATERIAL"
+          | "SOFTWARE_FEE"
+          | "EQUIPMENT_USAGE"
+          | "SESSION_OVERHEAD",
+        unitCost: Number(invRow.unit_cost ?? 0),
+        markupPct: Number(invRow.markup_pct ?? 0),
+        stockQuantity: nextStock,
+        minStockThreshold: Number(invRow.min_stock_threshold ?? 0),
+        trackInventory: Boolean(invRow.track_inventory),
+        lowStockPriceMultiplier: Number(
+          invRow.low_stock_price_multiplier ?? 1
+        ),
+        monthlyLicenseCost: invRow.monthly_license_cost ?? null,
+        estimatedMonthlyUses: invRow.estimated_monthly_uses ?? null,
+      })
 
       await params.supabase
         .from("practice_inventory_items")
         .update({
           stock_quantity: nextStock,
+          suggested_unit_price: pricing.suggestedUnitPrice,
           updated_at: new Date().toISOString(),
         })
         .eq("id", invRow.id)
@@ -276,6 +323,8 @@ async function syncSessionInventoryConsumption(params: {
       // Best-effort when practices/inventory migration has not been applied yet
     }
   }
+
+  return warnings
 }
 
 async function recordBillingAdjustmentRedemptions(params: {
@@ -618,6 +667,7 @@ export async function saveDentalSessionAction(input: unknown): Promise<
     clinicalRecordId: string
     transactionId?: string
     billingSummary?: DentalSessionBillingSummary
+    inventoryWarnings?: DentalInventoryWarning[]
   }>
 > {
   const parsed = saveDentalSessionSchema.safeParse(input)
@@ -1013,8 +1063,9 @@ export async function saveDentalSessionAction(input: unknown): Promise<
   }
 
   // 6. Deduct consumed practice inventory & log discount/voucher/donation redemptions
+  let inventoryWarnings: DentalInventoryWarning[] = []
   if (billingSummary) {
-    await Promise.all([
+    const [warnings] = await Promise.all([
       syncSessionInventoryConsumption({
         supabase,
         practiceId: values.practiceId,
@@ -1034,6 +1085,7 @@ export async function saveDentalSessionAction(input: unknown): Promise<
         adjustments: billingSummary.adjustments ?? [],
       }),
     ])
+    inventoryWarnings = warnings
   }
 
   revalidatePath(`/dashboard/patients/${values.patientId}`)
@@ -1049,6 +1101,7 @@ export async function saveDentalSessionAction(input: unknown): Promise<
       clinicalRecordId: clinicalRecord.id,
       transactionId,
       billingSummary,
+      inventoryWarnings,
     },
   }
 }
@@ -1056,13 +1109,14 @@ export async function saveDentalSessionAction(input: unknown): Promise<
 /**
  * Updates billing items, partner coverage, price, or paid status on an already-saved
  * dental session and propagates those changes to the linked appointment, clinical record,
- * and unified financial transaction (adjusting practitioner ledgers cleanly).
+ * practice inventory (delta reversal/consumption), and unified financial transaction.
  */
 export async function updateDentalSessionBillingAction(input: unknown): Promise<
   DentalActionResult<{
     sessionId: string
     transactionId?: string
     billingSummary: DentalSessionBillingSummary
+    inventoryWarnings?: DentalInventoryWarning[]
   }>
 > {
   const parsed = updateDentalSessionBillingSchema.safeParse(input)
@@ -1088,18 +1142,48 @@ export async function updateDentalSessionBillingAction(input: unknown): Promise<
     }
   }
 
-  const { data: sessionRow, error: sessError } = await supabase
+  let { data: sessionRow, error: sessError } = await supabase
     .from("odontogram_sessions")
     .select(
-      "id, dental_record_id, clinical_record_id, appointment_id, patient_id, practitioner_id, session_number, session_notes"
+      "id, dental_record_id, clinical_record_id, appointment_id, practice_id, billing_summary, patient_id, practitioner_id, session_number, session_notes"
     )
     .eq("id", values.sessionId)
     .eq("patient_id", values.patientId)
     .maybeSingle()
 
+  if (sessError && /practice_id|billing_summary/i.test(sessError.message)) {
+    const fallback = await supabase
+      .from("odontogram_sessions")
+      .select(
+        "id, dental_record_id, clinical_record_id, appointment_id, patient_id, practitioner_id, session_number, session_notes"
+      )
+      .eq("id", values.sessionId)
+      .eq("patient_id", values.patientId)
+      .maybeSingle()
+    sessionRow = fallback.data
+      ? {
+          ...fallback.data,
+          practice_id: null,
+          billing_summary: null,
+        }
+      : null
+    sessError = fallback.error
+  }
+
   if (sessError || !sessionRow) {
     return { success: false, error: "Odontogram session not found" }
   }
+
+  const previousBillingSummary = (sessionRow.billing_summary ??
+    null) as DentalSessionBillingSummary | null
+  const previousItems = Array.isArray(previousBillingSummary?.line_items)
+    ? previousBillingSummary.line_items
+    : []
+  const effectivePracticeId =
+    values.practiceId ??
+    sessionRow.practice_id ??
+    previousBillingSummary?.practice_id ??
+    null
 
   const isExecutive = hasExecutiveClinicalAccess(actor)
   let isAssignedToPatient = isExecutive
@@ -1294,24 +1378,39 @@ export async function updateDentalSessionBillingAction(input: unknown): Promise<
     billingSummary.transaction_id = transactionId ?? null
   }
 
-  // 4. Persist updated billing_summary, quote_id, partner_id, appointment_id on odontogram_sessions
+  // 4. Sync delta inventory consumption / reversal if items or quantities changed
+  const inventoryWarnings = await syncSessionInventoryConsumption({
+    supabase,
+    practiceId: effectivePracticeId,
+    sessionId: sessionRow.id,
+    actorId: actor.id,
+    nextItems: billingSummary.line_items,
+    previousItems,
+  })
+
+  // 5. Persist updated billing_summary, quote_id, partner_id, appointment_id on odontogram_sessions
   const { error: updateErr } = await supabase
     .from("odontogram_sessions")
     .update({
       appointment_id: linkedAppointmentId ?? null,
+      practice_id: effectivePracticeId,
       quote_id: billingSummary.quote_id ?? null,
       partner_id: billingSummary.partner_id ?? null,
       billing_summary: billingSummary,
     })
     .eq("id", sessionRow.id)
 
-  if (updateErr && !/quote_id|partner_id|billing_summary/i.test(updateErr.message)) {
+  if (
+    updateErr &&
+    !/practice_id|quote_id|partner_id|billing_summary/i.test(updateErr.message)
+  ) {
     return { success: false, error: updateErr.message }
   }
 
   revalidatePath(`/dashboard/patients/${sessionRow.patient_id}`)
   revalidatePath("/dashboard/appointments")
   revalidatePath("/dashboard/invoices")
+  revalidatePath("/dashboard/practices")
   revalidatePath("/dashboard")
 
   return {
@@ -1320,6 +1419,7 @@ export async function updateDentalSessionBillingAction(input: unknown): Promise<
       sessionId: sessionRow.id,
       transactionId,
       billingSummary,
+      inventoryWarnings,
     },
   }
 }

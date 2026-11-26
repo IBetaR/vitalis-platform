@@ -899,6 +899,8 @@
     "adjustmentsTotalLabel": "Discounts & Donations",
     "netCollectibleLabel": "Net Collectible",
     "nonMonetaryDonationBadge": "Non-Monetary ($0)",
+    "insufficientStockBadge": "Exceeds stock ({available} left)",
+    "sessionSavedWithStockWarning": "Session saved, but stock was insufficient for: {items}.",
     "adjustmentTypes": {
       "REFERRAL": "Referral",
       "FAMILY_GROUP": "Family Group",
@@ -1783,6 +1785,9 @@
     "subtitle": "Manage clinical practices linked to specialists, consumables and scanner/software pricing with live stock tracking, and discounts, courtesy vouchers, referrals, or pro-bono donations.",
     "migrationNoticeTitle": "Database migration pending — run the command below to activate Practices, Inventory & Discounts:",
     "activePracticeLabel": "Active practice",
+    "common": {
+      "cancel": "Cancel"
+    },
     "tabs": {
       "practices": "Practices & Specialists",
       "inventory": "Inventory & Software ({count})",
@@ -1793,26 +1798,56 @@
       "practitionerLinked": "Specialist linked to practice.",
       "catalogSeeded": "Seeded {count} clinical materials, consumables, and software items into practice inventory.",
       "inventorySaved": "Inventory item saved and suggested price updated.",
-      "stockUpdated": "Stock level and suggested price updated.",
+      "priceUpdated": "Supplier cost, markup, and suggested price updated (logged to price history).",
+      "stockUpdated": "Stock level, movement log, and suggested price updated.",
       "discountSaved": "Discount / voucher code saved.",
       "saveError": "Could not save changes."
     },
+    "specialtyFocus": {
+      "ODONTOLOGY": "Odontology & Orthodontics",
+      "MULTIDISCIPLINARY": "Multidisciplinary",
+      "PSYCHOLOGY": "Psychology & Neurodevelopment",
+      "GENERAL_MEDICINE": "General Medicine"
+    },
+    "practiceRoles": {
+      "OWNER": "Owner",
+      "DIRECTOR": "Clinical Director",
+      "ASSOCIATE": "Associate",
+      "SPECIALIST": "Specialist",
+      "ASSISTANT": "Clinical Assistant"
+    },
     "practiceForm": {
       "title": "Create Clinical Practice / Clinic",
+      "description": "Register a clinic or consulting room to link specialists, appointments, stock, and invoices.",
+      "nameLabel": "Practice / Clinic Name",
       "namePlaceholder": "Practice or Clinic Name",
-      "codePlaceholder": "Code (optional, e.g. CLN-01)",
+      "codeLabel": "Clinic Code",
+      "codePlaceholder": "Optional (e.g. CLN-01)",
+      "taxIdLabel": "Tax ID",
       "taxIdPlaceholder": "Tax ID / CUIT / RIF",
+      "cityLabel": "City",
       "cityPlaceholder": "City",
+      "specialtyLabel": "Specialty Focus",
+      "countryLabel": "Country",
+      "currencyLabel": "Default Currency",
       "overheadLabel": "Default Session Chairside Overhead",
       "submitButton": "Create Practice"
     },
     "practitionersPanel": {
       "title": "Linked Specialists & Chairs",
+      "description": "Assign clinical specialists, box/chair labels, and revenue share for the active practice.",
       "chairPlaceholder": "Chair / Box",
       "linkButton": "Link",
+      "colSpecialist": "Specialist",
+      "colRole": "Practice Role",
+      "colShare": "Share",
       "empty": "Create a practice first to link specialists, inventory, and appointments."
     },
     "inventory": {
+      "kpiTotalItems": "Catalog Items",
+      "kpiLowStock": "Low Stock Alerts",
+      "kpiSoftwareItems": "Software & Digital Fees",
+      "kpiStockValue": "Inventory Value (Cost)",
       "lowStockBadge": "{count} low stock",
       "searchPlaceholder": "Search SKU, material, supplier...",
       "allCategories": "All categories",
@@ -1829,6 +1864,7 @@
       "minStockLabel": "Min Stock",
       "monthlyLicensePlaceholder": "Monthly license cost (optional)",
       "monthlyUsesPlaceholder": "Est. uses/mo",
+      "unitMeasurePlaceholder": "UNIT / KIT / SCAN",
       "trackStockLabel": "Track stock",
       "saveItemButton": "Save Item",
       "colSkuItem": "SKU / Item",
@@ -1837,12 +1873,56 @@
       "colCost": "Unit Cost",
       "colSuggestedPrice": "Suggested Price",
       "colStock": "Stock",
-      "colActions": "Restock",
+      "colActions": "Actions",
+      "emptyFiltered": "No inventory items match the current search or category filter.",
+      "monthlyCostTag": "{amount} {currency}/mo",
+      "stockFraction": "{qty} / min {min}",
       "digitalNoStock": "Software / amortized",
-      "restockButton": "+Stock"
+      "editPriceButton": "Cost / Price",
+      "moveStockButton": "Stock",
+      "templateBadge": "Template"
+    },
+    "editPriceDialog": {
+      "title": "Update Cost & Suggested Price ({sku})",
+      "lowStockMultiplierLabel": "Low-Stock Multiplier",
+      "reasonLabel": "Price / Supplier Change Reason",
+      "reasonPlaceholder": "e.g. New supplier invoice, inflation adjustment...",
+      "defaultReason": "Supplier cost or pricing update",
+      "recalculatedLabel": "Recalculated Suggested Price",
+      "saveButton": "Update & Log History"
+    },
+    "movementDialog": {
+      "title": "Record Stock Movement ({sku})",
+      "currentStock": "Current stock: {qty} {unit}",
+      "typeLabel": "Movement Type",
+      "quantityLabel": "Quantity",
+      "unitCostLabel": "Unit Cost Snapshot",
+      "notesLabel": "Notes / Reference",
+      "notesPlaceholder": "Supplier invoice #, lot/expiry, or adjustment note...",
+      "confirmButton": "Apply Movement"
+    },
+    "movements": {
+      "title": "Recent Stock Movements ({count})",
+      "description": "Immutable audit log of purchases, clinical session consumption, reversals, waste, and manual adjustments.",
+      "empty": "No stock movements recorded yet for this practice.",
+      "colDate": "Date",
+      "colItem": "Item",
+      "colType": "Movement",
+      "colDelta": "Qty Delta",
+      "colUnitCost": "Unit Cost",
+      "colNotes": "Reference / Notes"
+    },
+    "movementTypes": {
+      "PURCHASE_RECEIPT": "Purchase / Restock",
+      "SESSION_CONSUMPTION": "Session Consumption",
+      "SESSION_REVERSAL": "Session Reversal",
+      "ADJUSTMENT": "Manual Adjustment",
+      "WASTE_EXPIRED": "Waste / Expired",
+      "RETURN": "Return to Stock"
     },
     "discounts": {
       "formTitle": "Create Discount, Voucher, Referral or Donation Code",
+      "formDescription": "Configure reusable referral, family/friends, courtesy voucher, or 100% pro-bono donation codes.",
       "codePlaceholder": "CODE (e.g. FAMILY-20)",
       "namePlaceholder": "Campaign or Voucher Name",
       "modePercentage": "Percentage (%)",
@@ -1855,6 +1935,10 @@
       "submitButton": "Save Code",
       "listTitle": "Active Codes, Vouchers & Donations ({count})",
       "empty": "No discount codes, vouchers, or donation rules configured yet.",
+      "colCodeCampaign": "Code / Program",
+      "colType": "Type",
+      "colBenefit": "Benefit",
+      "colUsage": "Usage",
       "fullWaiverBadge": "100% Waived ($0)",
       "redemptionsCount": "Used {used} / {max}"
     },

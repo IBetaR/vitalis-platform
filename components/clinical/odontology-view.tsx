@@ -1105,7 +1105,20 @@ export function OdontologyView({
         setFeedback({ type: "err", msg: res.error ?? tForm("toastError") })
         setSavePulse("error")
       } else {
-        setFeedback({ type: "ok", msg: tDental("sessionSaved") })
+        const warnings = res.data?.inventoryWarnings ?? []
+        if (warnings.length > 0) {
+          const summaryList = warnings
+            .map((w) => `${w.sku} (${w.requested}/${w.available})`)
+            .join(", ")
+          setFeedback({
+            type: "err",
+            msg: tDental("sessionSavedWithStockWarning", {
+              items: summaryList,
+            }),
+          })
+        } else {
+          setFeedback({ type: "ok", msg: tDental("sessionSaved") })
+        }
         await hydrateSuite({ replaceEntries: true })
         setSavePulse("saved")
       }
@@ -1129,12 +1142,15 @@ export function OdontologyView({
           source: item.source,
           quoteItemId: item.quote_item_id ?? null,
           tariffId: item.tariff_id ?? null,
+          inventoryItemId: item.inventory_item_id ?? null,
+          itemType: item.item_type ?? null,
           code: item.code,
           description: item.description,
           toothFdi: item.tooth_fdi ?? null,
           surface: item.surface ?? null,
           quantity: Math.max(1, Number(item.quantity ?? 1)),
           unitPrice: Math.max(0, Number(item.unit_price ?? 0)),
+          unitCost: Math.max(0, Number(item.unit_cost ?? 0)),
         }))
     )
   }
@@ -1146,6 +1162,10 @@ export function OdontologyView({
       const res = await updateDentalSessionBillingAction({
         sessionId: sess.id,
         patientId,
+        practiceId:
+          sess.practice_id ??
+          sess.billing_summary?.practice_id ??
+          (selectedPracticeId || null),
         appointmentId: sess.appointment_id ?? null,
         quoteId: sess.quote_id ?? null,
         appointmentBasePrice: Math.max(0, Number(editBasePrice) || 0),
@@ -1162,12 +1182,15 @@ export function OdontologyView({
           source: item.source,
           quoteItemId: item.quoteItemId ?? null,
           tariffId: item.tariffId ?? null,
+          inventoryItemId: item.inventoryItemId ?? null,
+          itemType: item.itemType ?? null,
           code: item.code,
           description: item.description,
           toothFdi: item.toothFdi ?? null,
           surface: item.surface ?? null,
           quantity: Math.max(1, item.quantity),
           unitPrice: Math.max(0, item.unitPrice),
+          unitCost: Math.max(0, item.unitCost ?? 0),
         })),
       })
 
@@ -1176,7 +1199,18 @@ export function OdontologyView({
         return
       }
       setEditingSessionId(null)
-      setFeedback({ type: "ok", msg: tDental("billingUpdatedMessage") })
+      const warnings = res.data?.inventoryWarnings ?? []
+      if (warnings.length > 0) {
+        const summaryList = warnings
+          .map((w) => `${w.sku} (${w.requested}/${w.available})`)
+          .join(", ")
+        setFeedback({
+          type: "err",
+          msg: tDental("sessionSavedWithStockWarning", { items: summaryList }),
+        })
+      } else {
+        setFeedback({ type: "ok", msg: tDental("billingUpdatedMessage") })
+      }
       await hydrateSuite()
     })
   }
@@ -1512,7 +1546,7 @@ export function OdontologyView({
                                 })
                               }}
                               aria-label={tDental("practiceSelectorLabel")}
-                              className={`${CONTROL_CLASS} max-w-[200px]`}
+                              className={`${CONTROL_CLASS} max-w-50`}
                             >
                               <option value="">
                                 {tDental("noPracticeOption")}
@@ -1760,7 +1794,7 @@ export function OdontologyView({
                                   onChange={(e) =>
                                     setSelectedSessionTariffId(e.target.value)
                                   }
-                                  className={`${CONTROL_CLASS} max-w-[220px]`}
+                                  className={`${CONTROL_CLASS} max-w-55`}
                                 >
                                   {tariffs.map((tr) => (
                                     <option key={tr.id} value={tr.id}>
@@ -1805,7 +1839,7 @@ export function OdontologyView({
                               onChange={(e) =>
                                 setSelectedInventoryItemId(e.target.value)
                               }
-                              className={`${CONTROL_CLASS} min-w-[240px] flex-1`}
+                              className={`${CONTROL_CLASS} min-w-60 flex-1`}
                             >
                               {practiceContext.inventoryItems.map((inv) => (
                                 <option key={inv.id} value={inv.id}>
@@ -1880,19 +1914,37 @@ export function OdontologyView({
 
                         {sessionItems.length > 0 && (
                           <div className="divide-y divide-border/70 rounded-lg border border-border/60 bg-background">
-                            {sessionItems.map((item) => (
-                              <div
-                                key={item.localId}
-                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <span className="font-mono font-semibold text-foreground">
-                                    {item.code}
-                                  </span>{" "}
-                                  <span className="text-foreground">
-                                    {item.description}
-                                  </span>
-                                </div>
+                            {sessionItems.map((item) => {
+                              const matchedInv = item.inventoryItemId
+                                ? practiceContext.inventoryItems.find(
+                                    (inv) => inv.id === item.inventoryItemId
+                                  )
+                                : null
+                              const exceedsStock = Boolean(
+                                matchedInv &&
+                                  matchedInv.track_inventory &&
+                                  item.quantity > matchedInv.stock_quantity
+                              )
+                              return (
+                                <div
+                                  key={item.localId}
+                                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <span className="font-mono font-semibold text-foreground">
+                                      {item.code}
+                                    </span>{" "}
+                                    <span className="text-foreground">
+                                      {item.description}
+                                    </span>
+                                    {exceedsStock && matchedInv && (
+                                      <span className="ml-2 inline-flex items-center rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                        {tDental("insufficientStockBadge", {
+                                          available: matchedInv.stock_quantity,
+                                        })}
+                                      </span>
+                                    )}
+                                  </div>
                                 <div className="flex items-center gap-2 tabular-nums">
                                   <input
                                     type="number"
@@ -1958,7 +2010,8 @@ export function OdontologyView({
                                   </button>
                                 </div>
                               </div>
-                            ))}
+                              )
+                            })}
                           </div>
                         )}
                       </div>

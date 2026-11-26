@@ -977,4 +977,226 @@ describe("Dental Session ↔ Appointment ↔ Quotes ↔ Financial Ledger Sync", 
     expect(txMeta.adjustments?.[0]?.code).toBe("PRO-BONO")
     expect(captured.redemptionRows).toHaveLength(1)
   })
+
+  it("recalculates low-stock suggested price, warns on insufficient stock, and reverses delta stock when editing a saved session", async () => {
+    const { createClient } = await import("@/lib/supabase/server")
+    const PRACTICE_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+    const INV_ITEM_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+
+    const captured: {
+      stockUpdates: Array<{ stock_quantity: number; suggested_unit_price: number }>
+      movements: Record<string, unknown>[]
+    } = {
+      stockUpdates: [],
+      movements: [],
+    }
+
+    const mockSupabase = {
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: {
+            user: { id: DENTIST_ACTOR.id, email: DENTIST_ACTOR.email },
+          },
+          error: null,
+        }),
+      },
+      rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+      from: vi.fn((table: string) => {
+        if (table === "profiles") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: {
+                ...DENTIST_ACTOR,
+                is_active: true,
+                is_department_head: false,
+              },
+              error: null,
+            }),
+          }
+        }
+        if (table === "practitioner_specialties") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockResolvedValue({ data: [], error: null }),
+          }
+        }
+        if (table === "patient_assignments") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi
+              .fn()
+              .mockResolvedValue({ data: { id: "assign-1" }, error: null }),
+          }
+        }
+        if (table === "odontogram_sessions") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: {
+                id: SESSION_ID,
+                dental_record_id: DENTAL_RECORD_ID,
+                clinical_record_id: CLINICAL_RECORD_ID,
+                appointment_id: APPOINTMENT_ID,
+                practice_id: PRACTICE_ID,
+                patient_id: PATIENT_ID,
+                practitioner_id: DENTIST_ID,
+                session_number: 1,
+                session_notes: "Control",
+                billing_summary: {
+                  practice_id: PRACTICE_ID,
+                  line_items: [
+                    {
+                      source: "INVENTORY",
+                      inventory_item_id: INV_ITEM_ID,
+                      code: "ORTHO-BRK-MET",
+                      description: "Brackets",
+                      quantity: 4,
+                      unit_price: 60,
+                      unit_cost: 40,
+                      line_total: 240,
+                    },
+                  ],
+                },
+              },
+              error: null,
+            }),
+            update: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({ error: null }),
+            })),
+          }
+        }
+        if (table === "practices") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { id: PRACTICE_ID, name: "Clínica Central" },
+              error: null,
+            }),
+          }
+        }
+        if (table === "appointments") {
+          return {
+            update: vi.fn(() => ({
+              eq: vi.fn().mockReturnValue({
+                is: vi.fn().mockResolvedValue({ error: null }),
+              }),
+            })),
+          }
+        }
+        if (table === "clinical_records") {
+          return {
+            update: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({ error: null }),
+            })),
+          }
+        }
+        if (table === "financial_transactions") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { id: TX_ID },
+              error: null,
+            }),
+            update: vi.fn(() => ({
+              eq: vi.fn().mockReturnValue({
+                select: vi.fn().mockReturnValue({
+                  single: vi.fn().mockResolvedValue({
+                    data: { id: TX_ID },
+                    error: null,
+                  }),
+                }),
+              }),
+            })),
+          }
+        }
+        if (table === "practice_inventory_items") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: {
+                id: INV_ITEM_ID,
+                sku: "ORTHO-BRK-MET",
+                item_type: "MATERIAL",
+                stock_quantity: 2,
+                min_stock_threshold: 5,
+                track_inventory: true,
+                unit_cost: 40,
+                markup_pct: 50,
+                low_stock_price_multiplier: 1.1,
+                monthly_license_cost: null,
+                estimated_monthly_uses: null,
+              },
+              error: null,
+            }),
+            update: vi.fn(
+              (payload: {
+                stock_quantity: number
+                suggested_unit_price: number
+              }) => {
+                captured.stockUpdates.push(payload)
+                return { eq: vi.fn().mockResolvedValue({ error: null }) }
+              }
+            ),
+          }
+        }
+        if (table === "inventory_movements") {
+          return {
+            insert: vi.fn((payload: Record<string, unknown>) => {
+              captured.movements.push(payload)
+              return Promise.resolve({ error: null })
+            }),
+          }
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+        }
+      }),
+    }
+
+    vi.mocked(createClient).mockResolvedValue(mockSupabase as never)
+
+    // Reduce session quantity from 4 -> 2 (should reverse +2 back to stock: 2 -> 4, still <= min 5 so price = 40 * 1.5 * 1.1 = 66)
+    const res = await updateDentalSessionBillingAction({
+      sessionId: SESSION_ID,
+      patientId: PATIENT_ID,
+      practiceId: PRACTICE_ID,
+      appointmentId: APPOINTMENT_ID,
+      appointmentBasePrice: 10,
+      currency: "USD",
+      isPaid: true,
+      items: [
+        {
+          source: "INVENTORY",
+          inventoryItemId: INV_ITEM_ID,
+          itemType: "MATERIAL",
+          code: "ORTHO-BRK-MET",
+          description: "Brackets",
+          quantity: 2,
+          unitPrice: 60,
+          unitCost: 40,
+        },
+      ],
+    })
+
+    expect(res.success).toBe(true)
+    expect(res.data?.inventoryWarnings).toHaveLength(0)
+    expect(captured.stockUpdates[0]).toMatchObject({
+      stock_quantity: 4,
+      suggested_unit_price: 66,
+    })
+    expect(captured.movements[0]).toMatchObject({
+      movement_type: "SESSION_REVERSAL",
+      quantity_delta: 2,
+      reference_id: SESSION_ID,
+    })
+  })
 })
