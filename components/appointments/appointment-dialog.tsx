@@ -9,7 +9,14 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { FileSpreadsheet, Stethoscope, Trash2, User } from "lucide-react"
+import {
+  CheckCircle2,
+  FileSpreadsheet,
+  Stethoscope,
+  Trash2,
+  User,
+  XCircle,
+} from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -91,6 +98,8 @@ interface AppointmentDialogProps {
   ) => void
   onSubmitUpdate: (values: AppointmentUpdateFormValues) => void
   onDelete?: (id: string) => void
+  isPatientView?: boolean
+  onPatientDecision?: (id: string, status: "CONFIRMED" | "CANCELLED") => void
   onValidationError: (message: string) => void
 }
 
@@ -115,11 +124,14 @@ export function AppointmentDialog({
   onSubmitCreate,
   onSubmitUpdate,
   onDelete,
+  isPatientView = false,
+  onPatientDecision,
   onValidationError,
 }: AppointmentDialogProps) {
   const locale = useLocale()
   const t = useTranslations("Appointments")
   const tStatuses = useTranslations("Appointments.statuses")
+  const tPortalApt = useTranslations("PatientPortal.appointments")
 
   const isEditing = Boolean(appointment)
   const canManage = isEditing ? Boolean(appointment?.canManage) : true
@@ -293,12 +305,14 @@ export function AppointmentDialog({
                 <p className="mt-1 font-semibold text-foreground">
                   {appointment.patientName}
                 </p>
-                <Link
-                  href={`/dashboard/patients/${appointment.patientId}`}
-                  className="mt-1 inline-block text-[11px] font-medium text-teal-700 underline dark:text-teal-400"
-                >
-                  {labels.openPatientRecord}
-                </Link>
+                {!isPatientView && (
+                  <Link
+                    href={`/dashboard/patients/${appointment.patientId}`}
+                    className="mt-1 inline-block text-[11px] font-medium text-teal-700 underline dark:text-teal-400"
+                  >
+                    {labels.openPatientRecord}
+                  </Link>
+                )}
               </div>
 
               <div className="rounded-xl border bg-muted/30 p-3">
@@ -550,6 +564,54 @@ export function AppointmentDialog({
               </span>
             )}
           </div>
+
+          {!canManage &&
+            isEditing &&
+            appointment &&
+            appointment.canConfirmOrCancel &&
+            onPatientDecision && (
+              <DialogFooter className="gap-2 border-t pt-3 sm:justify-between">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={onClose}
+                  className="h-8 rounded-xl px-3.5 text-xs font-medium"
+                >
+                  {labels.cancel}
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {appointment.status !== "CONFIRMED" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isPending}
+                      onClick={() =>
+                        onPatientDecision(appointment.id, "CONFIRMED")
+                      }
+                      className="h-8 gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                      <span>{tPortalApt("confirmButton")}</span>
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isPending}
+                    onClick={() =>
+                      onPatientDecision(appointment.id, "CANCELLED")
+                    }
+                    className="h-8 gap-1.5 rounded-xl border-destructive/40 px-3.5 text-xs font-medium text-destructive hover:bg-destructive/10"
+                  >
+                    <XCircle className="h-3.5 w-3.5" aria-hidden />
+                    <span>{tPortalApt("cancelButton")}</span>
+                  </Button>
+                </div>
+              </DialogFooter>
+            )}
 
           {canManage && (
             <DialogFooter

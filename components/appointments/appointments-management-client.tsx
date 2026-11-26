@@ -44,6 +44,7 @@ interface AppointmentsManagementClientProps {
   canCreate?: boolean
   canSelectAnyPractitioner?: boolean
   actorId?: string
+  actorRole?: string
 }
 
 const STATUS_OPTIONS = [
@@ -61,7 +62,11 @@ export function AppointmentsManagementClient({
   canCreate = false,
   canSelectAnyPractitioner = false,
   actorId = "",
+  actorRole = "",
 }: AppointmentsManagementClientProps) {
+  const normalizedActorRole = actorRole.trim().toUpperCase()
+  const isPatientView =
+    normalizedActorRole === "PATIENT" || normalizedActorRole === "CLIENT_VIEWER"
   const t = useTranslations("Appointments.emptyState")
   const tAppointments = useTranslations("Appointments")
   const tFilters = useTranslations("Appointments.filters")
@@ -365,6 +370,36 @@ export function AppointmentsManagementClient({
     })
   }
 
+  const handlePatientDecision = (
+    id: string,
+    status: "CONFIRMED" | "CANCELLED"
+  ) => {
+    setFeedback(null)
+    startTransition(async () => {
+      const res = await updateAppointmentAction({ id, status })
+      if (!res.success) {
+        setFeedback({
+          type: "err",
+          msg: res.error ?? tFeedback("updateError"),
+        })
+        return
+      }
+      setAppointments((prev) =>
+        prev.map((a) =>
+          a.id === id
+            ? {
+                ...a,
+                status,
+                canConfirmOrCancel: status !== "CANCELLED",
+              }
+            : a
+        )
+      )
+      setSelectedAppointment(null)
+      setFeedback({ type: "ok", msg: tFeedback("statusUpdated") })
+    })
+  }
+
   const feedbackClass =
     feedback?.type === "ok"
       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
@@ -395,6 +430,7 @@ export function AppointmentsManagementClient({
         hasFiltersApplied={hasFiltersApplied}
         onResetFilters={handleResetFilters}
         canCreate={canCreate}
+        hidePatientFilter={isPatientView}
         onOpenNewModal={() => setIsNewModalOpen(true)}
         onSelectChannelPreview={handleSelectChannelPreview}
         labels={filterLabels}
@@ -480,6 +516,8 @@ export function AppointmentsManagementClient({
           onSubmitCreate={handleCreateSubmit}
           onSubmitUpdate={handleUpdateSubmit}
           onDelete={handleDelete}
+          isPatientView={isPatientView}
+          onPatientDecision={handlePatientDecision}
           onValidationError={(msg) => setFeedback({ type: "err", msg })}
         />
       )}

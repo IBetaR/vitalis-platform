@@ -62,6 +62,7 @@ interface AppointmentsFiltersBarProps {
   hasFiltersApplied: boolean
   onResetFilters: () => void
   canCreate: boolean
+  hidePatientFilter?: boolean
   onOpenNewModal: () => void
   onSelectChannelPreview: (channelName: string) => void
   labels: AppointmentsFiltersBarLabels
@@ -88,6 +89,7 @@ export function AppointmentsFiltersBar({
   hasFiltersApplied,
   onResetFilters,
   canCreate,
+  hidePatientFilter = false,
   onOpenNewModal,
   onSelectChannelPreview,
   labels,
@@ -141,7 +143,11 @@ export function AppointmentsFiltersBar({
         </div>
       </div>
 
-      <div className="grid gap-2.5 rounded-2xl border bg-card p-3 shadow-2xs sm:grid-cols-2 lg:grid-cols-6">
+      <div
+        className={`grid gap-2.5 rounded-2xl border bg-card p-3 shadow-2xs sm:grid-cols-2 ${
+          hidePatientFilter ? "lg:grid-cols-5" : "lg:grid-cols-6"
+        }`}
+      >
         <Select value={practitionerFilter} onValueChange={onPractitionerChange}>
           <SelectTrigger
             aria-label={labels.allPractitioners}
@@ -161,24 +167,26 @@ export function AppointmentsFiltersBar({
           </SelectContent>
         </Select>
 
-        <Select value={patientFilter} onValueChange={onPatientChange}>
-          <SelectTrigger
-            aria-label={labels.allPatients}
-            className="h-8 w-full rounded-lg bg-background text-xs"
-          >
-            <SelectValue placeholder={labels.allPatients} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL" className="text-xs">
-              {labels.allPatients}
-            </SelectItem>
-            {patientOptions.map((pt) => (
-              <SelectItem key={pt.id} value={pt.id} className="text-xs">
-                {pt.name}
+        {!hidePatientFilter && (
+          <Select value={patientFilter} onValueChange={onPatientChange}>
+            <SelectTrigger
+              aria-label={labels.allPatients}
+              className="h-8 w-full rounded-lg bg-background text-xs"
+            >
+              <SelectValue placeholder={labels.allPatients} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL" className="text-xs">
+                {labels.allPatients}
               </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+              {patientOptions.map((pt) => (
+                <SelectItem key={pt.id} value={pt.id} className="text-xs">
+                  {pt.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
 
         <Select value={statusFilter} onValueChange={onStatusChange}>
           <SelectTrigger

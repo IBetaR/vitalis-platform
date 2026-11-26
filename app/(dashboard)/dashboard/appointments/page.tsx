@@ -29,6 +29,7 @@ export default async function AppointmentsPage() {
         canCreate={workspace.canCreate}
         canSelectAnyPractitioner={workspace.canSelectAnyPractitioner}
         actorId={workspace.actorId}
+        actorRole={workspace.actorRole}
       />
     </div>
   )
