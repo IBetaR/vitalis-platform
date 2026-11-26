@@ -18,6 +18,13 @@ import {
 import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import { calculateSuggestedInventoryPrice } from "@/lib/financial/billing-adjustments"
 import {
+  isInventoryItemAllowedForAccess,
+  isTemplateAllowedForClone,
+  resolveActorInventoryAccess,
+  resolveItemSpecialtyScopeForSave,
+  type ActorInventoryAccess,
+} from "@/lib/financial/practice-specialty-scope"
+import {
   linkPracticePractitionerSchema,
   recordInventoryMovementSchema,
   upsertBillingDiscountCodeSchema,
@@ -31,6 +38,7 @@ import {
 } from "@/lib/schemas/practice"
 import type {
   BillingDiscountCode,
+  InventoryCategory,
   InventoryMovementRecord,
   PracticeInventoryItem,
   PracticePractitionerLink,
@@ -51,6 +59,11 @@ export interface PracticeWorkspacePayload {
   templateCatalogCount: number
   recentMovements: InventoryMovementRecord[]
   discountCodes: BillingDiscountCode[]
+  allowedCategories?: InventoryCategory[]
+  allowedPracticeFocuses?: string[]
+  defaultPracticeFocus?: string
+  defaultCategory?: InventoryCategory
+  defaultSpecialtyScope?: string
   availablePractitioners: Array<{
     id: string
     full_name: string
@@ -92,6 +105,27 @@ function ensureNonPatient(role: string | null | undefined) {
   }
 }
 
+async function resolveActorInventoryAccessWithSpecialties(
+  supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"],
+  actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
+): Promise<ActorInventoryAccess> {
+  const { data: specRows } = await supabase
+    .from("practitioner_specialties")
+    .select("specialty")
+    .eq("practitioner_id", actor.id)
+
+  const extraSpecialties = (specRows ?? [])
+    .map((r) => String(r.specialty ?? "").trim())
+    .filter(Boolean)
+
+  return resolveActorInventoryAccess({
+    ...actor,
+    specialties: Array.from(
+      new Set([...(actor.specialties ?? []), ...extraSpecialties])
+    ),
+  })
+}
+
 /**
  * Loads the full Practices, Inventory, Stock Movements, and Discount/Voucher workspace.
  */
@@ -103,6 +137,10 @@ export async function listPracticesWorkspaceAction(
     ensureNonPatient(actor.role)
 
     const isExec = hasExecutiveClinicalAccess(actor)
+    const inventoryAccess = await resolveActorInventoryAccessWithSpecialties(
+      supabase,
+      actor
+    )
 
     const [practicesRes, linksRes, templatesRes, practitionersRes] =
       await Promise.all([
@@ -119,7 +157,7 @@ export async function listPracticesWorkspaceAction(
           .eq("is_active", true),
         supabase
           .from("practice_inventory_items")
-          .select("id", { count: "exact", head: true })
+          .select("id, specialty_scope, category")
           .is("practice_id", null)
           .eq("is_active", true),
         supabase
@@ -237,8 +275,14 @@ export async function listPracticesWorkspaceAction(
             .order("created_at", { ascending: false }),
     ])
 
-    inventoryItems = ((invRes.data ?? []) as PracticeInventoryItem[]).map(
-      (item) => ({
+    const activePractice =
+      visiblePractices.find((p) => p.id === activePracticeId) ?? null
+
+    inventoryItems = ((invRes.data ?? []) as PracticeInventoryItem[])
+      .filter((item) =>
+        isInventoryItemAllowedForAccess(item, inventoryAccess)
+      )
+      .map((item) => ({
         ...item,
         unit_cost: Number(item.unit_cost ?? 0),
         markup_pct: Number(item.markup_pct ?? 0),
@@ -252,12 +296,14 @@ export async function listPracticesWorkspaceAction(
           item.monthly_license_cost !== undefined
             ? Number(item.monthly_license_cost)
             : null,
-      })
-    )
+      }))
 
     const itemById = new Map(inventoryItems.map((i) => [i.id, i]))
-    recentMovements = ((movRes.data ?? []) as InventoryMovementRecord[]).map(
-      (m) => {
+    recentMovements = ((movRes.data ?? []) as InventoryMovementRecord[])
+      .filter(
+        (m) => inventoryAccess.isUnrestricted || itemById.has(m.inventory_item_id)
+      )
+      .map((m) => {
         const matched = itemById.get(m.inventory_item_id)
         return {
           ...m,
@@ -266,8 +312,15 @@ export async function listPracticesWorkspaceAction(
           item_sku: matched?.sku ?? null,
           item_name: matched?.name_es ?? matched?.name_en ?? null,
         }
-      }
-    )
+      })
+
+    const templateCatalogCount = (templatesRes.data ?? []).filter((tpl) =>
+      isTemplateAllowedForClone(
+        tpl as { specialty_scope?: string | null; category?: string | null },
+        inventoryAccess,
+        activePractice?.specialty_focus ?? null
+      )
+    ).length
 
     discountCodes = ((codesRes.data ?? []) as BillingDiscountCode[]).map(
       (c) => ({
@@ -283,9 +336,14 @@ export async function listPracticesWorkspaceAction(
         practices: visiblePractices,
         activePracticeId,
         inventoryItems,
-        templateCatalogCount: templatesRes.count ?? 0,
+        templateCatalogCount,
         recentMovements,
         discountCodes,
+        allowedCategories: inventoryAccess.allowedCategories,
+        allowedPracticeFocuses: inventoryAccess.allowedPracticeFocuses,
+        defaultPracticeFocus: inventoryAccess.defaultPracticeFocus,
+        defaultCategory: inventoryAccess.defaultCategory,
+        defaultSpecialtyScope: inventoryAccess.defaultSpecialtyScope,
         availablePractitioners: (practitionersRes.data ?? []) as Array<{
           id: string
           full_name: string
@@ -393,7 +451,17 @@ export async function getDentalPracticeBillingContextAction(
         ? practiceInvRes.data!
         : (templateInvRes.data ?? [])
 
-    const inventoryItems = (rawItems as PracticeInventoryItem[]).map((item) => ({
+    const dentalAccess = resolveActorInventoryAccess({
+      id: actor.id,
+      role: "ODONTOLOGIST",
+      specialty: "DENTISTRY",
+      specialties: ["ORTHODONTICS"],
+      is_active: true,
+    })
+
+    const inventoryItems = (rawItems as PracticeInventoryItem[])
+      .filter((item) => isInventoryItemAllowedForAccess(item, dentalAccess))
+      .map((item) => ({
       ...item,
       unit_cost: Number(item.unit_cost ?? 0),
       markup_pct: Number(item.markup_pct ?? 0),
@@ -618,18 +686,31 @@ export async function cloneCatalogToPracticeAction(
     const { supabase, actor } = await requireActiveActor()
     ensureNonPatient(actor.role)
 
-    const [{ data: templates, error: tplErr }, { data: existing }] =
-      await Promise.all([
-        supabase
-          .from("practice_inventory_items")
-          .select("*")
-          .is("practice_id", null)
-          .eq("is_active", true),
-        supabase
-          .from("practice_inventory_items")
-          .select("sku")
-          .eq("practice_id", practiceId),
-      ])
+    const inventoryAccess = await resolveActorInventoryAccessWithSpecialties(
+      supabase,
+      actor
+    )
+
+    const [
+      { data: practiceRow },
+      { data: templates, error: tplErr },
+      { data: existing },
+    ] = await Promise.all([
+      supabase
+        .from("practices")
+        .select("id, specialty_focus")
+        .eq("id", practiceId)
+        .maybeSingle(),
+      supabase
+        .from("practice_inventory_items")
+        .select("*")
+        .is("practice_id", null)
+        .eq("is_active", true),
+      supabase
+        .from("practice_inventory_items")
+        .select("sku")
+        .eq("practice_id", practiceId),
+    ])
 
     if (tplErr) {
       return { success: false, error: tplErr.message }
@@ -640,7 +721,15 @@ export async function cloneCatalogToPracticeAction(
     )
 
     const toInsert = (templates ?? [])
-      .filter((t) => !existingSkus.has(String(t.sku).toUpperCase()))
+      .filter(
+        (t) =>
+          !existingSkus.has(String(t.sku).toUpperCase()) &&
+          isTemplateAllowedForClone(
+            t as { specialty_scope?: string | null; category?: string | null },
+            inventoryAccess,
+            practiceRow?.specialty_focus ?? null
+          )
+      )
       .map((t) => ({
         practice_id: practiceId,
         sku: t.sku,
@@ -707,7 +796,29 @@ export async function upsertPracticeInventoryItemAction(
     const { supabase, actor } = await requireActiveActor()
     ensureNonPatient(actor.role)
 
+    const inventoryAccess = await resolveActorInventoryAccessWithSpecialties(
+      supabase,
+      actor
+    )
     const v = parsed.data
+
+    if (
+      !inventoryAccess.isUnrestricted &&
+      !inventoryAccess.allowedCategories.includes(v.category)
+    ) {
+      return {
+        success: false,
+        error:
+          "Forbidden: Selected inventory category is outside your clinical specialty.",
+      }
+    }
+
+    const resolvedSpecialtyScope = resolveItemSpecialtyScopeForSave(
+      v.category,
+      inventoryAccess,
+      v.specialtyScope
+    )
+
     const computed = calculateSuggestedInventoryPrice({
       itemType: v.itemType,
       unitCost: v.unitCost,
@@ -733,7 +844,7 @@ export async function upsertPracticeInventoryItemAction(
       name_es: v.nameEs,
       category: v.category,
       item_type: v.itemType,
-      specialty_scope: v.specialtyScope,
+      specialty_scope: resolvedSpecialtyScope,
       unit_of_measure: v.unitOfMeasure,
       supplier_name: v.supplierName || null,
       supplier_sku: v.supplierSku || null,

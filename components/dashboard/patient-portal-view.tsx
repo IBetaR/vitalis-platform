@@ -211,7 +211,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
   return (
     <div className="flex flex-col gap-6">
       {/* Top Welcome Header */}
-      <Card className="border-t-2 border-t-sky-500/70 bg-gradient-to-br from-sky-500/[0.06] via-card to-card shadow-2xs">
+      <Card className="border-t-2 border-t-sky-500/70 bg-linear-to-br from-sky-500/6 via-card to-card shadow-2xs">
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3.5">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-700 ring-1 ring-sky-500/25 dark:text-sky-300">
@@ -281,7 +281,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
           className="text-left focus-visible:outline-none"
         >
           <Card
-            className={`h-full border-t-2 border-t-sky-500/70 shadow-2xs transition-all hover:bg-sky-500/[0.03] ${
+            className={`h-full border-t-2 border-t-sky-500/70 shadow-2xs transition-all hover:bg-sky-500/3 ${
               activeTab === "appointments" ? "ring-1 ring-sky-500/40" : ""
             }`}
           >
@@ -314,7 +314,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
           className="text-left focus-visible:outline-none"
         >
           <Card
-            className={`h-full border-t-2 border-t-violet-500/70 shadow-2xs transition-all hover:bg-violet-500/[0.03] ${
+            className={`h-full border-t-2 border-t-violet-500/70 shadow-2xs transition-all hover:bg-violet-500/3 ${
               activeTab === "consents" ? "ring-1 ring-violet-500/40" : ""
             }`}
           >
@@ -353,7 +353,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
           className="text-left focus-visible:outline-none"
         >
           <Card
-            className={`h-full border-t-2 border-t-emerald-500/70 shadow-2xs transition-all hover:bg-emerald-500/[0.03] ${
+            className={`h-full border-t-2 border-t-emerald-500/70 shadow-2xs transition-all hover:bg-emerald-500/3 ${
               activeTab === "quotes" ? "ring-1 ring-emerald-500/40" : ""
             }`}
           >
@@ -390,7 +390,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
           className="text-left focus-visible:outline-none"
         >
           <Card
-            className={`h-full border-t-2 border-t-indigo-500/70 shadow-2xs transition-all hover:bg-indigo-500/[0.03] ${
+            className={`h-full border-t-2 border-t-indigo-500/70 shadow-2xs transition-all hover:bg-indigo-500/3 ${
               activeTab === "invoices" ? "ring-1 ring-indigo-500/40" : ""
             }`}
           >

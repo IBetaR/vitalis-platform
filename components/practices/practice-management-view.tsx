@@ -189,13 +189,31 @@ export function PracticeManagementView({
     [locale]
   )
 
+  const visiblePracticeFocuses = useMemo(
+    () =>
+      data.allowedPracticeFocuses && data.allowedPracticeFocuses.length > 0
+        ? data.allowedPracticeFocuses
+        : [...SPECIALTY_FOCUSES],
+    [data.allowedPracticeFocuses]
+  )
+
+  const visibleCategories = useMemo<InventoryCategory[]>(
+    () =>
+      data.allowedCategories && data.allowedCategories.length > 0
+        ? data.allowedCategories
+        : CATEGORIES,
+    [data.allowedCategories]
+  )
+
   // Practice form state
   const [practiceName, setPracticeName] = useState("")
   const [practiceCode, setPracticeCode] = useState("")
   const [practiceTaxId, setPracticeTaxId] = useState("")
   const [practiceCity, setPracticeCity] = useState("")
   const [practiceCountry, setPracticeCountry] = useState("AR")
-  const [practiceSpecialty, setPracticeSpecialty] = useState<string>("ODONTOLOGY")
+  const [practiceSpecialty, setPracticeSpecialty] = useState<string>(
+    initialData.defaultPracticeFocus ?? "ODONTOLOGY"
+  )
   const [practiceCurrency, setPracticeCurrency] = useState<CurrencyCode>("USD")
   const [practiceOverhead, setPracticeOverhead] = useState<number>(6)
 
@@ -213,8 +231,9 @@ export function PracticeManagementView({
   const [invSku, setInvSku] = useState("")
   const [invNameEn, setInvNameEn] = useState("")
   const [invNameEs, setInvNameEs] = useState("")
-  const [invCategory, setInvCategory] =
-    useState<InventoryCategory>("ORTHODONTICS")
+  const [invCategory, setInvCategory] = useState<InventoryCategory>(
+    initialData.defaultCategory ?? "ORTHODONTICS"
+  )
   const [invItemType, setInvItemType] =
     useState<InventoryItemType>("CONSUMABLE")
   const [invUnitMeasure, setInvUnitMeasure] = useState("UNIT")
@@ -490,7 +509,9 @@ export function PracticeManagementView({
         category: invCategory,
         itemType: invItemType,
         specialtyScope:
-          invCategory === "ORTHODONTICS" ? "ORTHODONTICS" : "DENTISTRY",
+          invCategory === "ORTHODONTICS"
+            ? "ORTHODONTICS"
+            : (data.defaultSpecialtyScope ?? "DENTISTRY"),
         unitOfMeasure: invUnitMeasure.trim() || "UNIT",
         supplierName: invSupplier.trim() || null,
         currency: invCurrency,
@@ -803,7 +824,7 @@ export function PracticeManagementView({
                         </SelectTrigger>
                         <SelectContent position="popper">
                           <SelectGroup>
-                            {SPECIALTY_FOCUSES.map((sp) => (
+                            {visiblePracticeFocuses.map((sp) => (
                               <SelectItem key={sp} value={sp}>
                                 {t(`specialtyFocus.${sp}`)}
                               </SelectItem>
@@ -1121,7 +1142,7 @@ export function PracticeManagementView({
                       <SelectItem value="ALL">
                         {t("inventory.allCategories")}
                       </SelectItem>
-                      {CATEGORIES.map((cat) => (
+                      {visibleCategories.map((cat) => (
                         <SelectItem key={cat} value={cat}>
                           {t(`categories.${cat}`)}
                         </SelectItem>
@@ -1202,7 +1223,7 @@ export function PracticeManagementView({
                     </SelectTrigger>
                     <SelectContent position="popper">
                       <SelectGroup>
-                        {CATEGORIES.map((c) => (
+                        {visibleCategories.map((c) => (
                           <SelectItem key={c} value={c}>
                             {t(`categories.${c}`)}
                           </SelectItem>
