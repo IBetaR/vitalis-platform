@@ -901,6 +901,13 @@
     "nonMonetaryDonationBadge": "Non-Monetary ($0)",
     "insufficientStockBadge": "Exceeds stock ({available} left)",
     "sessionSavedWithStockWarning": "Session saved, but stock was insufficient for: {items}.",
+    "colDescription": "Description",
+    "colQty": "Qty",
+    "colLineTotal": "Subtotal",
+    "colSession": "Session",
+    "colDate": "Date",
+    "colBillingStatus": "Billing",
+    "colActions": "Actions",
     "adjustmentTypes": {
       "REFERRAL": "Referral",
       "FAMILY_GROUP": "Family Group",

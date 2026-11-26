@@ -2,14 +2,25 @@
 
 /**
  * @file billing-adjustments-editor.tsx
- * @description Reusable editor for applying Discounts, Referrals, Family Group /
- * Friends incentives, Courtesy Vouchers, and 100% Pro-Bono Donations (non-monetary)
- * to both Dental Treatment Quotes and Session Billing.
+ * @description Reusable shadcn/ui editor with soft violet accents for applying
+ * Discounts, Referrals, Family Group / Friends incentives, Courtesy Vouchers,
+ * and 100% Pro-Bono Donations (non-monetary) to Dental Quotes & Session Billing.
  */
 
 import React, { useState } from "react"
 import { useTranslations } from "next-intl"
 import { Gift, HeartHandshake, Plus, Trash2 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import type { CurrencyCode } from "@/lib/types/financial"
 import type {
   BillingAdjustmentEntry,
@@ -46,9 +57,6 @@ const ADJUSTMENT_TYPES: BillingAdjustmentType[] = [
   "DONATION_PRO_BONO",
   "PROMOTIONAL",
 ]
-
-const CONTROL_CLASS =
-  "rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
 
 export function BillingAdjustmentsEditor({
   currency,
@@ -97,9 +105,7 @@ export function BillingAdjustmentsEditor({
         discountCodeId: null,
         code: customCode.trim().toUpperCase() || null,
         voucherReference: customVoucherRef.trim() || null,
-        label:
-          customReason.trim() ||
-          t(`adjustmentTypes.${customType}`),
+        label: customReason.trim() || t(`adjustmentTypes.${customType}`),
         adjustmentType: customType,
         discountMode: customMode,
         discountValue: isWaiver ? 100 : customValue,
@@ -129,139 +135,175 @@ export function BillingAdjustmentsEditor({
   }
 
   return (
-    <div className="space-y-2.5 rounded-lg border border-border/70 bg-muted/15 p-3">
+    <div className="space-y-3 rounded-xl border border-violet-500/25 bg-violet-500/4 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-          <Gift className="h-3.5 w-3.5 text-primary" />
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-violet-700 uppercase dark:text-violet-300">
+          <Gift className="h-3.5 w-3.5" />
           {t("adjustmentsTitle", { count: adjustments.length })}
         </span>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={handleQuickDonation}
-          className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+          className="h-7 gap-1.5 border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
         >
           <HeartHandshake className="h-3.5 w-3.5" />
           {t("applyDonationWaiverButton")}
-        </button>
+        </Button>
       </div>
 
       {/* Saved Discount / Voucher Code Picker */}
       {discountCodes.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={selectedCodeId}
-            onChange={(e) => setSelectedCodeId(e.target.value)}
-            className={`${CONTROL_CLASS} min-w-55 flex-1`}
+          <Select
+            value={selectedCodeId || "__NONE__"}
+            onValueChange={(v) => setSelectedCodeId(v === "__NONE__" ? "" : v)}
           >
-            <option value="">{t("selectSavedVoucherOption")}</option>
-            {discountCodes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code} · {c.name} (
-                {c.discount_mode === "FULL_WAIVER"
-                  ? "100%"
-                  : c.discount_mode === "PERCENTAGE"
-                    ? `-${c.discount_value}%`
-                    : `-${c.discount_value} ${c.currency}`}
-                )
-              </option>
-            ))}
-          </select>
-          <button
+            <SelectTrigger className="h-8 min-w-55 flex-1 bg-background text-xs">
+              <SelectValue placeholder={t("selectSavedVoucherOption")} />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              <SelectGroup>
+                <SelectItem value="__NONE__">
+                  {t("selectSavedVoucherOption")}
+                </SelectItem>
+                {discountCodes.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.code} · {c.name} (
+                    {c.discount_mode === "FULL_WAIVER"
+                      ? "100%"
+                      : c.discount_mode === "PERCENTAGE"
+                        ? `-${c.discount_value}%`
+                        : `-${c.discount_value} ${c.currency}`}
+                    )
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             disabled={!selectedCodeId}
             onClick={handleApplySavedCode}
-            className="inline-flex items-center gap-1 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
+            className="h-8 gap-1 text-xs"
           >
             <Plus className="h-3.5 w-3.5" />
             {t("applySavedVoucherButton")}
-          </button>
+          </Button>
         </div>
       )}
 
       {/* Custom Discount / Referral / Family / Friends / Courtesy Voucher Builder */}
       <div className="grid gap-2 sm:grid-cols-12">
-        <select
-          value={customType}
-          onChange={(e) => {
-            const next = e.target.value as BillingAdjustmentType
-            setCustomType(next)
-            if (next === "DONATION_PRO_BONO") {
-              setCustomMode("FULL_WAIVER")
-              setCustomValue(100)
-            }
-          }}
-          className={`${CONTROL_CLASS} sm:col-span-3`}
-        >
-          {ADJUSTMENT_TYPES.map((tp) => (
-            <option key={tp} value={tp}>
-              {t(`adjustmentTypes.${tp}`)}
-            </option>
-          ))}
-        </select>
+        <div className="sm:col-span-3">
+          <Select
+            value={customType}
+            onValueChange={(v) => {
+              const next = v as BillingAdjustmentType
+              setCustomType(next)
+              if (next === "DONATION_PRO_BONO") {
+                setCustomMode("FULL_WAIVER")
+                setCustomValue(100)
+              }
+            }}
+          >
+            <SelectTrigger className="h-8 bg-background text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              <SelectGroup>
+                {ADJUSTMENT_TYPES.map((tp) => (
+                  <SelectItem key={tp} value={tp}>
+                    {t(`adjustmentTypes.${tp}`)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
 
-        <select
-          value={customMode}
-          onChange={(e) => setCustomMode(e.target.value as DiscountMode)}
-          className={`${CONTROL_CLASS} sm:col-span-2`}
-        >
-          <option value="PERCENTAGE">%</option>
-          <option value="FIXED_AMOUNT">{currency}</option>
-          <option value="FULL_WAIVER">100%</option>
-        </select>
+        <div className="sm:col-span-2">
+          <Select
+            value={customMode}
+            onValueChange={(v) => setCustomMode(v as DiscountMode)}
+          >
+            <SelectTrigger className="h-8 bg-background text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              <SelectGroup>
+                <SelectItem value="PERCENTAGE">%</SelectItem>
+                <SelectItem value="FIXED_AMOUNT">{currency}</SelectItem>
+                <SelectItem value="FULL_WAIVER">100%</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
 
-        <input
+        <Input
           type="number"
           min={0}
           step="0.01"
           disabled={customMode === "FULL_WAIVER"}
           value={customMode === "FULL_WAIVER" ? 100 : customValue}
           onChange={(e) => setCustomValue(Number(e.target.value))}
-          className={`${CONTROL_CLASS} tabular-nums sm:col-span-2`}
+          className="h-8 bg-background text-xs tabular-nums sm:col-span-2"
         />
 
-        <input
+        <Input
           type="text"
           value={customCode}
           onChange={(e) => setCustomCode(e.target.value.toUpperCase())}
           placeholder={t("voucherCodePlaceholder")}
-          className={`${CONTROL_CLASS} font-mono uppercase sm:col-span-2`}
+          className="h-8 bg-background font-mono text-xs uppercase sm:col-span-2"
         />
 
-        <input
+        <Input
           type="text"
           value={customReason}
           onChange={(e) => setCustomReason(e.target.value)}
           placeholder={t("adjustmentReasonPlaceholder")}
-          className={`${CONTROL_CLASS} sm:col-span-2`}
+          className="h-8 bg-background text-xs sm:col-span-2"
         />
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={handleAddCustomAdjustment}
-          className="inline-flex items-center justify-center gap-1 rounded-lg border border-input bg-background px-2 py-1.5 text-xs font-medium hover:bg-muted sm:col-span-1"
           aria-label={t("addAdjustmentButton")}
+          className="h-8 bg-background sm:col-span-1"
         >
           <Plus className="h-3.5 w-3.5" />
-        </button>
+        </Button>
       </div>
 
       {adjustments.length > 0 && (
-        <div className="divide-y divide-border/60 rounded-lg border border-border/60 bg-background">
+        <div className="divide-y divide-border/60 rounded-lg border border-violet-500/20 bg-background">
           {adjustments.map((adj, idx) => {
             const preview = appliedPreview[idx]
             return (
               <div
                 key={adj.localId}
-                className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
               >
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                  <Badge
+                    variant="outline"
+                    className="border-violet-500/35 bg-violet-500/10 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
+                  >
                     {t(`adjustmentTypes.${adj.adjustmentType}`)}
-                  </span>
+                  </Badge>
                   {adj.code && (
-                    <span className="font-mono text-[11px] font-semibold text-foreground">
+                    <Badge
+                      variant="secondary"
+                      className="font-mono text-[10px]"
+                    >
                       {adj.code}
-                    </span>
+                    </Badge>
                   )}
                   <span className="text-muted-foreground">{adj.label}</span>
                 </div>
@@ -270,18 +312,20 @@ export function BillingAdjustmentsEditor({
                     -{Number(preview?.amount_deducted ?? 0).toFixed(2)}{" "}
                     {currency}
                   </span>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     aria-label={t("removeItemAriaLabel")}
                     onClick={() =>
                       onChange(
                         adjustments.filter((a) => a.localId !== adj.localId)
                       )
                     }
-                    className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    className="h-6 w-6 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             )
