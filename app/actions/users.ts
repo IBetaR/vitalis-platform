@@ -90,6 +90,54 @@ async function syncPractitionerSpecialties(
   return {}
 }
 
+const PATIENT_PORTAL_ROLES = new Set<string>(["PATIENT", "CLIENT_VIEWER"])
+
+async function linkMatchingPatientRecordByEmail(
+  adminClient: ReturnType<typeof createAdminClient>,
+  userId: string,
+  email: string | null | undefined,
+  role: string | null | undefined
+): Promise<void> {
+  const normalizedRole = String(role ?? "")
+    .trim()
+    .toUpperCase()
+  const normalizedEmail = String(email ?? "").trim()
+
+  if (!PATIENT_PORTAL_ROLES.has(normalizedRole) || !normalizedEmail) {
+    return
+  }
+
+  const { data: alreadyLinked } = await adminClient
+    .from("patients")
+    .select("id")
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .maybeSingle()
+
+  if (alreadyLinked) return
+
+  const { data: candidate } = await adminClient
+    .from("patients")
+    .select("id")
+    .is("user_id", null)
+    .is("deleted_at", null)
+    .ilike("email", normalizedEmail)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle()
+
+  if (!candidate?.id) return
+
+  await adminClient
+    .from("patients")
+    .update({
+      user_id: userId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", candidate.id)
+    .is("user_id", null)
+}
+
 function formatSavedUser(row: ProfileRow, specialties: string[]): User {
   const resolvedName = row.full_name?.trim() || "Unnamed User"
   const resolvedActive = Boolean(row.is_active ?? true)
@@ -222,7 +270,16 @@ export async function createUserAction(input: {
       }
     }
 
+    await linkMatchingPatientRecordByEmail(
+      adminAuthClient,
+      newUserId,
+      input.email,
+      input.role
+    )
+
     revalidatePath("/dashboard/users")
+    revalidatePath("/dashboard/patients")
+    revalidatePath("/dashboard/appointments")
     revalidatePath("/dashboard")
 
     return {
@@ -348,13 +405,25 @@ export async function updateUserAction(input: {
       }
     }
 
+    const savedRow = data as ProfileRow
+    if (savedRow.is_active) {
+      await linkMatchingPatientRecordByEmail(
+        createAdminClient(),
+        savedRow.id,
+        savedRow.email,
+        savedRow.role
+      )
+    }
+
     revalidatePath("/dashboard/users")
     revalidatePath(`/dashboard/users/${id}`)
+    revalidatePath("/dashboard/patients")
+    revalidatePath("/dashboard/appointments")
     revalidatePath("/dashboard")
 
     return {
       success: true,
-      user: formatSavedUser(data as ProfileRow, finalSpecialties),
+      user: formatSavedUser(savedRow, finalSpecialties),
     }
   } catch (err) {
     return {

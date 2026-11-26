@@ -35,7 +35,11 @@ export default async function DashboardInvoicesPage() {
             {t("title")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {data.isAdminView ? t("subtitleAdmin") : t("subtitleSpecialist")}
+            {data.isAdminView
+              ? t("subtitleAdmin")
+              : data.isPatientView
+                ? t("subtitlePatient")
+                : t("subtitleSpecialist")}
           </p>
         </div>
       </div>
@@ -44,6 +48,7 @@ export default async function DashboardInvoicesPage() {
         initialRows={data.rows}
         practitioners={data.practitioners}
         isAdminView={data.isAdminView}
+        isPatientView={data.isPatientView}
         viewerRole={data.viewerRole}
       />
     </div>

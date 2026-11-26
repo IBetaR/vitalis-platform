@@ -27,6 +27,7 @@ import {
   createAppointmentAction,
   updateAppointmentAction,
 } from "@/app/actions/appointments"
+import { NAV_SECTIONS, canViewNavItem } from "@/lib/constants/navigation"
 
 vi.mock("next-intl/server", () => ({
   getTranslations: vi.fn(
@@ -668,6 +669,103 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
       })
 
       expect(res.success).toBe(true)
+    })
+  })
+
+  describe("7. Patient Portal Navigation & Scoped Invoices Ledger", () => {
+    it("exposes only dashboard, appointments, and invoices in sidebar navigation for PATIENT and CLIENT_VIEWER", () => {
+      const allNavItems = NAV_SECTIONS.flatMap((section) => section.items)
+
+      for (const role of ["PATIENT", "CLIENT_VIEWER"] as const) {
+        const visibleKeys = allNavItems
+          .filter((item) =>
+            canViewNavItem(item, {
+              id: "pat-user-1",
+              role,
+              is_active: true,
+            })
+          )
+          .map((item) => item.titleKey)
+
+        expect(visibleKeys).toEqual(["dashboard", "appointments", "invoices"])
+      }
+    })
+
+    it("scopes getInvoicesAndTransactionsLedgerAction strictly to the patient's own invoices", async () => {
+      const { createClient } = await import("@/lib/supabase/server")
+      const sb = makeSupabaseMock({
+        profiles: {
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: {
+              id: "pat-user-1",
+              full_name: "Patient User",
+              email: "patient@example.com",
+              role: "PATIENT",
+              specialty: null,
+              is_active: true,
+              is_department_head: false,
+            },
+            error: null,
+          }),
+          listResult: {
+            data: [
+              {
+                id: "prac-1",
+                full_name: "Dr. Specialist",
+                role: "DENTIST",
+              },
+            ],
+            error: null,
+          },
+        },
+        patients: {
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: { id: "pat-row-1", full_name: "Patient User" },
+            error: null,
+          }),
+        },
+        invoices: {
+          listResult: {
+            data: [
+              {
+                id: "inv-pat-1",
+                invoice_number: "INV-2026-001",
+                status: "ISSUED",
+                source_transaction_id: null,
+                practitioner_id: "prac-1",
+                patient_id: "pat-row-1",
+                partner_id: null,
+                concept: "Dental prophylaxis",
+                line_items: [],
+                adjustments: [],
+                discount_total: 0,
+                donation_waiver_total: 0,
+                is_non_monetary: false,
+                country_code: "AR",
+                tax_name: "IVA",
+                tax_rate: 0,
+                subtotal_amount: 80,
+                tax_amount: 0,
+                total_amount: 80,
+                currency: "USD",
+                issued_at: "2026-11-25T10:00:00.000Z",
+                created_at: "2026-11-25T10:00:00.000Z",
+              },
+            ],
+            error: null,
+          },
+        },
+      })
+      vi.mocked(createClient).mockResolvedValue(sb as never)
+
+      const res = await getInvoicesAndTransactionsLedgerAction()
+
+      expect(res.isAdminView).toBe(false)
+      expect(res.isPatientView).toBe(true)
+      expect(res.rows).toHaveLength(1)
+      expect(res.rows[0]?.invoiceNumber).toBe("INV-2026-001")
+      expect(res.rows[0]?.practitionerName).toBe("Dr. Specialist")
+      expect(res.rows[0]?.patientName).toBe("Patient User")
     })
   })
 })

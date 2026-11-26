@@ -62,6 +62,44 @@ function sanitizePartnerFields(values: {
 }
 
 /**
+ * Resolves an active PATIENT / CLIENT_VIEWER profile id matching `email` when not yet
+ * linked to another active patient record, so portal access works immediately.
+ */
+async function resolveMatchingPatientUserId(
+  supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"],
+  email: string | null | undefined,
+  excludePatientId?: string
+): Promise<string | null> {
+  const cleanEmail = String(email ?? "").trim()
+  if (!cleanEmail) return null
+
+  const { data: matchedProfile } = await supabase
+    .from("profiles")
+    .select("id")
+    .ilike("email", cleanEmail)
+    .in("role", ["PATIENT", "CLIENT_VIEWER"])
+    .eq("is_active", true)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle()
+
+  if (!matchedProfile?.id) return null
+
+  let linkCheckQuery = supabase
+    .from("patients")
+    .select("id")
+    .eq("user_id", matchedProfile.id)
+    .is("deleted_at", null)
+
+  if (excludePatientId) {
+    linkCheckQuery = linkCheckQuery.neq("id", excludePatientId)
+  }
+
+  const { data: existingLink } = await linkCheckQuery.maybeSingle()
+  return existingLink ? null : matchedProfile.id
+}
+
+/**
  * Looks up an existing patient by `document_type` and `document_number` so the UI
  * can auto-fill patient details and assign practitioners instead of hitting a duplicate key.
  */
@@ -323,6 +361,10 @@ export async function createPatientAction(
 
   const { sanitizedPartnerId, sanitizedAffiliationCode } =
     sanitizePartnerFields(values)
+  const matchedUserId = await resolveMatchingPatientUserId(
+    supabase,
+    values.email
+  )
 
   const { data: patient, error: patientError } = await supabase
     .from("patients")
@@ -343,6 +385,7 @@ export async function createPatientAction(
         status: values.status,
         partner_id: sanitizedPartnerId,
         affiliation_code: sanitizedAffiliationCode,
+        ...(matchedUserId ? { user_id: matchedUserId } : {}),
       },
     ])
     .select()
@@ -452,6 +495,17 @@ export async function updatePatientAction(
   const { sanitizedPartnerId, sanitizedAffiliationCode } =
     sanitizePartnerFields(values)
 
+  const { data: currentPatientRow } = await supabase
+    .from("patients")
+    .select("user_id")
+    .eq("id", patientId)
+    .maybeSingle()
+
+  const matchedUserId =
+    !currentPatientRow?.user_id && values.email
+      ? await resolveMatchingPatientUserId(supabase, values.email, patientId)
+      : null
+
   const { data: patient, error: patientError } = await supabase
     .from("patients")
     .update({
@@ -470,6 +524,7 @@ export async function updatePatientAction(
       status: values.status,
       partner_id: sanitizedPartnerId,
       affiliation_code: sanitizedAffiliationCode,
+      ...(matchedUserId ? { user_id: matchedUserId } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", patientId)

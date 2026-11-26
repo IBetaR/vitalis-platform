@@ -63,6 +63,7 @@ interface InvoicesTransactionsViewProps {
   initialRows: LedgerRowItem[]
   practitioners: PractitionerOption[]
   isAdminView: boolean
+  isPatientView?: boolean
   viewerRole: string
 }
 
@@ -86,6 +87,7 @@ export function InvoicesTransactionsView({
   initialRows,
   practitioners,
   isAdminView,
+  isPatientView = false,
   viewerRole,
 }: InvoicesTransactionsViewProps) {
   const t = useTranslations("Dashboard.invoicesLedger")
@@ -329,13 +331,20 @@ export function InvoicesTransactionsView({
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                 isAdminView
                   ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
-                  : "bg-teal-500/15 text-teal-700 dark:text-teal-300"
+                  : isPatientView
+                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                    : "bg-teal-500/15 text-teal-700 dark:text-teal-300"
               }`}
             >
               {isAdminView ? (
                 <>
                   <ShieldCheck className="h-3 w-3" aria-hidden />
                   {t("scopeBadges.adminAll")}
+                </>
+              ) : isPatientView ? (
+                <>
+                  <User className="h-3 w-3" aria-hidden />
+                  {t("scopeBadges.patientOwn")}
                 </>
               ) : (
                 <>
@@ -349,7 +358,11 @@ export function InvoicesTransactionsView({
             </span>
           </div>
           <p className="text-xs text-muted-foreground">
-            {isAdminView ? t("subtitleAdmin") : t("subtitleSpecialist")}
+            {isAdminView
+              ? t("subtitleAdmin")
+              : isPatientView
+                ? t("subtitlePatient")
+                : t("subtitleSpecialist")}
           </p>
         </div>
 
@@ -411,30 +424,32 @@ export function InvoicesTransactionsView({
         <div className="flex flex-wrap items-center gap-2">
           <Filter className="h-4 w-4 text-muted-foreground" aria-hidden />
 
-          <Select
-            value={invoiceFilter}
-            onValueChange={(val) =>
-              setInvoiceFilter(val as "ALL" | "INVOICED" | "UNINVOICED")
-            }
-          >
-            <SelectTrigger
-              aria-label={t("filters.invoiceStatus")}
-              className="h-8 w-auto min-w-35 rounded-md bg-background text-xs"
+          {!isPatientView && (
+            <Select
+              value={invoiceFilter}
+              onValueChange={(val) =>
+                setInvoiceFilter(val as "ALL" | "INVOICED" | "UNINVOICED")
+              }
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              <SelectGroup>
-                <SelectItem value="ALL">{t("filters.allInvoices")}</SelectItem>
-                <SelectItem value="INVOICED">
-                  {t("filters.invoicedOnly")}
-                </SelectItem>
-                <SelectItem value="UNINVOICED">
-                  {t("filters.uninvoicedOnly")}
-                </SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                aria-label={t("filters.invoiceStatus")}
+                className="h-8 w-auto min-w-35 rounded-md bg-background text-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectGroup>
+                  <SelectItem value="ALL">{t("filters.allInvoices")}</SelectItem>
+                  <SelectItem value="INVOICED">
+                    {t("filters.invoicedOnly")}
+                  </SelectItem>
+                  <SelectItem value="UNINVOICED">
+                    {t("filters.uninvoicedOnly")}
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          )}
 
           <Select
             value={paymentStatusFilter}
@@ -517,7 +532,7 @@ export function InvoicesTransactionsView({
               <TableHead className="px-3 py-3 font-medium text-muted-foreground">
                 {t("columns.conceptAndTx")}
               </TableHead>
-              {isAdminView && (
+              {(isAdminView || isPatientView) && (
                 <TableHead className="px-3 py-3 font-medium text-muted-foreground">
                   {t("columns.practitioner")}
                 </TableHead>
@@ -541,7 +556,7 @@ export function InvoicesTransactionsView({
             {filteredRows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell
-                  colSpan={isAdminView ? 8 : 7}
+                  colSpan={isAdminView || isPatientView ? 8 : 7}
                   className="px-4 py-8 text-center text-muted-foreground"
                 >
                   {t("emptyState")}
@@ -603,7 +618,7 @@ export function InvoicesTransactionsView({
                         </div>
                       </TableCell>
 
-                      {isAdminView && (
+                      {(isAdminView || isPatientView) && (
                         <TableCell className="px-3 py-3">
                           <div className="font-medium text-foreground">
                             {row.practitionerName}
@@ -673,9 +688,49 @@ export function InvoicesTransactionsView({
                     {isExpanded && (
                       <TableRow className="bg-muted/15 hover:bg-muted/15">
                         <TableCell
-                          colSpan={isAdminView ? 8 : 7}
+                          colSpan={isAdminView || isPatientView ? 8 : 7}
                           className="space-y-3 px-4 py-3.5"
                         >
+                          {isPatientView &&
+                            Array.isArray(row.invoice?.line_items) &&
+                            row.invoice.line_items.length > 0 && (
+                              <div className="space-y-1.5">
+                                <span className="text-[11px] font-medium text-muted-foreground">
+                                  {t("modal.lineItems")}
+                                </span>
+                                <div className="divide-y rounded-lg border bg-background">
+                                  {(
+                                    row.invoice
+                                      .line_items as InvoiceLineItemRecord[]
+                                  ).map((line, i) => (
+                                    <div
+                                      key={`${line.description}-${i}`}
+                                      className="flex items-center justify-between px-3 py-2"
+                                    >
+                                      <div>
+                                        <p className="font-medium text-foreground">
+                                          {line.description}
+                                        </p>
+                                        <p className="text-[10px] text-muted-foreground">
+                                          {line.quantity} ×{" "}
+                                          {formatMoney(
+                                            line.unit_subtotal,
+                                            row.currency
+                                          )}
+                                        </p>
+                                      </div>
+                                      <span className="font-semibold tabular-nums">
+                                        {formatMoney(
+                                          line.line_total,
+                                          row.currency
+                                        )}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
                           {Array.isArray(row.invoice?.adjustments) &&
                             row.invoice.adjustments.length > 0 && (
                               <div className="space-y-1.5">
@@ -718,12 +773,14 @@ export function InvoicesTransactionsView({
                               </div>
                             )}
 
-                <FiscalInvoicePanel
-                            transaction={row.transaction}
-                            onInvoiceGenerated={(txId, createdInv) =>
-                              handleInvoiceGenerated(txId, createdInv)
-                            }
-                          />
+                          {!isPatientView && (
+                            <FiscalInvoicePanel
+                              transaction={row.transaction}
+                              onInvoiceGenerated={(txId, createdInv) =>
+                                handleInvoiceGenerated(txId, createdInv)
+                              }
+                            />
+                          )}
                         </TableCell>
                       </TableRow>
                     )}
@@ -955,12 +1012,14 @@ export function InvoicesTransactionsView({
                     </div>
                   )}
 
-                <FiscalInvoicePanel
-                  transaction={inspectedRow.transaction}
-                  onInvoiceGenerated={(txId, createdInv) =>
-                    handleInvoiceGenerated(txId, createdInv)
-                  }
-                />
+                {!isPatientView && (
+                  <FiscalInvoicePanel
+                    transaction={inspectedRow.transaction}
+                    onInvoiceGenerated={(txId, createdInv) =>
+                      handleInvoiceGenerated(txId, createdInv)
+                    }
+                  />
+                )}
               </div>
             </>
           )}

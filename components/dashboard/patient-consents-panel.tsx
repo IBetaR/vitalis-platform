@@ -18,8 +18,10 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -259,37 +261,42 @@ export function PatientConsentsPanel({
   }
 
   return (
-    <section
+    <Card
       id="portal-consents"
-      className="scroll-mt-20 space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xs"
+      className="scroll-mt-20 border-t-2 border-t-violet-500/70 shadow-2xs"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <FileCheck2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-          <h2>{t("title", { count: consents.length })}</h2>
-        </div>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/12 text-violet-600 dark:text-violet-400">
+            <FileCheck2 className="h-4 w-4" aria-hidden />
+          </span>
+          <span>{t("title", { count: consents.length })}</span>
+        </CardTitle>
         {pendingCount > 0 && (
           <Badge
             variant="outline"
             className="gap-1 border-amber-500/40 bg-amber-500/15 text-xs font-semibold text-amber-800 dark:text-amber-300"
           >
-            <AlertTriangle className="h-3 w-3" />
+            <AlertTriangle className="h-3 w-3" aria-hidden />
             <span>{t("pendingBanner", { count: pendingCount })}</span>
           </Badge>
         )}
-      </div>
+      </CardHeader>
 
-      {feedback && (
-        <p
-          className={`rounded-md border px-3 py-2 text-xs font-medium ${
-            feedback.type === "ok"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              : "border-destructive/30 bg-destructive/10 text-destructive dark:text-rose-400"
-          }`}
-        >
-          {feedback.msg}
-        </p>
-      )}
+      <CardContent className="space-y-3">
+        {feedback && (
+          <Alert
+            className={
+              feedback.type === "ok"
+                ? "border-emerald-500/30 bg-emerald-500/10 py-2.5 text-emerald-700 dark:text-emerald-300"
+                : "border-destructive/30 bg-destructive/10 py-2.5 text-destructive dark:text-rose-400"
+            }
+          >
+            <AlertDescription className="text-xs font-medium">
+              {feedback.msg}
+            </AlertDescription>
+          </Alert>
+        )}
 
       {consents.length === 0 ? (
         <p className="py-6 text-center text-xs text-muted-foreground">
@@ -708,6 +715,7 @@ export function PatientConsentsPanel({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+      </CardContent>
+    </Card>
   )
 }

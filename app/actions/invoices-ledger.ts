@@ -52,6 +52,7 @@ export async function getInvoicesAndTransactionsLedgerAction(options?: {
   rows: LedgerRowItem[]
   practitioners: PractitionerOption[]
   isAdminView: boolean
+  isPatientView: boolean
   viewerId: string
   viewerRole: string
 }> {
@@ -64,6 +65,174 @@ export async function getInvoicesAndTransactionsLedgerAction(options?: {
     hasExecutiveClinicalAccess(actor) ||
     role === "FINANCE_ADMIN" ||
     role === "AUDITOR"
+  const isPatientView = role === "PATIENT" || role === "CLIENT_VIEWER"
+
+  // Scoped read-only path for PATIENT / CLIENT_VIEWER:
+  // Resolves ONLY the actor's own patient record and returns ONLY invoices issued to that patient.
+  if (isPatientView) {
+    const { data: ownPatient } = await supabase
+      .from("patients")
+      .select("id, full_name")
+      .eq("user_id", actor.id)
+      .is("deleted_at", null)
+      .maybeSingle()
+
+    if (!ownPatient) {
+      return {
+        rows: [],
+        practitioners: [],
+        isAdminView: false,
+        isPatientView: true,
+        viewerId: actor.id,
+        viewerRole: role,
+      }
+    }
+
+    const { data: invRows, error: invError } = await supabase
+      .from("invoices")
+      .select("*")
+      .eq("patient_id", ownPatient.id)
+      .order("created_at", { ascending: false })
+      .limit(500)
+
+    if (invError) {
+      throw new Error(`Failed to load patient invoices: ${invError.message}`)
+    }
+
+    const invoices = (invRows ?? []) as GeneratedInvoiceRecord[]
+    const practitionerIds = Array.from(
+      new Set(invoices.map((inv) => inv.practitioner_id).filter(Boolean))
+    )
+    const sourceTxIds = Array.from(
+      new Set(
+        invoices
+          .map((inv) => inv.source_transaction_id)
+          .filter((id): id is string => Boolean(id))
+      )
+    )
+
+    const [practitionersRes, txRes] = await Promise.all([
+      practitionerIds.length > 0
+        ? supabase
+            .from("profiles")
+            .select("id, full_name, role")
+            .in("id", practitionerIds)
+        : Promise.resolve({ data: [], error: null }),
+      sourceTxIds.length > 0
+        ? supabase
+            .from("financial_transactions")
+            .select(
+              "id, practitioner_id, service_type, reference_id, amount, currency, status, payment_status, payment_method, payment_reference, external_gateway_id, invoice_id, is_corporate_billing, billed_to_partner_id, metadata, paid_at, created_at"
+            )
+            .in("id", sourceTxIds)
+        : Promise.resolve({ data: [], error: null }),
+    ])
+
+    const practitioners: PractitionerOption[] = (
+      (practitionersRes.data ?? []) as Array<{
+        id: string
+        full_name: string | null
+        role: string | null
+      }>
+    ).map((p) => ({
+      id: p.id,
+      fullName: p.full_name || p.id.slice(0, 8),
+      role: p.role,
+    }))
+    const practitionerNameMap = new Map<string, string>(
+      practitioners.map((p) => [p.id, p.fullName])
+    )
+    const txById = new Map<string, Record<string, unknown>>(
+      ((txRes.data ?? []) as Array<Record<string, unknown>>).map((tx) => [
+        String(tx.id),
+        tx,
+      ])
+    )
+
+    const rows: LedgerRowItem[] = invoices.map((inv) => {
+      const linkedTx = inv.source_transaction_id
+        ? txById.get(inv.source_transaction_id)
+        : null
+      const meta = ((linkedTx?.metadata as PersistedTransactionMetadata | null) ??
+        {}) as PersistedTransactionMetadata
+      const practitionerName =
+        meta.practitioner_name ||
+        practitionerNameMap.get(inv.practitioner_id) ||
+        inv.practitioner_id.slice(0, 8)
+      const isPaid =
+        String(linkedTx?.payment_status ?? "").toUpperCase() === "PAID" ||
+        inv.status === "PAID" ||
+        Boolean(inv.is_non_monetary)
+      const subtotalAmount = Number(inv.subtotal_amount) || 0
+      const taxAmount = Number(inv.tax_amount) || 0
+      const totalAmount = Number(inv.total_amount) || 0
+      const currency = (inv.currency || "USD") as ProfileTransactionItem["currency"]
+
+      const transaction: ProfileTransactionItem = {
+        id: linkedTx ? String(linkedTx.id) : inv.id,
+        practitioner_id: inv.practitioner_id,
+        service_type:
+          (linkedTx?.service_type as ProfileTransactionItem["service_type"]) ??
+          "APPOINTMENT",
+        reference_id: String(linkedTx?.reference_id ?? inv.id),
+        amount: totalAmount,
+        currency,
+        status: isPaid ? "PAID" : "PENDING",
+        payment_status: isPaid ? "PAID" : "PENDING",
+        payment_method:
+          (linkedTx?.payment_method as ProfileTransactionItem["payment_method"]) ??
+          null,
+        payment_reference: (linkedTx?.payment_reference as string | null) ?? null,
+        external_gateway_id:
+          (linkedTx?.external_gateway_id as string | null) ?? null,
+        invoice_id: inv.id,
+        is_corporate_billing: Boolean(
+          linkedTx?.is_corporate_billing ?? inv.partner_id
+        ),
+        billed_to_partner_id:
+          (linkedTx?.billed_to_partner_id as string | null) ??
+          inv.partner_id ??
+          null,
+        paid_at: (linkedTx?.paid_at as string | null) ?? null,
+        created_at: inv.issued_at || inv.created_at,
+        practitioner_name: practitionerName,
+        partner_name: meta.partner_name ?? null,
+        reference_label: meta.reference_label ?? inv.concept,
+        metadata: meta,
+      }
+
+      return {
+        key: inv.id,
+        transaction,
+        invoice: inv,
+        invoiceId: inv.id,
+        invoiceNumber: inv.invoice_number,
+        invoiceStatus: inv.status,
+        concept: inv.concept || meta.concept || transaction.service_type,
+        practitionerId: inv.practitioner_id,
+        practitionerName,
+        partnerName: meta.partner_name ?? null,
+        patientName: ownPatient.full_name,
+        countryCode: inv.country_code ?? null,
+        taxName: inv.tax_name ?? null,
+        taxRate: inv.tax_rate != null ? Number(inv.tax_rate) : null,
+        subtotalAmount,
+        taxAmount,
+        totalAmount,
+        currency,
+        createdAt: inv.issued_at || inv.created_at,
+      }
+    })
+
+    return {
+      rows,
+      practitioners,
+      isAdminView: false,
+      isPatientView: true,
+      viewerId: actor.id,
+      viewerRole: role,
+    }
+  }
 
   const requestedOtherPractitioner =
     !isAdminView &&
@@ -259,6 +428,7 @@ export async function getInvoicesAndTransactionsLedgerAction(options?: {
     rows,
     practitioners,
     isAdminView,
+    isPatientView: false,
     viewerId: actor.id,
     viewerRole: role,
   }

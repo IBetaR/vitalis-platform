@@ -58,6 +58,30 @@
   },
   "PatientPortal": {
     "defaultTitle": "Portal del Paciente",
+    "sectionsNavAria": "Secciones del portal del paciente",
+    "actions": {
+      "openAppointmentsPage": "Agenda Completa",
+      "openInvoicesPage": "Todas las Facturas"
+    },
+    "kpis": {
+      "appointmentsLabel": "Turnos",
+      "appointmentsScheduled": "{count} por confirmar",
+      "appointmentsAllSettled": "Agenda al día",
+      "consentsLabel": "Consentimientos",
+      "consentsAllSigned": "Todos revisados",
+      "quotesLabel": "Presupuestos",
+      "quotesProposed": "{count} por aprobar",
+      "quotesNonePending": "Sin presupuestos pendientes",
+      "invoicesLabel": "Facturas",
+      "invoicesSub": "Comprobantes emitidos"
+    },
+    "tabs": {
+      "appointments": "Turnos",
+      "consents": "Consentimientos",
+      "quotes": "Presupuestos",
+      "invoices": "Facturas",
+      "profile": "Perfil y Cobertura"
+    },
     "partner": {
       "title": "Organización Convenio",
       "organization": "Organización",
@@ -72,10 +96,12 @@
     },
     "profile": {
       "title": "Mis Datos de Perfil",
+      "description": "Mantén actualizados tus datos de contacto para recordatorios de turnos y comprobantes.",
       "fullNameLabel": "Nombre Completo",
       "phoneLabel": "Teléfono",
       "phonePlaceholder": "+54 ...",
       "emailLabel": "Correo Electrónico",
+      "emailReadOnlyHint": "Gestionado por tus credenciales de acceso.",
       "saveButton": "Guardar Perfil",
       "savingButton": "Guardando...",
       "updatedSuccess": "Perfil actualizado.",
@@ -117,7 +143,8 @@
       "copayLabel": "Tu Coseguro",
       "approvedSuccess": "Presupuesto de tratamiento aprobado.",
       "declinedSuccess": "Presupuesto de tratamiento rechazado.",
-      "actionError": "No se pudo actualizar el presupuesto."
+      "actionError": "No se pudo actualizar el presupuesto.",
+      "adjustmentsLabel": "Descuentos, Vouchers y Donaciones"
     },
     "consents": {
       "title": "Consentimientos Informados ({count})",
@@ -490,6 +517,7 @@
       "title": "Libro de Facturas y Transacciones",
       "subtitleAdmin": "Vista institucional global de transacciones clínicas y convenios B2B, facturas fiscales y desglose impositivo.",
       "subtitleSpecialist": "Libro personal de tus sesiones, pagos y facturas fiscales emitidas.",
+      "subtitlePatient": "Tus facturas clínicas emitidas, servicios detallados y descuentos o vouchers aplicados.",
       "exportCsv": "Exportar CSV",
       "inspectAction": "Inspeccionar",
       "noInvoiceBadge": "Sin factura",
@@ -499,7 +527,8 @@
       "emptyState": "No hay facturas ni transacciones que coincidan con los filtros actuales.",
       "scopeBadges": {
         "adminAll": "Alcance Global",
-        "specialistOwn": "Alcance Personal"
+        "specialistOwn": "Alcance Personal",
+        "patientOwn": "Mis Facturas"
       },
       "statuses": {
         "issued": "EMITIDA",

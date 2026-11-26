@@ -127,7 +127,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/dashboard/appointments",
         icon: CalendarCheck,
         color: "text-cyan-600 dark:text-cyan-400",
-        domain: "CLINICAL_RECORDS",
+        domain: "APPOINTMENTS",
         roles: [
           "SYSTEM_ADMIN",
           "CLINICAL_DIRECTOR",
@@ -136,6 +136,8 @@ export const NAV_SECTIONS: NavSection[] = [
           "DENTIST",
           "ORTHODONTIST",
           "ODONTOLOGIST",
+          "PATIENT",
+          "CLIENT_VIEWER",
         ],
       },
       {
@@ -170,6 +172,8 @@ export const NAV_SECTIONS: NavSection[] = [
           "DENTIST",
           "ORTHODONTIST",
           "ODONTOLOGIST",
+          "PATIENT",
+          "CLIENT_VIEWER",
         ],
       },
       {
@@ -286,9 +290,13 @@ export function canViewNavItem(
     .trim()
     .toUpperCase()
 
-  // PATIENT only accesses their own portal on /dashboard
-  if (normalizedRole === "PATIENT") {
-    return item.titleKey === "dashboard"
+  // PATIENT and CLIENT_VIEWER access only their scoped portal, appointments, and own invoices
+  if (normalizedRole === "PATIENT" || normalizedRole === "CLIENT_VIEWER") {
+    return (
+      item.titleKey === "dashboard" ||
+      item.titleKey === "appointments" ||
+      item.titleKey === "invoices"
+    )
   }
 
   if (!item.roles || item.roles.length === 0) return true

@@ -58,6 +58,30 @@
   },
   "PatientPortal": {
     "defaultTitle": "Patient Portal",
+    "sectionsNavAria": "Patient portal sections",
+    "actions": {
+      "openAppointmentsPage": "Full Schedule",
+      "openInvoicesPage": "All Invoices"
+    },
+    "kpis": {
+      "appointmentsLabel": "Appointments",
+      "appointmentsScheduled": "{count} pending confirmation",
+      "appointmentsAllSettled": "Schedule up to date",
+      "consentsLabel": "Informed Consents",
+      "consentsAllSigned": "All consents reviewed",
+      "quotesLabel": "Treatment Budgets",
+      "quotesProposed": "{count} awaiting approval",
+      "quotesNonePending": "No pending budgets",
+      "invoicesLabel": "Invoices",
+      "invoicesSub": "Issued billing documents"
+    },
+    "tabs": {
+      "appointments": "Appointments",
+      "consents": "Consents",
+      "quotes": "Budgets",
+      "invoices": "Invoices",
+      "profile": "Profile & Coverage"
+    },
     "partner": {
       "title": "Partner Organization",
       "organization": "Organization",
@@ -72,10 +96,12 @@
     },
     "profile": {
       "title": "My Profile Data",
+      "description": "Keep your contact information up to date for appointment reminders and receipts.",
       "fullNameLabel": "Full Name",
       "phoneLabel": "Phone",
       "phonePlaceholder": "+54 ...",
       "emailLabel": "Email",
+      "emailReadOnlyHint": "Managed by your account login credentials.",
       "saveButton": "Save Profile",
       "savingButton": "Saving...",
       "updatedSuccess": "Profile updated.",
@@ -117,7 +143,8 @@
       "copayLabel": "Your Copay",
       "approvedSuccess": "Treatment budget approved.",
       "declinedSuccess": "Treatment budget declined.",
-      "actionError": "Could not update treatment budget."
+      "actionError": "Could not update treatment budget.",
+      "adjustmentsLabel": "Discounts, Vouchers & Donations"
     },
     "consents": {
       "title": "Informed Consents ({count})",
@@ -490,6 +517,7 @@
       "title": "Invoices & Transactions Ledger",
       "subtitleAdmin": "Global institutional view of clinical and B2B partner transactions, fiscal invoices, and tax breakdowns.",
       "subtitleSpecialist": "Personal ledger of your sessions, payments, and generated fiscal invoices.",
+      "subtitlePatient": "Your issued clinical invoices, itemized services, and applied discounts or vouchers.",
       "exportCsv": "Export CSV",
       "inspectAction": "Inspect",
       "noInvoiceBadge": "Uninvoiced",
@@ -499,7 +527,8 @@
       "emptyState": "No invoices or transactions match the current filters.",
       "scopeBadges": {
         "adminAll": "Global Scope",
-        "specialistOwn": "Personal Scope"
+        "specialistOwn": "Personal Scope",
+        "patientOwn": "My Invoices"
       },
       "statuses": {
         "issued": "ISSUED",
