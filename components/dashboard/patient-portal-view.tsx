@@ -28,6 +28,7 @@ import {
 } from "lucide-react"
 import { updateAppointmentAction } from "@/app/actions/appointments"
 import { updateOwnPatientProfileAction } from "@/app/actions/patient-profile"
+import { AppointmentCancelAlertDialog } from "@/components/appointments/appointment-cancel-alert-dialog"
 import { PatientConsentsPanel } from "@/components/dashboard/patient-consents-panel"
 import { PatientQuotesPanel } from "@/components/dental/patient-quotes-panel"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -170,6 +171,10 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
     })
   }
 
+  const [cancelTargetApt, setCancelTargetApt] = useState<
+    PatientPortalData["appointments"][number] | null
+  >(null)
+
   const handleAppointmentDecision = (
     appointmentId: string,
     status: "CONFIRMED" | "CANCELLED"
@@ -187,11 +192,20 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
         })
         return
       }
+      const isCancelled = status === "CANCELLED"
       setAppointments((prev) =>
         prev.map((item) =>
-          item.id === appointmentId ? { ...item, status } : item
+          item.id === appointmentId
+            ? {
+                ...item,
+                status,
+                price: isCancelled ? 0 : item.price,
+                isPaid: isCancelled ? false : item.isPaid,
+              }
+            : item
         )
       )
+      setCancelTargetApt(null)
       setAptFeedback({
         type: "ok",
         msg:
@@ -657,21 +671,37 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                               </p>
                             </div>
                             <div className="text-right tabular-nums">
-                              <p className="font-semibold text-foreground">
-                                {apt.price.toFixed(2)} {apt.currency}
-                              </p>
-                              <Badge
-                                variant="outline"
-                                className={
-                                  apt.isPaid
-                                    ? "mt-0.5 border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-300"
-                                    : "mt-0.5 border-amber-500/35 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300"
-                                }
-                              >
-                                {apt.isPaid
-                                  ? t("appointments.paid")
-                                  : t("appointments.unpaid")}
-                              </Badge>
+                              {apt.status === "CANCELLED" ? (
+                                <>
+                                  <p className="font-medium text-muted-foreground line-through">
+                                    0.00 {apt.currency}
+                                  </p>
+                                  <Badge
+                                    variant="outline"
+                                    className="mt-0.5 border-rose-500/35 bg-rose-500/10 text-[10px] text-rose-700 dark:text-rose-300"
+                                  >
+                                    {t("appointments.cancelled")}
+                                  </Badge>
+                                </>
+                              ) : (
+                                <>
+                                  <p className="font-semibold text-foreground">
+                                    {apt.price.toFixed(2)} {apt.currency}
+                                  </p>
+                                  <Badge
+                                    variant="outline"
+                                    className={
+                                      apt.isPaid
+                                        ? "mt-0.5 border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-300"
+                                        : "mt-0.5 border-amber-500/35 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300"
+                                    }
+                                  >
+                                    {apt.isPaid
+                                      ? t("appointments.paid")
+                                      : t("appointments.unpaid")}
+                                  </Badge>
+                                </>
+                              )}
                             </div>
                           </div>
 
@@ -757,9 +787,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                                 size="sm"
                                 variant="outline"
                                 disabled={isAptPending}
-                                onClick={() =>
-                                  handleAppointmentDecision(apt.id, "CANCELLED")
-                                }
+                                onClick={() => setCancelTargetApt(apt)}
                                 className="h-7 gap-1 border-destructive/40 px-2.5 text-[11px] font-medium text-destructive hover:bg-destructive/10"
                               >
                                 <XCircle className="h-3.5 w-3.5" aria-hidden />
@@ -1167,6 +1195,23 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
           </div>
         </TabsContent>
       </Tabs>
+
+      <AppointmentCancelAlertDialog
+        open={Boolean(cancelTargetApt)}
+        onOpenChange={(next) => {
+          if (!next) setCancelTargetApt(null)
+        }}
+        onConfirm={() => {
+          if (!cancelTargetApt) return
+          handleAppointmentDecision(cancelTargetApt.id, "CANCELLED")
+        }}
+        isPending={isAptPending}
+        actorKind="patient"
+        counterpartName={cancelTargetApt?.practitionerName}
+        scheduledAt={cancelTargetApt?.scheduledAt}
+        currentPrice={cancelTargetApt?.price ?? 0}
+        currency={cancelTargetApt?.currency ?? "USD"}
+      />
     </div>
   )
 }

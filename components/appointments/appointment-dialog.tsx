@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  AlertTriangle,
   CheckCircle2,
   FileSpreadsheet,
   Stethoscope,
@@ -17,6 +18,7 @@ import {
   User,
   XCircle,
 } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -38,6 +40,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { VitalisIcon } from "@/components/ui/vitalis-icon"
+import { AppointmentCancelAlertDialog } from "@/components/appointments/appointment-cancel-alert-dialog"
 import {
   APPOINTMENT_CURRENCIES,
   type AppointmentCurrency,
@@ -161,6 +165,11 @@ export function AppointmentDialog({
   const [price, setPrice] = useState("0")
   const [currency, setCurrency] = useState<AppointmentCurrency>("USD")
   const [isPaid, setIsPaid] = useState(false)
+  const [pendingCancelPayload, setPendingCancelPayload] =
+    useState<AppointmentUpdateFormValues | null>(null)
+  const [patientCancelAlertOpen, setPatientCancelAlertOpen] = useState(false)
+
+  const isStatusCancelled = status.trim().toUpperCase() === "CANCELLED"
 
   useEffect(() => {
     if (!open) return
@@ -235,15 +244,25 @@ export function AppointmentDialog({
         return
       }
 
-      onSubmitUpdate({
+      const nextPayload: AppointmentUpdateFormValues = {
         id: appointment.id,
         status,
         serviceType: serviceType.trim() || "APPOINTMENT",
         scheduledAt: nextScheduledIso,
-        price: safePrice,
+        price: isStatusCancelled ? 0 : safePrice,
         currency,
-        isPaid,
-      })
+        isPaid: isStatusCancelled ? false : isPaid,
+      }
+
+      if (
+        isStatusCancelled &&
+        appointment.status.trim().toUpperCase() !== "CANCELLED"
+      ) {
+        setPendingCancelPayload(nextPayload)
+        return
+      }
+
+      onSubmitUpdate(nextPayload)
       return
     }
 
@@ -276,22 +295,34 @@ export function AppointmentDialog({
     : selectedPatient?.partnerName
 
   return (
+    <>
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen && !isPending) onClose()
+        if (!nextOpen && !isPending) {
+          setPendingCancelPayload(null)
+          setPatientCancelAlertOpen(false)
+          onClose()
+        }
       }}
     >
       <DialogContent className={isEditing ? "sm:max-w-lg" : "sm:max-w-md"}>
         <DialogHeader>
-          <DialogTitle>
-            {isEditing ? labels.editTitle : labels.createTitle}
-          </DialogTitle>
-          <DialogDescription className={isEditing ? "tabular-nums" : undefined}>
-            {isEditing && appointment
-              ? new Date(appointment.scheduledAt).toLocaleString(locale)
-              : labels.createDescription}
-          </DialogDescription>
+          <div className="flex items-center gap-3">
+            <VitalisIcon name="appointments" size="md" />
+            <div className="space-y-0.5">
+              <DialogTitle>
+                {isEditing ? labels.editTitle : labels.createTitle}
+              </DialogTitle>
+              <DialogDescription
+                className={isEditing ? "tabular-nums" : undefined}
+              >
+                {isEditing && appointment
+                  ? new Date(appointment.scheduledAt).toLocaleString(locale)
+                  : labels.createDescription}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         {isEditing && appointment ? (
@@ -441,7 +472,13 @@ export function AppointmentDialog({
               <Select
                 disabled={!canManage || isPending}
                 value={status}
-                onValueChange={setStatus}
+                onValueChange={(nextStatus) => {
+                  setStatus(nextStatus)
+                  if (nextStatus.toUpperCase() === "CANCELLED") {
+                    setPrice("0")
+                    setIsPaid(false)
+                  }
+                }}
               >
                 <SelectTrigger
                   id="appt-status"
@@ -490,8 +527,8 @@ export function AppointmentDialog({
                 type="number"
                 step="0.01"
                 min="0"
-                disabled={!canManage || isPending}
-                value={price}
+                disabled={!canManage || isPending || isStatusCancelled}
+                value={isStatusCancelled ? "0.00" : price}
                 onChange={(e) => setPrice(e.target.value)}
                 className="h-8 rounded-lg bg-background px-3 text-xs tabular-nums"
               />
@@ -535,12 +572,21 @@ export function AppointmentDialog({
             </div>
           )}
 
+          {isStatusCancelled && (
+            <Alert className="border-rose-500/30 bg-rose-500/5 py-2 text-rose-800 dark:text-rose-300">
+              <AlertTriangle className="size-3.5" aria-hidden />
+              <AlertDescription className="text-[11px] leading-relaxed">
+                {t("detailDialog.cancelledZeroNotice")}
+              </AlertDescription>
+            </Alert>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex items-center gap-2">
               <Checkbox
                 id="appt-paid"
-                disabled={!canManage || isPending}
-                checked={isPaid}
+                disabled={!canManage || isPending || isStatusCancelled}
+                checked={isStatusCancelled ? false : isPaid}
                 onCheckedChange={(checked) => setIsPaid(checked === true)}
               />
               <Label
@@ -601,9 +647,7 @@ export function AppointmentDialog({
                     variant="outline"
                     size="sm"
                     disabled={isPending}
-                    onClick={() =>
-                      onPatientDecision(appointment.id, "CANCELLED")
-                    }
+                    onClick={() => setPatientCancelAlertOpen(true)}
                     className="h-8 gap-1.5 rounded-xl border-destructive/40 px-3.5 text-xs font-medium text-destructive hover:bg-destructive/10"
                   >
                     <XCircle className="h-3.5 w-3.5" aria-hidden />
@@ -671,5 +715,44 @@ export function AppointmentDialog({
         </form>
       </DialogContent>
     </Dialog>
+
+    {appointment && (
+      <AppointmentCancelAlertDialog
+        open={Boolean(pendingCancelPayload)}
+        onOpenChange={(next) => {
+          if (!next) setPendingCancelPayload(null)
+        }}
+        onConfirm={() => {
+          if (!pendingCancelPayload) return
+          const payloadToSubmit = pendingCancelPayload
+          setPendingCancelPayload(null)
+          onSubmitUpdate(payloadToSubmit)
+        }}
+        isPending={isPending}
+        actorKind="staff"
+        counterpartName={appointment.patientName}
+        scheduledAt={pendingCancelPayload?.scheduledAt ?? appointment.scheduledAt}
+        currentPrice={appointment.price}
+        currency={appointment.currency}
+      />
+    )}
+
+    {appointment && onPatientDecision && (
+      <AppointmentCancelAlertDialog
+        open={patientCancelAlertOpen}
+        onOpenChange={setPatientCancelAlertOpen}
+        onConfirm={() => {
+          setPatientCancelAlertOpen(false)
+          onPatientDecision(appointment.id, "CANCELLED")
+        }}
+        isPending={isPending}
+        actorKind="patient"
+        counterpartName={appointment.practitionerName}
+        scheduledAt={appointment.scheduledAt}
+        currentPrice={appointment.price}
+        currency={appointment.currency}
+      />
+    )}
+    </>
   )
 }

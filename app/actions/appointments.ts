@@ -151,6 +151,7 @@ async function syncAppointmentFinancialTransaction(
     isPaid: boolean
     paidAt: string | null
     partnerId: string | null
+    isCancelled?: boolean
   }
 ) {
   const {
@@ -162,10 +163,13 @@ async function syncAppointmentFinancialTransaction(
     isPaid,
     paidAt,
     partnerId,
+    isCancelled = false,
   } = params
 
-  const amount = Number.isFinite(price) && price > 0 ? price : 0
-  const paymentStatus = isPaid ? "PAID" : "PENDING"
+  const amount =
+    isCancelled || !Number.isFinite(price) || price <= 0 ? 0 : price
+  const effectiveIsPaid = isCancelled ? false : isPaid
+  const paymentStatus = effectiveIsPaid ? "PAID" : "PENDING"
   const txStatus = "CONFIRMED"
 
   const { data: existingTx } = await supabase
@@ -182,7 +186,7 @@ async function syncAppointmentFinancialTransaction(
         currency,
         status: txStatus,
         payment_status: paymentStatus,
-        paid_at: isPaid ? (paidAt ?? new Date().toISOString()) : null,
+        paid_at: effectiveIsPaid ? (paidAt ?? new Date().toISOString()) : null,
         is_corporate_billing: Boolean(partnerId),
         billed_to_partner_id: partnerId,
         payment_method: partnerId ? "CORPORATE_AGREEMENT" : null,
@@ -191,7 +195,7 @@ async function syncAppointmentFinancialTransaction(
     return
   }
 
-  if (amount > 0 || isPaid || partnerId) {
+  if (!isCancelled && (amount > 0 || effectiveIsPaid || partnerId)) {
     await supabase.from("financial_transactions").insert({
       practitioner_id: practitionerId,
       service_type: serviceType,
@@ -200,7 +204,7 @@ async function syncAppointmentFinancialTransaction(
       currency,
       status: txStatus,
       payment_status: paymentStatus,
-      paid_at: isPaid ? (paidAt ?? new Date().toISOString()) : null,
+      paid_at: effectiveIsPaid ? (paidAt ?? new Date().toISOString()) : null,
       is_corporate_billing: Boolean(partnerId),
       billed_to_partner_id: partnerId,
       payment_method: partnerId ? "CORPORATE_AGREEMENT" : null,
@@ -538,6 +542,13 @@ export async function updateAppointmentAction(
 
   const patch: Record<string, unknown> = {}
 
+  const isCancelling =
+    String(
+      isPatientOwner
+        ? (parsed.data.status ?? "")
+        : (parsed.data.status ?? existing.status ?? "")
+    ).toUpperCase() === "CANCELLED"
+
   if (isPatientOwner) {
     const nextStatus = String(parsed.data.status ?? "").toUpperCase()
     if (nextStatus !== "CONFIRMED" && nextStatus !== "CANCELLED") {
@@ -568,6 +579,12 @@ export async function updateAppointmentAction(
         ? (existing.paid_at ?? new Date().toISOString())
         : null
     }
+    // Cancelled appointments always reset fee to 0.00 and clear settlement so they never count in balances/pendings
+    if (isCancelling) {
+      patch.price = 0
+      patch.is_paid = false
+      patch.paid_at = null
+    }
   }
 
   const { error: updateError } = await supabase
@@ -585,20 +602,23 @@ export async function updateAppointmentAction(
   }
 
   if (!isPatientOwner) {
-    const nextPrice =
-      parsed.data.price !== undefined
+    const nextPrice = isCancelling
+      ? 0
+      : parsed.data.price !== undefined
         ? parsed.data.price
         : Number(existing.price ?? 0)
     const nextCurrency =
       parsed.data.currency !== undefined
         ? normalizeCurrency(parsed.data.currency)
         : normalizeCurrency(existing.currency)
-    const nextIsPaid =
-      parsed.data.isPaid !== undefined
+    const nextIsPaid = isCancelling
+      ? false
+      : parsed.data.isPaid !== undefined
         ? parsed.data.isPaid
         : Boolean(existing.is_paid)
-    const nextPaidAt =
-      parsed.data.isPaid !== undefined
+    const nextPaidAt = isCancelling
+      ? null
+      : parsed.data.isPaid !== undefined
         ? nextIsPaid
           ? (existing.paid_at ?? new Date().toISOString())
           : null
@@ -617,6 +637,7 @@ export async function updateAppointmentAction(
       isPaid: nextIsPaid,
       paidAt: nextPaidAt,
       partnerId: existing.partner_id ?? null,
+      isCancelled: isCancelling,
     })
   }
 
@@ -778,6 +799,9 @@ export async function softDeleteAppointmentAction(
   const { error: delError } = await supabase
     .from("appointments")
     .update({
+      price: 0,
+      is_paid: false,
+      paid_at: null,
       deleted_at: nowIso,
       deleted_by: actor.id,
     })
@@ -786,6 +810,15 @@ export async function softDeleteAppointmentAction(
   if (delError) {
     return { success: false, error: delError.message }
   }
+
+  await supabase
+    .from("financial_transactions")
+    .update({
+      amount: 0,
+      payment_status: "PENDING",
+      paid_at: null,
+    })
+    .eq("reference_id", existing.id)
 
   await logAuditEvent(
     supabase,

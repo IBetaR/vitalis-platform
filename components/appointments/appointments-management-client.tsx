@@ -231,6 +231,7 @@ export function AppointmentsManagementClient({
       details: tTable("details"),
       paid: tTable("paid"),
       unpaid: tTable("unpaid"),
+      cancelled: tTable("cancelled"),
       inspect: tTable("inspect"),
     }),
     [appointments.length, filteredAppointments.length, tAppointments, tTable]
@@ -326,7 +327,10 @@ export function AppointmentsManagementClient({
         return
       }
 
-      const nextPaidAt = values.isPaid
+      const isCancelled = values.status.toUpperCase() === "CANCELLED"
+      const effectivePrice = isCancelled ? 0 : values.price
+      const effectiveIsPaid = isCancelled ? false : values.isPaid
+      const nextPaidAt = effectiveIsPaid
         ? (target.paidAt ?? new Date().toISOString())
         : null
 
@@ -335,11 +339,11 @@ export function AppointmentsManagementClient({
         status: values.status,
         serviceType: values.serviceType,
         scheduledAt: values.scheduledAt,
-        price: values.price,
+        price: effectivePrice,
         currency: values.currency,
-        isPaid: values.isPaid,
-        paymentStatus: values.isPaid ? "PAID" : "PENDING",
-        transactionStatus: values.isPaid ? "PAID" : "PENDING",
+        isPaid: effectiveIsPaid,
+        paymentStatus: effectiveIsPaid ? "PAID" : "PENDING",
+        transactionStatus: effectiveIsPaid ? "PAID" : "PENDING",
         paidAt: nextPaidAt,
       }
 
@@ -384,13 +388,19 @@ export function AppointmentsManagementClient({
         })
         return
       }
+      const isCancelled = status === "CANCELLED"
       setAppointments((prev) =>
         prev.map((a) =>
           a.id === id
             ? {
                 ...a,
                 status,
-                canConfirmOrCancel: status !== "CANCELLED",
+                price: isCancelled ? 0 : a.price,
+                isPaid: isCancelled ? false : a.isPaid,
+                paidAt: isCancelled ? null : a.paidAt,
+                paymentStatus: isCancelled ? "PENDING" : a.paymentStatus,
+                transactionStatus: isCancelled ? "PENDING" : a.transactionStatus,
+                canConfirmOrCancel: !isCancelled,
               }
             : a
         )

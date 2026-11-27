@@ -9,7 +9,7 @@
 
 import { useMemo } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { Eye, CheckCircle2, Clock, Building2 } from "lucide-react"
+import { Eye, CheckCircle2, Clock, Building2, XCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -35,6 +35,7 @@ export interface AppointmentsTableLabels {
   details: string
   paid: string
   unpaid: string
+  cancelled?: string
   inspect: string
 }
 
@@ -79,6 +80,7 @@ export function AppointmentsTable({
   const summaryTotals = useMemo(() => {
     const totalsByCurrency = appointments.reduce<Record<string, number>>(
       (acc, apt) => {
+        if (apt.status.trim().toUpperCase() === "CANCELLED") return acc
         acc[apt.currency] = (acc[apt.currency] ?? 0) + Number(apt.price ?? 0)
         return acc
       },
@@ -134,13 +136,12 @@ export function AppointmentsTable({
         </TableHeader>
         <TableBody className="divide-y divide-border/70">
           {appointments.map((apt) => {
-            const formattedPrice = Number(apt.price ?? 0).toLocaleString(
-              locale,
-              {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              }
-            )
+            const isCancelled = apt.status.trim().toUpperCase() === "CANCELLED"
+            const effectivePrice = isCancelled ? 0 : Number(apt.price ?? 0)
+            const formattedPrice = effectivePrice.toLocaleString(locale, {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })
 
             return (
               <TableRow
@@ -193,17 +194,32 @@ export function AppointmentsTable({
                   </Badge>
                 </TableCell>
                 <TableCell className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                  <div className="font-semibold text-foreground">
+                  <div
+                    className={
+                      isCancelled
+                        ? "font-medium text-muted-foreground line-through"
+                        : "font-semibold text-foreground"
+                    }
+                  >
                     {formattedPrice} {apt.currency}
                   </div>
                   <div
                     className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                      apt.isPaid
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-amber-600 dark:text-amber-400"
+                      isCancelled
+                        ? "text-rose-600 dark:text-rose-400"
+                        : apt.isPaid
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-amber-600 dark:text-amber-400"
                     }`}
                   >
-                    {apt.isPaid ? (
+                    {isCancelled ? (
+                      <>
+                        <XCircle className="h-3 w-3" aria-hidden />
+                        <span>
+                          {labels.cancelled ?? formatStatusLabel("CANCELLED")}
+                        </span>
+                      </>
+                    ) : apt.isPaid ? (
                       <>
                         <CheckCircle2 className="h-3 w-3" aria-hidden />
                         <span>{labels.paid}</span>

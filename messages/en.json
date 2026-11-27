@@ -114,6 +114,7 @@
       "partnerSuffix": " · {partnerName}",
       "paid": "Paid",
       "unpaid": "Unpaid",
+      "cancelled": "Cancelled (0.00)",
       "confirmButton": "Confirm",
       "cancelButton": "Cancel",
       "confirmedSuccess": "Appointment confirmed.",
@@ -1754,7 +1755,8 @@
       "details": "Details",
       "inspect": "Inspect",
       "paid": "Paid",
-      "unpaid": "Unpaid"
+      "unpaid": "Unpaid",
+      "cancelled": "Cancelled (0.00)"
     },
     "newDialog": {
       "title": "Schedule New Appointment",
@@ -1789,7 +1791,19 @@
       "cancel": "Cancel",
       "updateAction": "Save Changes",
       "saving": "Saving...",
-      "invalidDateError": "Please enter a valid appointment date and time."
+      "invalidDateError": "Please enter a valid appointment date and time.",
+      "cancelledZeroNotice": "Cancelling this appointment automatically sets its fee to 0.00 and excludes it from balances and pending receivables."
+    },
+    "cancelConfirm": {
+      "title": "Cancel this appointment?",
+      "descriptionStaff": "Please confirm before cancelling this scheduled clinical appointment.",
+      "descriptionPatient": "Please confirm that you want to cancel your scheduled appointment.",
+      "notifyPatientImpact": "The patient will be notified immediately in their portal about this cancellation.",
+      "notifySpecialistImpact": "Your assigned specialist will be notified immediately about this cancellation.",
+      "zeroBalanceImpact": "The appointment fee will be reset to {zero} so it does not count toward balances or pending payments.",
+      "keepButton": "Keep Appointment",
+      "confirmButton": "Yes, Cancel Appointment",
+      "cancellingButton": "Cancelling..."
     },
     "detailModal": {
       "title": "Appointment Details",

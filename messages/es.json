@@ -114,6 +114,7 @@
       "partnerSuffix": " · {partnerName}",
       "paid": "Pagado",
       "unpaid": "Pendiente de pago",
+      "cancelled": "Cancelado (0,00)",
       "confirmButton": "Confirmar",
       "cancelButton": "Cancelar",
       "confirmedSuccess": "Turno confirmado.",
@@ -1754,7 +1755,8 @@
       "details": "Detalles",
       "inspect": "Inspeccionar",
       "paid": "Pagado",
-      "unpaid": "Pendiente"
+      "unpaid": "Pendiente",
+      "cancelled": "Cancelada (0,00)"
     },
     "newDialog": {
       "title": "Programar Nueva Cita",
@@ -1789,7 +1791,19 @@
       "cancel": "Cancelar",
       "updateAction": "Guardar Cambios",
       "saving": "Guardando...",
-      "invalidDateError": "Ingrese una fecha y hora de cita válida."
+      "invalidDateError": "Ingrese una fecha y hora de cita válida.",
+      "cancelledZeroNotice": "Cancelar esta cita restablece automáticamente su tarifa a 0,00 para que no compute en balances ni saldos pendientes."
+    },
+    "cancelConfirm": {
+      "title": "¿Cancelar esta cita?",
+      "descriptionStaff": "Confirmá antes de cancelar esta cita clínica programada.",
+      "descriptionPatient": "Confirmá si deseás cancelar tu cita programada.",
+      "notifyPatientImpact": "El paciente recibirá una notificación inmediata en su portal informando la cancelación.",
+      "notifySpecialistImpact": "Tu profesional asignado recibirá una notificación inmediata informando la cancelación.",
+      "zeroBalanceImpact": "El importe de la cita se restablecerá a {zero} para no computar en balances ni pagos pendientes.",
+      "keepButton": "Mantener Cita",
+      "confirmButton": "Sí, Cancelar Cita",
+      "cancellingButton": "Cancelando..."
     },
     "detailModal": {
       "title": "Detalles de la Cita",
