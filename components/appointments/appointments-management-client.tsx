@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react"
 import { useTranslations } from "next-intl"
 import { CalendarCheck, FilterX } from "lucide-react"
+import { toast } from "sonner"
 import { GenericEmptyState } from "@/components/ui/generic-empty-state"
 import { Item, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Spinner } from "@/components/ui/spinner"
@@ -29,6 +30,7 @@ import {
   createAppointmentAction,
   updateAppointmentAction,
   softDeleteAppointmentAction,
+  sendAppointmentReminderAction,
 } from "@/app/actions/appointments"
 import type {
   AppointmentRecordItem,
@@ -93,6 +95,9 @@ export function AppointmentsManagementClient({
     type: "ok" | "err" | "info"
     msg: string
   } | null>(null)
+  const [remindingAppointmentId, setRemindingAppointmentId] = useState<
+    string | null
+  >(null)
   const [isPending, startTransition] = useTransition()
 
   useEffect(() => {
@@ -233,6 +238,8 @@ export function AppointmentsManagementClient({
       unpaid: tTable("unpaid"),
       cancelled: tTable("cancelled"),
       inspect: tTable("inspect"),
+      sendReminder: tTable("sendReminder"),
+      sendingReminder: tTable("sendingReminder"),
     }),
     [appointments.length, filteredAppointments.length, tAppointments, tTable]
   )
@@ -260,6 +267,8 @@ export function AppointmentsManagementClient({
       saving: tNew("saving"),
       selectPatientAndDateError: tNew("selectPatientAndDateError"),
       invalidDateError: tDetail("invalidDateError"),
+      sendReminder: tDetail("sendReminder"),
+      sendingReminder: tDetail("sendingReminder"),
     }),
     [tDetail, tNew, tTable]
   )
@@ -416,6 +425,35 @@ export function AppointmentsManagementClient({
     })
   }
 
+  const handleSendReminder = async (apt: AppointmentRecordItem) => {
+    setFeedback(null)
+    setRemindingAppointmentId(apt.id)
+    try {
+      const res = await sendAppointmentReminderAction(apt.id)
+      if (!res.success) {
+        const msg = res.error ?? tFeedback("reminderError")
+        setFeedback({ type: "err", msg })
+        toast.error(msg)
+        return
+      }
+      if (res.status === "already_sent_recently") {
+        const msg = tFeedback("reminderAlreadySentRecently")
+        setFeedback({ type: "info", msg })
+        toast.info(msg)
+        return
+      }
+      const msg = tFeedback("reminderSent", { patient: apt.patientName })
+      setFeedback({ type: "ok", msg })
+      toast.success(msg)
+    } catch {
+      const msg = tFeedback("reminderError")
+      setFeedback({ type: "err", msg })
+      toast.error(msg)
+    } finally {
+      setRemindingAppointmentId(null)
+    }
+  }
+
   const feedbackClass =
     feedback?.type === "ok"
       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
@@ -511,6 +549,8 @@ export function AppointmentsManagementClient({
           totalCount={appointments.length}
           labels={tableLabels}
           onInspect={setSelectedAppointment}
+          onSendReminder={isPatientView ? undefined : handleSendReminder}
+          remindingAppointmentId={remindingAppointmentId}
         />
       )}
 
@@ -532,6 +572,11 @@ export function AppointmentsManagementClient({
           onSubmitCreate={handleCreateSubmit}
           onSubmitUpdate={handleUpdateSubmit}
           onDelete={handleDelete}
+          onSendReminder={isPatientView ? undefined : handleSendReminder}
+          isSendingReminder={
+            Boolean(selectedAppointment) &&
+            remindingAppointmentId === selectedAppointment?.id
+          }
           isPatientView={isPatientView}
           onPatientDecision={handlePatientDecision}
           onValidationError={(msg) => setFeedback({ type: "err", msg })}

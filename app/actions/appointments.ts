@@ -12,6 +12,11 @@ import {
   dispatchDomainEvent,
   resolvePatientPortalUserId,
 } from "@/lib/notifications/dispatch"
+import {
+  buildAppointmentReminderDedupeKey,
+  formatReminderDateLabel,
+  isAppointmentEligibleForManualReminder,
+} from "@/lib/notifications/appointment-reminders"
 import { awardPatientEngagementPoints } from "@/app/actions/loyalty"
 import { buildAppointmentCompletionDedupeKey } from "@/lib/loyalty/engine"
 import {
@@ -915,4 +920,158 @@ export async function softDeleteAppointmentAction(
   revalidatePath(`/dashboard/patients/${existing.patient_id}`)
 
   return { success: true }
+}
+
+export async function sendAppointmentReminderAction(
+  appointmentId: string
+): Promise<{
+  success: boolean
+  status?: "sent" | "already_sent_recently"
+  error?: string
+}> {
+  const t = await getTranslations("Appointments")
+  const { supabase, actor } = await requireActiveActor()
+  const role = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
+  const isExecutive = hasExecutiveClinicalAccess(actor)
+
+  if (!isExecutive && !PRACTITIONER_ROLES.has(role)) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "appointments",
+        targetRecordId: appointmentId,
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: "send_appointment_reminder",
+          appointmentId,
+          actorRole: actor.role,
+        },
+      },
+      actor.ip_address
+    )
+    return { success: false, error: t("errors.forbiddenReminderOwnOnly") }
+  }
+
+  const { data: existing, error: fetchError } = await supabase
+    .from("appointments")
+    .select(
+      "id, patient_id, practitioner_id, service_type, status, scheduled_at, deleted_at"
+    )
+    .eq("id", appointmentId)
+    .is("deleted_at", null)
+    .single()
+
+  if (fetchError || !existing) {
+    return { success: false, error: t("errors.appointmentNotFound") }
+  }
+
+  if (!isExecutive && existing.practitioner_id !== actor.id) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "appointments",
+        targetRecordId: existing.id,
+        ipAddress: actor.ip_address,
+        metadata: {
+          deniedOperation: "send_appointment_reminder",
+          appointmentId: existing.id,
+          actorRole: actor.role,
+        },
+      },
+      actor.ip_address
+    )
+    return { success: false, error: t("errors.forbiddenReminderOwnOnly") }
+  }
+
+  if (
+    !isAppointmentEligibleForManualReminder({
+      status: String(existing.status ?? ""),
+      scheduledAt: String(existing.scheduled_at ?? ""),
+      deletedAt: existing.deleted_at,
+    })
+  ) {
+    return { success: false, error: t("errors.reminderNotEligible") }
+  }
+
+  const patientPortalUserId = await resolvePatientPortalUserId(
+    supabase,
+    existing.patient_id
+  )
+
+  if (!patientPortalUserId) {
+    return { success: false, error: t("errors.patientNoPortalForReminder") }
+  }
+
+  let practitionerName = actor.full_name
+  if (existing.practitioner_id && existing.practitioner_id !== actor.id) {
+    const { data: pracRow } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", existing.practitioner_id)
+      .maybeSingle()
+    if (pracRow?.full_name) {
+      practitionerName = pracRow.full_name
+    }
+  }
+
+  const now = new Date()
+  const dedupeKey = buildAppointmentReminderDedupeKey({
+    appointmentId: existing.id,
+    scheduledAt: String(existing.scheduled_at),
+    kind: "manual",
+    now,
+  })
+
+  const dispatchResult = await dispatchDomainEvent({
+    supabase,
+    eventType: "APPOINTMENT_REMINDER_MANUAL",
+    recipientUserIds: [patientPortalUserId],
+    actorUserId: actor.id,
+    params: {
+      practitionerName,
+      dateLabel: formatReminderDateLabel(String(existing.scheduled_at)),
+      serviceType: String(existing.service_type ?? "APPOINTMENT"),
+    },
+    actionUrl: "/dashboard/appointments",
+    referenceTable: "appointments",
+    referenceId: existing.id,
+    dedupeKey,
+    groupKey: `appointment:${existing.id}`,
+  })
+
+  if (dispatchResult.dispatchedCount === 0) {
+    return { success: true, status: "already_sent_recently" }
+  }
+
+  // Non-blocking reminder stamp update (safe if optional migration not applied yet)
+  try {
+    await supabase
+      .from("appointments")
+      .update({ last_reminder_sent_at: now.toISOString() })
+      .eq("id", existing.id)
+  } catch {
+    // Ignore when optional tracking column is not yet present
+  }
+
+  await logAuditEvent(
+    supabase,
+    {
+      actionType: AUDIT_ACTIONS.SEND_APPOINTMENT_REMINDER,
+      targetTable: "appointments",
+      targetRecordId: existing.id,
+      ipAddress: actor.ip_address,
+      metadata: {
+        patientId: existing.patient_id,
+        practitionerId: existing.practitioner_id,
+        channelScope: "INTERNAL_AND_ENABLED_ADAPTERS",
+      },
+    },
+    actor.ip_address
+  )
+
+  return { success: true, status: "sent" }
 }

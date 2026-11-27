@@ -62,6 +62,7 @@ All module icons share a unified visual grammar: **`44×44` rounded-square tile 
 | `public/icons/module-questionnaires.svg` | Universal Questionnaires, Post-Visit CSAT & FAQ Triage | `#D97706` (Amber) |
 | `public/icons/module-loyalty.svg` | Patient Care Tiers, Ranking & Automatic Loyalty Vouchers | `#059669` (Emerald) |
 | `public/icons/module-saas-plans.svg` | Multi-Professional SaaS Plans & Practice Workspaces | `#4F46E5` (Indigo) |
+| `public/icons/module-appointment-reminder.svg` | Automatic 24h & Manual Appointment Reminders | `#0284C7` (Sky / Teal) |
 
 > **Reusable React Component:** Use `<VitalisIcon name="..." size="xs | sm | nav | md | lg | xl" />` from `components/ui/vitalis-icon.tsx` across both Server and Client Components for typed, mobile-first responsive rendering (e.g., `size="nav"` renders `28px` touch-friendly icons in mobile drawers and `24px` crisp icons in desktop sidebars).
 

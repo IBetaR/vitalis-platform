@@ -92,6 +92,27 @@ export const NOTIFICATION_EVENT_CATALOG: Record<
     eligibleExternalChannels: ["EMAIL", "GOOGLE_CALENDAR", "WHATSAPP"],
     allowedParamKeys: ["actorName", "dateLabel"],
   },
+  APPOINTMENT_REMINDER_24H: {
+    category: "APPOINTMENT",
+    defaultSeverity: "ACTION_REQUIRED",
+    titleKey: "events.appointmentReminder24h.title",
+    bodyKey: "events.appointmentReminder24h.body",
+    eligibleExternalChannels: [
+      "EMAIL",
+      "WHATSAPP",
+      "WEB_PUSH",
+      "GOOGLE_CALENDAR",
+    ],
+    allowedParamKeys: ["practitionerName", "dateLabel", "serviceType"],
+  },
+  APPOINTMENT_REMINDER_MANUAL: {
+    category: "APPOINTMENT",
+    defaultSeverity: "ACTION_REQUIRED",
+    titleKey: "events.appointmentReminderManual.title",
+    bodyKey: "events.appointmentReminderManual.body",
+    eligibleExternalChannels: ["EMAIL", "WHATSAPP", "WEB_PUSH"],
+    allowedParamKeys: ["practitionerName", "dateLabel", "serviceType"],
+  },
   APPOINTMENT_COMPLETED_THANK_YOU: {
     category: "APPOINTMENT",
     defaultSeverity: "ACTION_REQUIRED",

@@ -42,6 +42,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { VitalisIcon } from "@/components/ui/vitalis-icon"
 import { AppointmentCancelAlertDialog } from "@/components/appointments/appointment-cancel-alert-dialog"
+import { isAppointmentEligibleForManualReminder } from "@/lib/notifications/appointment-reminders"
 import {
   APPOINTMENT_CURRENCIES,
   type AppointmentCurrency,
@@ -73,6 +74,8 @@ export interface AppointmentDialogLabels {
   saving: string
   selectPatientAndDateError: string
   invalidDateError: string
+  sendReminder?: string
+  sendingReminder?: string
 }
 
 export interface AppointmentUpdateFormValues {
@@ -102,6 +105,8 @@ interface AppointmentDialogProps {
   ) => void
   onSubmitUpdate: (values: AppointmentUpdateFormValues) => void
   onDelete?: (id: string) => void
+  onSendReminder?: (appointment: AppointmentRecordItem) => void
+  isSendingReminder?: boolean
   isPatientView?: boolean
   onPatientDecision?: (id: string, status: "CONFIRMED" | "CANCELLED") => void
   onValidationError: (message: string) => void
@@ -128,6 +133,8 @@ export function AppointmentDialog({
   onSubmitCreate,
   onSubmitUpdate,
   onDelete,
+  onSendReminder,
+  isSendingReminder = false,
   isPatientView = false,
   onPatientDecision,
   onValidationError,
@@ -377,6 +384,48 @@ export function AppointmentDialog({
                 </Badge>
               </div>
             )}
+
+            {canManage &&
+              onSendReminder &&
+              isAppointmentEligibleForManualReminder({
+                status: appointment.status,
+                scheduledAt: appointment.scheduledAt,
+              }) && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2.5 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <VitalisIcon name="appointmentReminder" size="sm" />
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-foreground">
+                        {t("detailDialog.reminderCardTitle")}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {t("detailDialog.reminderChannelHint")}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isPending || isSendingReminder}
+                    onClick={() => onSendReminder(appointment)}
+                    className="h-8 gap-1.5 rounded-lg border-primary/35 bg-background px-3 text-xs font-semibold text-primary hover:bg-primary/10"
+                  >
+                    {isSendingReminder ? (
+                      <Spinner className="size-3.5" />
+                    ) : (
+                      <VitalisIcon name="appointmentReminder" size="xs" />
+                    )}
+                    <span>
+                      {isSendingReminder
+                        ? (labels.sendingReminder ??
+                          t("detailDialog.sendingReminder"))
+                        : (labels.sendReminder ??
+                          t("detailDialog.sendReminder"))}
+                    </span>
+                  </Button>
+                </div>
+              )}
           </>
         ) : (
           <div className="space-y-3 text-xs">

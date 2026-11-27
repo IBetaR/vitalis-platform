@@ -12,6 +12,8 @@ import { useLocale, useTranslations } from "next-intl"
 import { Eye, CheckCircle2, Clock, Building2, XCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
+import { VitalisIcon } from "@/components/ui/vitalis-icon"
 import {
   Table,
   TableBody,
@@ -21,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { isAppointmentEligibleForManualReminder } from "@/lib/notifications/appointment-reminders"
 import type { AppointmentRecordItem } from "@/lib/types/appointments"
 
 export interface AppointmentsTableLabels {
@@ -37,6 +40,8 @@ export interface AppointmentsTableLabels {
   unpaid: string
   cancelled?: string
   inspect: string
+  sendReminder?: string
+  sendingReminder?: string
 }
 
 interface AppointmentsTableProps {
@@ -44,6 +49,8 @@ interface AppointmentsTableProps {
   totalCount: number
   labels: AppointmentsTableLabels
   onInspect: (apt: AppointmentRecordItem) => void
+  onSendReminder?: (apt: AppointmentRecordItem) => void
+  remindingAppointmentId?: string | null
 }
 
 function statusBadgeClass(status: string) {
@@ -64,6 +71,8 @@ export function AppointmentsTable({
   totalCount,
   labels,
   onInspect,
+  onSendReminder,
+  remindingAppointmentId = null,
 }: AppointmentsTableProps) {
   const locale = useLocale()
   const tStatuses = useTranslations("Appointments.statuses")
@@ -233,16 +242,45 @@ export function AppointmentsTable({
                   </div>
                 </TableCell>
                 <TableCell className="px-4 py-3 text-right">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onInspect(apt)}
-                    className="h-7 gap-1 rounded-lg px-2.5 text-xs font-medium"
-                  >
-                    <Eye className="h-3.5 w-3.5" aria-hidden />
-                    <span>{labels.inspect}</span>
-                  </Button>
+                  <div className="inline-flex items-center justify-end gap-1.5">
+                    {apt.canManage &&
+                      onSendReminder &&
+                      isAppointmentEligibleForManualReminder({
+                        status: apt.status,
+                        scheduledAt: apt.scheduledAt,
+                      }) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={remindingAppointmentId === apt.id}
+                          onClick={() => onSendReminder(apt)}
+                          title={labels.sendReminder}
+                          className="h-7 gap-1 rounded-lg border-primary/30 bg-primary/5 px-2 text-xs font-medium text-primary hover:bg-primary/10"
+                        >
+                          {remindingAppointmentId === apt.id ? (
+                            <Spinner className="size-3.5" />
+                          ) : (
+                            <VitalisIcon name="appointmentReminder" size="xs" />
+                          )}
+                          <span className="hidden xl:inline">
+                            {remindingAppointmentId === apt.id
+                              ? (labels.sendingReminder ?? labels.sendReminder)
+                              : labels.sendReminder}
+                          </span>
+                        </Button>
+                      )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onInspect(apt)}
+                      className="h-7 gap-1 rounded-lg px-2.5 text-xs font-medium"
+                    >
+                      <Eye className="size-3.5" aria-hidden />
+                      <span>{labels.inspect}</span>
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             )

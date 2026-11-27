@@ -12,6 +12,11 @@ import {
   groupNotificationsByDay,
   resolveNotificationBubbleVariant,
 } from "@/components/notifications/notification-ui-helpers"
+import {
+  buildAppointmentReminderDedupeKey,
+  isAppointmentEligibleFor24hReminder,
+  isAppointmentEligibleForManualReminder,
+} from "@/lib/notifications/appointment-reminders"
 import type { NotificationItem } from "@/lib/notifications/types"
 
 describe("notifications core — Zero-PHI guard", () => {
@@ -254,5 +259,137 @@ describe("notifications UI — shadcn AI Elements helpers", () => {
     expect(groups[1].label).toBe("Yesterday")
     expect(groups[1].items).toHaveLength(1)
     expect(groups[2].items).toHaveLength(1)
+  })
+})
+
+describe("notifications core — 24h & manual appointment reminders", () => {
+  it("sanitizes Zero-PHI params for APPOINTMENT_REMINDER_24H and APPOINTMENT_REMINDER_MANUAL", () => {
+    const autoParams = sanitizeNotificationParams("APPOINTMENT_REMINDER_24H", {
+      practitionerName: "Dra. Laura Gómez",
+      dateLabel: "2026-11-28 14:00 UTC",
+      serviceType: "ODONTOLOGY",
+      extraIgnored: "x",
+    })
+    expect(autoParams).toEqual({
+      practitionerName: "Dra. Laura Gómez",
+      dateLabel: "2026-11-28 14:00 UTC",
+      serviceType: "ODONTOLOGY",
+    })
+
+    expect(() =>
+      sanitizeNotificationParams("APPOINTMENT_REMINDER_MANUAL", {
+        practitionerName: "Dra. Laura Gómez",
+        diagnosis: "sensitive",
+      })
+    ).toThrow(/Zero-PHI Guard/i)
+  })
+
+  it("matches only active upcoming appointments inside the 24h lead window", () => {
+    const now = new Date("2026-11-27T12:00:00Z")
+    const base = {
+      id: "apt-1",
+      patientId: "pat-1",
+      practitionerId: "prac-1",
+      serviceType: "CONSULTATION",
+    }
+
+    // 24h ahead -> eligible
+    expect(
+      isAppointmentEligibleFor24hReminder(
+        { ...base, status: "SCHEDULED", scheduledAt: "2026-11-28T12:00:00Z" },
+        { now }
+      )
+    ).toBe(true)
+
+    // 18h ahead & CONFIRMED -> eligible
+    expect(
+      isAppointmentEligibleFor24hReminder(
+        { ...base, status: "CONFIRMED", scheduledAt: "2026-11-28T06:00:00Z" },
+        { now }
+      )
+    ).toBe(true)
+
+    // Cancelled / Completed / Soft-deleted -> NOT eligible
+    expect(
+      isAppointmentEligibleFor24hReminder(
+        { ...base, status: "CANCELLED", scheduledAt: "2026-11-28T12:00:00Z" },
+        { now }
+      )
+    ).toBe(false)
+    expect(
+      isAppointmentEligibleFor24hReminder(
+        { ...base, status: "COMPLETED", scheduledAt: "2026-11-28T12:00:00Z" },
+        { now }
+      )
+    ).toBe(false)
+    expect(
+      isAppointmentEligibleFor24hReminder(
+        {
+          ...base,
+          status: "SCHEDULED",
+          scheduledAt: "2026-11-28T12:00:00Z",
+          deletedAt: "2026-11-27T11:00:00Z",
+        },
+        { now }
+      )
+    ).toBe(false)
+
+    // Too far ahead (30h) or too soon (30m) or in the past -> NOT eligible
+    expect(
+      isAppointmentEligibleFor24hReminder(
+        { ...base, status: "SCHEDULED", scheduledAt: "2026-11-28T18:00:00Z" },
+        { now }
+      )
+    ).toBe(false)
+    expect(
+      isAppointmentEligibleFor24hReminder(
+        { ...base, status: "SCHEDULED", scheduledAt: "2026-11-27T12:30:00Z" },
+        { now }
+      )
+    ).toBe(false)
+  })
+
+  it("validates manual reminder eligibility and generates reschedule-aware dedupe keys", () => {
+    const now = new Date("2026-11-27T12:15:00Z")
+
+    expect(
+      isAppointmentEligibleForManualReminder(
+        { status: "SCHEDULED", scheduledAt: "2026-12-05T15:00:00Z" },
+        now
+      )
+    ).toBe(true)
+    expect(
+      isAppointmentEligibleForManualReminder(
+        { status: "SCHEDULED", scheduledAt: "2026-11-27T11:00:00Z" },
+        now
+      )
+    ).toBe(false)
+    expect(
+      isAppointmentEligibleForManualReminder(
+        { status: "CANCELLED", scheduledAt: "2026-12-05T15:00:00Z" },
+        now
+      )
+    ).toBe(false)
+
+    const k1 = buildAppointmentReminderDedupeKey({
+      appointmentId: "apt-9",
+      scheduledAt: "2026-11-28T14:00:00.000Z",
+      kind: "auto_24h",
+    })
+    const k2 = buildAppointmentReminderDedupeKey({
+      appointmentId: "apt-9",
+      scheduledAt: "2026-11-29T14:00:00.000Z",
+      kind: "auto_24h",
+    })
+    expect(k1).toBe("appointment:reminder_24h:apt-9:2026-11-28T14:00Z")
+    expect(k2).not.toBe(k1)
+
+    const m1 = buildAppointmentReminderDedupeKey({
+      appointmentId: "apt-9",
+      scheduledAt: "2026-11-28T14:00:00.000Z",
+      kind: "manual",
+      now,
+    })
+    expect(m1).toBe("appointment:reminder_manual:apt-9:2026-11-27T12")
   })
 })

@@ -149,6 +149,11 @@ export const VITALIS_ICONS = {
     label: "Multi-Professional SaaS Plans",
     accent: "indigo",
   },
+  appointmentReminder: {
+    src: "/icons/module-appointment-reminder.svg",
+    label: "Appointment Reminder",
+    accent: "sky",
+  },
 } as const
 
 export type VitalisIconName = keyof typeof VITALIS_ICONS

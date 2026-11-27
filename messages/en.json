@@ -1857,6 +1857,8 @@
       "feePayment": "Fee & Payment",
       "details": "Details",
       "inspect": "Inspect",
+      "sendReminder": "Send Reminder",
+      "sendingReminder": "Sending...",
       "paid": "Paid",
       "unpaid": "Unpaid",
       "cancelled": "Cancelled (0.00)"
@@ -1895,7 +1897,11 @@
       "updateAction": "Save Changes",
       "saving": "Saving...",
       "invalidDateError": "Please enter a valid appointment date and time.",
-      "cancelledZeroNotice": "Cancelling this appointment automatically sets its fee to 0.00 and excludes it from balances and pending receivables."
+      "cancelledZeroNotice": "Cancelling this appointment automatically sets its fee to 0.00 and excludes it from balances and pending receivables.",
+      "reminderCardTitle": "Patient Reminder",
+      "reminderChannelHint": "Sends an internal portal reminder now (and automatically uses external channels when enabled).",
+      "sendReminder": "Send Reminder",
+      "sendingReminder": "Sending..."
     },
     "cancelConfirm": {
       "title": "Cancel this appointment?",
@@ -1947,7 +1953,10 @@
       "markedPaid": "Marked as paid.",
       "markedUnpaid": "Marked as unpaid.",
       "deleteError": "Failed to remove appointment.",
-      "removed": "Appointment removed."
+      "removed": "Appointment removed.",
+      "reminderSent": "Reminder sent to {patient}.",
+      "reminderAlreadySentRecently": "A reminder was already sent for this appointment in the last hour.",
+      "reminderError": "Could not send appointment reminder."
     },
     "emptyState": {
       "title": "No appointments scheduled",
@@ -1973,7 +1982,10 @@
       "practitionerOverlap": "You already have an appointment scheduled during this date and time.",
       "patientStatusOnly": "Patients can only confirm or cancel their own appointments.",
       "patientImmutableFields": "Patients cannot modify appointment schedule, pricing, or practitioner.",
-      "saveFailed": "Failed to save appointment."
+      "saveFailed": "Failed to save appointment.",
+      "forbiddenReminderOwnOnly": "Forbidden: Only the assigned specialist or clinical director can send appointment reminders.",
+      "reminderNotEligible": "Reminders can only be sent for upcoming scheduled or confirmed appointments.",
+      "patientNoPortalForReminder": "This patient does not have an active portal account linked yet to receive internal reminders."
     }
   },
   "DentalRecords": {
@@ -2338,6 +2350,14 @@
       "appointmentRescheduled": {
         "title": "Appointment rescheduled",
         "body": "{actorName} rescheduled the appointment to {dateLabel}."
+      },
+      "appointmentReminder24h": {
+        "title": "Appointment reminder — 1 day left",
+        "body": "Friendly reminder: your {serviceType} appointment with {practitionerName} is coming up on {dateLabel}. Open your portal to confirm or manage your visit."
+      },
+      "appointmentReminderManual": {
+        "title": "Upcoming appointment reminder",
+        "body": "{practitionerName} sent you a reminder for your {serviceType} appointment scheduled on {dateLabel}. Open your portal to confirm attendance."
       },
       "appointmentCompletedThankYou": {
         "title": "Thank you for visiting Vitalis — share your feedback",

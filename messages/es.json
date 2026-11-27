@@ -1857,6 +1857,8 @@
       "feePayment": "Tarifa y Pago",
       "details": "Detalles",
       "inspect": "Inspeccionar",
+      "sendReminder": "Enviar recordatorio",
+      "sendingReminder": "Enviando...",
       "paid": "Pagado",
       "unpaid": "Pendiente",
       "cancelled": "Cancelada (0,00)"
@@ -1895,7 +1897,11 @@
       "updateAction": "Guardar Cambios",
       "saving": "Guardando...",
       "invalidDateError": "Ingrese una fecha y hora de cita válida.",
-      "cancelledZeroNotice": "Cancelar esta cita restablece automáticamente su tarifa a 0,00 para que no compute en balances ni saldos pendientes."
+      "cancelledZeroNotice": "Cancelar esta cita restablece automáticamente su tarifa a 0,00 para que no compute en balances ni saldos pendientes.",
+      "reminderCardTitle": "Recordatorio al Paciente",
+      "reminderChannelHint": "Envía una notificación interna en el portal ahora (y usará canales externos automáticamente cuando estén habilitados).",
+      "sendReminder": "Enviar recordatorio",
+      "sendingReminder": "Enviando..."
     },
     "cancelConfirm": {
       "title": "¿Cancelar esta cita?",
@@ -1947,7 +1953,10 @@
       "markedPaid": "Marcado como pagado.",
       "markedUnpaid": "Marcado como pendiente.",
       "deleteError": "No se pudo eliminar la cita.",
-      "removed": "Cita eliminada."
+      "removed": "Cita eliminada.",
+      "reminderSent": "Recordatorio enviado a {patient}.",
+      "reminderAlreadySentRecently": "Ya se envió un recordatorio para esta cita en la última hora.",
+      "reminderError": "No se pudo enviar el recordatorio de la cita."
     },
     "emptyState": {
       "title": "No hay citas programadas",
@@ -1973,7 +1982,10 @@
       "practitionerOverlap": "Usted ya tiene una cita programada en ese horario.",
       "patientStatusOnly": "Los pacientes solo pueden confirmar o cancelar sus propias citas.",
       "patientImmutableFields": "Los pacientes no pueden modificar el horario, el precio ni el profesional de la cita.",
-      "saveFailed": "No se pudo guardar la cita."
+      "saveFailed": "No se pudo guardar la cita.",
+      "forbiddenReminderOwnOnly": "Acceso denegado: solo el profesional asignado o la dirección clínica pueden enviar recordatorios.",
+      "reminderNotEligible": "Solo se pueden enviar recordatorios para citas futuras programadas o confirmadas.",
+      "patientNoPortalForReminder": "Este paciente aún no tiene una cuenta de portal vinculada para recibir recordatorios internos."
     }
   },
   "DentalRecords": {
@@ -2338,6 +2350,14 @@
       "appointmentRescheduled": {
         "title": "Turno reprogramado",
         "body": "{actorName} reprogramó el turno para el {dateLabel}."
+      },
+      "appointmentReminder24h": {
+        "title": "Recordatorio de turno — falta 1 día",
+        "body": "Te recordamos que tu turno de {serviceType} con {practitionerName} es el {dateLabel}. Ingresá a tu portal para confirmar o gestionar tu visita."
+      },
+      "appointmentReminderManual": {
+        "title": "Recordatorio de próximo turno",
+        "body": "{practitionerName} te envió un recordatorio por tu turno de {serviceType} programado para el {dateLabel}. Ingresá a tu portal para confirmar asistencia."
       },
       "appointmentCompletedThankYou": {
         "title": "Gracias por tu visita — contanos tu experiencia",
