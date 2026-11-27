@@ -80,6 +80,7 @@
       "consents": "Consents",
       "quotes": "Budgets",
       "invoices": "Invoices",
+      "feedback": "Feedback & Help",
       "profile": "Profile & Coverage"
     },
     "partner": {
@@ -1310,6 +1311,7 @@
     "patients": "Patients",
     "appointments": "Appointments",
     "clinicalReports": "Clinical Reports",
+    "questionnaires": "Feedback & Questionnaires",
     "invoices": "Invoices & Transactions",
     "practices": "Practices & Inventory",
     "clients": "Clients & Partners",
@@ -2311,7 +2313,115 @@
       "securityAlert": {
         "title": "Security alert",
         "body": "Security monitor ({source}) raised alert {summaryCode}."
+      },
+      "questionnaireSubmitted": {
+        "title": "New questionnaire response",
+        "body": "A new {purpose} submission ({templateSlug} · #{referenceCode}) is ready for review."
+      },
+      "questionnaireEscalated": {
+        "title": "Escalated feedback requires attention",
+        "body": "An escalated {purpose} submission (#{referenceCode}, score: {scoreLabel}) requires immediate governance review."
+      },
+      "questionnaireLowCsat": {
+        "title": "Low satisfaction score flagged",
+        "body": "Satisfaction response #{referenceCode} ({templateSlug}) scored {scoreLabel} and was queued for follow-up."
+      },
+      "questionnaireResolved": {
+        "title": "Your submission has been resolved",
+        "body": "Our team marked your {purpose} submission (#{referenceCode}) as resolved."
       }
+    }
+  },
+  "Questionnaires": {
+    "pageTitle": "Questionnaires, Feedback & FAQ Triage",
+    "pageSubtitle": "Collect patient satisfaction (CSAT), handle escalated complaints, manage intake requests, and configure self-service FAQ templates.",
+    "migrationPendingNotice": "Questionnaire database tables are not applied yet. Run the latest Supabase migration (`20261127_universal_questionnaires.sql`) to persist submissions and custom templates.",
+    "prev": "Previous",
+    "next": "Next",
+    "skip": "Skip",
+    "submitting": "Submitting...",
+    "restart": "Submit another response",
+    "completedTitle": "Response recorded",
+    "completedBody": "Thank you. Your response was received and routed according to our clinical governance rules.",
+    "faqResolvedTitle": "Recommended guidance based on your answers",
+    "scoreLabel": "Score: {score}/100",
+    "contactHeading": "Contact details for follow-up",
+    "nameLabel": "Full name",
+    "emailLabel": "Email address",
+    "whatsappLabel": "WhatsApp",
+    "whatsappCta": "Continue on WhatsApp",
+    "purposes": {
+      "SATISFACTION": "Satisfaction (CSAT)",
+      "DOUBT_INQUIRY": "Doubt / Inquiry",
+      "SERVICE_REQUEST": "Service Request",
+      "RECOMMENDATION": "Recommendation",
+      "COMPLAINT": "Complaint",
+      "FAQ_TRIAGE": "Guided FAQ"
+    },
+    "triageStatuses": {
+      "NEW": "New",
+      "REVIEWED": "Reviewed",
+      "ESCALATED": "Escalated",
+      "RESOLVED": "Resolved",
+      "ARCHIVED": "Archived"
+    },
+    "kpis": {
+      "avgCsat": "Average CSAT",
+      "escalated": "Escalated Items",
+      "openRequests": "Open Requests & Doubts",
+      "total": "Total Responses"
+    },
+    "tabs": {
+      "inbox": "Triage & Analytics Inbox",
+      "templates": "Template Manager"
+    },
+    "filters": {
+      "allPurposes": "All Purposes",
+      "allStatuses": "All Statuses"
+    },
+    "triage": {
+      "inboxTitle": "Submissions & Feedback Triage",
+      "escalatedQueueTitle": "Escalated attention queue ({count})",
+      "emptyInbox": "No questionnaire responses match the selected filters.",
+      "anonymousLabel": "Anonymous Respondent",
+      "inspectButton": "Inspect",
+      "openCenterButton": "Open Triage Center",
+      "answersSection": "Submitted Answers",
+      "encryptedNotesLabel": "Encrypted Sensitive Notes (AES-256-GCM)",
+      "statusLabel": "Triage Status",
+      "internalNotesLabel": "Internal Staff Notes (Encrypted)",
+      "internalNotesPlaceholder": "Record resolution steps or follow-up details...",
+      "saveButton": "Save Triage Decision",
+      "savingButton": "Saving...",
+      "savedSuccess": "Triage decision saved.",
+      "saveError": "Could not update triage status."
+    },
+    "templates": {
+      "title": "Questionnaire Templates & Presets",
+      "newButton": "New Template",
+      "presetBadge": "Built-in Preset",
+      "questionsUnit": "questions",
+      "previewButton": "Preview",
+      "customizeButton": "Customize",
+      "publishButton": "Publish",
+      "unpublishButton": "Unpublish",
+      "previewDialogTitle": "Interactive Questionnaire Preview",
+      "editorTitle": "Template JSON Configuration",
+      "slugLabel": "Slug",
+      "purposeLabel": "Purpose",
+      "localeLabel": "Locale",
+      "titleLabel": "Title",
+      "publishedLabel": "Published",
+      "allowAnonymousLabel": "Allow anonymous submission",
+      "jsonLabel": "QuestionnaireDefinition JSON",
+      "cancelButton": "Cancel",
+      "saveButton": "Save Template",
+      "savedSuccess": "Template saved.",
+      "saveError": "Could not save template."
+    },
+    "errors": {
+      "invalidPayload": "Please complete all required fields before submitting.",
+      "persistFailed": "Could not save your response. Please try again."
     }
   }
 }

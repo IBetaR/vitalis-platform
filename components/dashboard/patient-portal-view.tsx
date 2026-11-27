@@ -31,6 +31,7 @@ import { updateOwnPatientProfileAction } from "@/app/actions/patient-profile"
 import { AppointmentCancelAlertDialog } from "@/components/appointments/appointment-cancel-alert-dialog"
 import { PatientConsentsPanel } from "@/components/dashboard/patient-consents-panel"
 import { PatientQuotesPanel } from "@/components/dental/patient-quotes-panel"
+import { PatientFeedbackHub } from "@/components/questionnaire/patient-feedback-hub"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -58,6 +59,7 @@ type PortalTabKey =
   | "consents"
   | "quotes"
   | "invoices"
+  | "feedback"
   | "profile"
 
 const HASH_TO_TAB: Record<string, PortalTabKey> = {
@@ -66,6 +68,7 @@ const HASH_TO_TAB: Record<string, PortalTabKey> = {
   "#portal-consents": "consents",
   "#portal-quotes": "quotes",
   "#portal-invoices": "invoices",
+  "#portal-feedback": "feedback",
   "#portal-profile": "profile",
 }
 
@@ -558,6 +561,21 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             >
               {portal.invoices.length}
             </Badge>
+          </TabsTrigger>
+
+          <TabsTrigger
+            value="feedback"
+            className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-amber-500/30 data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-800 data-[state=active]:shadow-none dark:data-[state=active]:text-amber-300"
+          >
+            <img
+              src="/icons/module-activity.svg"
+              alt=""
+              width={18}
+              height={18}
+              aria-hidden="true"
+              className="h-4.5 w-4.5 shrink-0"
+            />
+            <span>{t("tabs.feedback")}</span>
           </TabsTrigger>
 
           <TabsTrigger
@@ -1193,6 +1211,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
               </Card>
             )}
           </div>
+        </TabsContent>
+
+        {/* Tab: Feedback, CSAT & Guided FAQ */}
+        <TabsContent value="feedback" className="mt-0">
+          <PatientFeedbackHub
+            patientId={portal.patientId ?? undefined}
+            primaryPractitionerId={portal.assignments[0]?.practitionerId}
+          />
         </TabsContent>
       </Tabs>
 

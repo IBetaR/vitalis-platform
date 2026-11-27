@@ -130,6 +130,7 @@ export interface NotificationChannelAdapter {
 | **Credentials & Onboarding** | `LICENSE_SUBMITTED`, `LICENSE_VERIFIED`, `LICENSE_REJECTED`, `LICENSE_EXPIRING_30D`, `PATIENT_PORTAL_LINKED` | `app/actions/practitioner-licenses.ts`, `patients.ts`, `users.ts` | Practitioner, `CLINICAL_DIRECTOR` / Dept Head, `SYSTEM_ADMIN`, Patient (welcome) | **P1:** `IN_APP` · **P2+:** `EMAIL` |
 | **Security & Governance** | `FORBIDDEN_ACCESS_SPIKE`, `DECRYPTION_FAILURE`, `WEBHOOK_SIGNATURE_INVALID`, `OUTBOX_DEAD_LETTER` | `lib/auth/server-guard.ts`, `/api/webhooks/*`, Outbox Worker | `SYSTEM_ADMIN`, `AUDITOR` | **P1:** `IN_APP` (`CRITICAL`) · **P2+:** `EMAIL` immediate |
 | **Direct Messages** | `DIRECT_MESSAGE_RECEIVED` (collapsed by `group_key = thread:<id>`) | Future `app/actions/messages.ts` | Thread participants (excluding sender & muted users) | **P1/P2:** `IN_APP` (Realtime), `WEB_PUSH`, `EMAIL` digest (no body) |
+| **Questionnaires & Intake** | `QUESTIONNAIRE_SUBMITTED`, `QUESTIONNAIRE_ESCALATED`, `QUESTIONNAIRE_LOW_CSAT`, `QUESTIONNAIRE_RESOLVED` *(see [Universal Questionnaire Guide](./universal_questionnaire_intake_engine_agent_implementation_guide.md))* | Planned `app/actions/questionnaires.ts` | Assigned practitioner, `CLINICAL_DIRECTOR` / `SYSTEM_ADMIN` (on complaint or CSAT `< 60`), Respondent (on resolved) | **P1:** `IN_APP` (Realtime + Action Queue) · **P2+:** `EMAIL`, `WEB_PUSH`, `WHATSAPP` |
 
 ### Routing & Severity Override Policy
 
@@ -177,7 +178,7 @@ export interface NotificationChannelAdapter {
 **RLS & Immutability Trigger:**
 - `SELECT`: `recipient_user_id = auth.uid()`
 - `UPDATE`: `recipient_user_id = auth.uid()` paired with a `BEFORE UPDATE` trigger enforcing that authenticated clients may **only** mutate `read_at` and `archived_at` (all other columns are immutable).
-- `INSERT` / `DELETE`: Disallowed for regular clients; inserts execute via `SECURITY DEFINER` RPC (`public.create_notification_with_deliveries`) or service role inside server actions.
+- `INSERT` / `DELETE`: Disallowed for regular clients; inserts execute via `SECURITY DEFINER` RPC (`public.dispatch_notification_rpc`) or service role inside server actions.
 
 #### `public.notification_preferences`
 - `user_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE`

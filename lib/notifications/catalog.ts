@@ -253,6 +253,41 @@ export const NOTIFICATION_EVENT_CATALOG: Record<
     bypassQuietHours: true,
     allowedParamKeys: ["source", "summaryCode"],
   },
+  QUESTIONNAIRE_SUBMITTED: {
+    category: "MESSAGE",
+    defaultSeverity: "INFO",
+    titleKey: "events.questionnaireSubmitted.title",
+    bodyKey: "events.questionnaireSubmitted.body",
+    eligibleExternalChannels: ["EMAIL"],
+    allowedParamKeys: ["purpose", "templateSlug", "referenceCode"],
+  },
+  QUESTIONNAIRE_ESCALATED: {
+    category: "ISSUE",
+    defaultSeverity: "CRITICAL",
+    titleKey: "events.questionnaireEscalated.title",
+    bodyKey: "events.questionnaireEscalated.body",
+    eligibleExternalChannels: ["EMAIL", "WEB_PUSH"],
+    bypassMute: true,
+    bypassQuietHours: true,
+    allowedParamKeys: ["purpose", "scoreLabel", "referenceCode"],
+  },
+  QUESTIONNAIRE_LOW_CSAT: {
+    category: "VALIDATION",
+    defaultSeverity: "WARNING",
+    titleKey: "events.questionnaireLowCsat.title",
+    bodyKey: "events.questionnaireLowCsat.body",
+    eligibleExternalChannels: ["EMAIL", "WEB_PUSH"],
+    bypassMute: true,
+    allowedParamKeys: ["scoreLabel", "templateSlug", "referenceCode"],
+  },
+  QUESTIONNAIRE_RESOLVED: {
+    category: "MESSAGE",
+    defaultSeverity: "INFO",
+    titleKey: "events.questionnaireResolved.title",
+    bodyKey: "events.questionnaireResolved.body",
+    eligibleExternalChannels: ["EMAIL", "WHATSAPP"],
+    allowedParamKeys: ["purpose", "referenceCode"],
+  },
 }
 
 /**

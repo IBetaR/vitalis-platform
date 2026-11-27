@@ -80,6 +80,7 @@
       "consents": "Consentimientos",
       "quotes": "Presupuestos",
       "invoices": "Facturas",
+      "feedback": "Ayuda y Encuestas",
       "profile": "Perfil y Cobertura"
     },
     "partner": {
@@ -1310,6 +1311,7 @@
     "patients": "Pacientes",
     "appointments": "Citas",
     "clinicalReports": "Informes Clínicos",
+    "questionnaires": "Encuestas y Consultas",
     "invoices": "Facturas y Transacciones",
     "practices": "Consultorios e Inventario",
     "clients": "Clientes y Convenios",
@@ -2311,7 +2313,115 @@
       "securityAlert": {
         "title": "Alerta de seguridad",
         "body": "El monitor de seguridad ({source}) generó la alerta {summaryCode}."
+      },
+      "questionnaireSubmitted": {
+        "title": "Nueva respuesta de cuestionario",
+        "body": "Se recibió una nueva respuesta de tipo {purpose} ({templateSlug} · #{referenceCode}) lista para revisión."
+      },
+      "questionnaireEscalated": {
+        "title": "Feedback escalado requiere atención",
+        "body": "Un envío escalado de tipo {purpose} (#{referenceCode}, puntaje: {scoreLabel}) requiere revisión inmediata."
+      },
+      "questionnaireLowCsat": {
+        "title": "Puntaje de satisfacción bajo detectado",
+        "body": "La encuesta #{referenceCode} ({templateSlug}) obtuvo {scoreLabel} y fue agregada a la cola de seguimiento."
+      },
+      "questionnaireResolved": {
+        "title": "Tu consulta o solicitud fue resuelta",
+        "body": "Nuestro equipo marcó tu envío de tipo {purpose} (#{referenceCode}) como resuelto."
       }
+    }
+  },
+  "Questionnaires": {
+    "pageTitle": "Cuestionarios, Feedback y Centro FAQ",
+    "pageSubtitle": "Recopilá encuestas de satisfacción (CSAT), gestioná reclamos escalados, solicitudes administrativas y plantillas FAQ interactivas.",
+    "migrationPendingNotice": "Las tablas de cuestionarios aún no están aplicadas. Ejecutá la migración de Supabase (`20261127_universal_questionnaires.sql`) para persistir respuestas y plantillas personalizadas.",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "skip": "Omitir",
+    "submitting": "Enviando...",
+    "restart": "Enviar otra respuesta",
+    "completedTitle": "Respuesta registrada",
+    "completedBody": "Gracias. Tu envío fue registrado y enrutado según nuestras reglas de gobernanza clínica.",
+    "faqResolvedTitle": "Orientación recomendada según tus respuestas",
+    "scoreLabel": "Puntaje: {score}/100",
+    "contactHeading": "Datos de contacto para seguimiento",
+    "nameLabel": "Nombre completo",
+    "emailLabel": "Correo electrónico",
+    "whatsappLabel": "WhatsApp",
+    "whatsappCta": "Continuar por WhatsApp",
+    "purposes": {
+      "SATISFACTION": "Satisfacción (CSAT)",
+      "DOUBT_INQUIRY": "Duda / Consulta",
+      "SERVICE_REQUEST": "Solicitud de Servicio",
+      "RECOMMENDATION": "Recomendación",
+      "COMPLAINT": "Reclamo",
+      "FAQ_TRIAGE": "FAQ Guiado"
+    },
+    "triageStatuses": {
+      "NEW": "Nuevo",
+      "REVIEWED": "Revisado",
+      "ESCALATED": "Escalado",
+      "RESOLVED": "Resuelto",
+      "ARCHIVED": "Archivado"
+    },
+    "kpis": {
+      "avgCsat": "CSAT Promedio",
+      "escalated": "Ítems Escalados",
+      "openRequests": "Solicitudes y Dudas Abiertas",
+      "total": "Total de Respuestas"
+    },
+    "tabs": {
+      "inbox": "Bandeja de Triage y Analítica",
+      "templates": "Gestor de Plantillas"
+    },
+    "filters": {
+      "allPurposes": "Todos los Propósitos",
+      "allStatuses": "Todos los Estados"
+    },
+    "triage": {
+      "inboxTitle": "Respuestas y Seguimiento",
+      "escalatedQueueTitle": "Cola de atención escalada ({count})",
+      "emptyInbox": "No hay respuestas de cuestionarios que coincidan con los filtros.",
+      "anonymousLabel": "Usuario Anónimo",
+      "inspectButton": "Inspeccionar",
+      "openCenterButton": "Abrir Centro de Triage",
+      "answersSection": "Respuestas Enviadas",
+      "encryptedNotesLabel": "Notas Sensibles Cifradas (AES-256-GCM)",
+      "statusLabel": "Estado de Triage",
+      "internalNotesLabel": "Notas Internas del Equipo (Cifradas)",
+      "internalNotesPlaceholder": "Registrá acciones de resolución o seguimiento...",
+      "saveButton": "Guardar Decisión de Triage",
+      "savingButton": "Guardando...",
+      "savedSuccess": "Decisión de triage guardada.",
+      "saveError": "No se pudo actualizar el estado de triage."
+    },
+    "templates": {
+      "title": "Plantillas y Presets de Cuestionarios",
+      "newButton": "Nueva Plantilla",
+      "presetBadge": "Preset Integrado",
+      "questionsUnit": "preguntas",
+      "previewButton": "Previsualizar",
+      "customizeButton": "Personalizar",
+      "publishButton": "Publicar",
+      "unpublishButton": "Despublicar",
+      "previewDialogTitle": "Vista Previa Interactiva del Cuestionario",
+      "editorTitle": "Configuración JSON de Plantilla",
+      "slugLabel": "Slug",
+      "purposeLabel": "Propósito",
+      "localeLabel": "Idioma",
+      "titleLabel": "Título",
+      "publishedLabel": "Publicada",
+      "allowAnonymousLabel": "Permitir envío anónimo",
+      "jsonLabel": "JSON de QuestionnaireDefinition",
+      "cancelButton": "Cancelar",
+      "saveButton": "Guardar Plantilla",
+      "savedSuccess": "Plantilla guardada.",
+      "saveError": "No se pudo guardar la plantilla."
+    },
+    "errors": {
+      "invalidPayload": "Completá todos los campos obligatorios antes de enviar.",
+      "persistFailed": "No se pudo guardar tu respuesta. Intentá nuevamente."
     }
   }
 }

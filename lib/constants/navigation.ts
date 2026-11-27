@@ -18,6 +18,7 @@ export type NavTitleKey =
   | "patients"
   | "appointments"
   | "clinicalReports"
+  | "questionnaires"
   | "invoices"
   | "practices"
   | "team"
@@ -146,6 +147,25 @@ export const NAV_SECTIONS: NavSection[] = [
           "DENTIST",
           "ORTHODONTIST",
           "ODONTOLOGIST",
+        ],
+      },
+      {
+        titleKey: "questionnaires",
+        href: "/dashboard/questionnaires",
+        iconName: "activity",
+        activeClass:
+          "border-amber-500/30 bg-amber-500/12 text-amber-800 dark:text-amber-200",
+        roles: [
+          "SYSTEM_ADMIN",
+          "CLINICAL_DIRECTOR",
+          "FINANCE_ADMIN",
+          "AUDITOR",
+          "PSYCHOLOGIST",
+          "PHYSICIAN",
+          "DENTIST",
+          "ORTHODONTIST",
+          "ODONTOLOGIST",
+          "CLINICAL_ASSISTANT",
         ],
       },
       {

@@ -53,6 +53,10 @@ export type NotificationEventType =
   | "LICENSE_REJECTED"
   | "PATIENT_PORTAL_LINKED"
   | "SECURITY_ALERT"
+  | "QUESTIONNAIRE_SUBMITTED"
+  | "QUESTIONNAIRE_ESCALATED"
+  | "QUESTIONNAIRE_LOW_CSAT"
+  | "QUESTIONNAIRE_RESOLVED"
 
 export type SafeNotificationParams = Record<string, string | number | boolean>
 
