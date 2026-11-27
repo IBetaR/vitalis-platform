@@ -2,33 +2,35 @@
 
 /**
  * @file patient-feedback-hub.tsx
- * @description Self-service Patient Portal tab embedding Vitalis's schema-driven
- * Universal Questionnaire presets (Satisfaction CSAT, Guided FAQ Triage,
- * Complaints & Suggestions, and Service Requests) connected directly to
- * `submitQuestionnaireResponseAction` and the Zero-PHI notifications engine.
+ * @description Self-service Patient Portal tab embedding Vitalis's Care Tier &
+ * Vouchers card alongside the schema-driven Universal Questionnaire presets.
+ * Supports pre-linked post-appointment CSAT deep links (`?preset=...&appointment=...`).
  */
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import {
-  AlertTriangle,
-  HelpCircle,
-  Send,
-  Star,
-} from "lucide-react"
+import { AlertTriangle, HelpCircle, Send, Star } from "lucide-react"
 import { submitQuestionnaireResponseAction } from "@/app/actions/questionnaires"
+import { PatientLoyaltyCard } from "@/components/loyalty/patient-loyalty-card"
 import { UniversalQuestionnaire } from "@/components/questionnaire/universal-questionnaire"
+import type { PatientLoyaltySnapshot } from "@/lib/loyalty/types"
 import { getVitalisQuestionnairePresets } from "@/lib/questionnaire/presets/vitalis"
 import { cn } from "@/lib/utils"
 
 export interface PatientFeedbackHubProps {
   patientId?: string
   primaryPractitionerId?: string
+  loyalty?: PatientLoyaltySnapshot | null
+  initialPresetSlug?: string | null
+  linkedAppointmentId?: string | null
 }
 
 export function PatientFeedbackHub({
   patientId,
   primaryPractitionerId,
+  loyalty = null,
+  initialPresetSlug = null,
+  linkedAppointmentId = null,
 }: PatientFeedbackHubProps) {
   const locale = useLocale()
   const t = useTranslations("Questionnaires")
@@ -39,11 +41,24 @@ export function PatientFeedbackHub({
     [normalizedLocale]
   )
   const [activeSlug, setActiveSlug] = useState<string>(
-    presets[0]?.slug ?? "post-appointment-csat"
+    initialPresetSlug || presets[0]?.slug || "post-appointment-csat"
   )
+
+  useEffect(() => {
+    if (
+      initialPresetSlug &&
+      presets.some((p) => p.slug === initialPresetSlug)
+    ) {
+      setActiveSlug(initialPresetSlug)
+    }
+  }, [initialPresetSlug, presets])
 
   const activeDefinition =
     presets.find((p) => p.slug === activeSlug) ?? presets[0]
+
+  const isLinkedAppointmentCsat =
+    Boolean(linkedAppointmentId) &&
+    activeDefinition?.slug === "post-appointment-csat"
 
   const getIcon = (purpose: string) => {
     switch (purpose) {
@@ -59,7 +74,9 @@ export function PatientFeedbackHub({
   }
 
   return (
-    <div id="portal-feedback" className="scroll-mt-20 space-y-4">
+    <div id="portal-feedback" className="scroll-mt-20 space-y-5">
+      <PatientLoyaltyCard loyalty={loyalty} />
+
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {presets.map((preset) => {
           const isSelected = preset.slug === activeDefinition?.slug
@@ -89,11 +106,17 @@ export function PatientFeedbackHub({
 
       {activeDefinition && (
         <UniversalQuestionnaire
-          key={`${activeDefinition.slug}-${normalizedLocale}`}
+          key={`${activeDefinition.slug}-${normalizedLocale}-${linkedAppointmentId ?? "general"}`}
           definition={activeDefinition}
           context={{
-            entityType: patientId ? "PATIENT" : "PORTAL",
-            entityId: patientId,
+            entityType: isLinkedAppointmentCsat
+              ? "APPOINTMENT"
+              : patientId
+                ? "PATIENT"
+                : "PORTAL",
+            entityId: isLinkedAppointmentCsat
+              ? (linkedAppointmentId ?? undefined)
+              : patientId,
             assignedPractitionerId: primaryPractitionerId,
             routePath: "/dashboard#portal-feedback",
           }}

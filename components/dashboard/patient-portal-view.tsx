@@ -94,6 +94,12 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
   const router = useRouter()
 
   const [activeTab, setActiveTab] = useState<PortalTabKey>("appointments")
+  const [feedbackPresetSlug, setFeedbackPresetSlug] = useState<string | null>(
+    null
+  )
+  const [feedbackAppointmentId, setFeedbackAppointmentId] = useState<
+    string | null
+  >(null)
   const [fullName, setFullName] = useState(
     user.full_name || portal.patientFullName || ""
   )
@@ -115,6 +121,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
       const mapped = HASH_TO_TAB[window.location.hash]
       if (mapped) {
         setActiveTab(mapped)
+      }
+      const sp = new URLSearchParams(window.location.search)
+      const presetParam = sp.get("preset")
+      const aptParam = sp.get("appointment")
+      if (presetParam) setFeedbackPresetSlug(presetParam)
+      if (aptParam) setFeedbackAppointmentId(aptParam)
+      if (presetParam || aptParam) {
+        setActiveTab("feedback")
       }
     }
     applyHash()
@@ -1218,6 +1232,9 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
           <PatientFeedbackHub
             patientId={portal.patientId ?? undefined}
             primaryPractitionerId={portal.assignments[0]?.practitionerId}
+            loyalty={portal.loyalty}
+            initialPresetSlug={feedbackPresetSlug}
+            linkedAppointmentId={feedbackAppointmentId}
           />
         </TabsContent>
       </Tabs>

@@ -14,6 +14,11 @@ import type {
 } from "@/lib/types/dental"
 import type { InvoiceLineItemRecord } from "@/lib/types/financial-analytics"
 import type { BillingAdjustmentEntry } from "@/lib/types/practice"
+import type {
+  PatientLoyaltyProfile,
+  PatientLoyaltySnapshot,
+  PatientRewardGrant,
+} from "@/lib/loyalty/types"
 
 export interface AssignedPractitionerItem {
   assignmentId: string
@@ -83,6 +88,7 @@ export interface PatientPortalData {
   invoices: PatientInvoiceItem[]
   consents: DentalInformedConsent[]
   quotes: DentalTreatmentQuote[]
+  loyalty: PatientLoyaltySnapshot | null
 }
 
 export async function getPatientPortalData(
@@ -131,6 +137,7 @@ export async function getPatientPortalData(
       invoices: [],
       consents: [],
       quotes: [],
+      loyalty: null,
     }
   }
 
@@ -383,6 +390,58 @@ export async function getPatientPortalData(
     }
   })
 
+  const loyalty: PatientLoyaltySnapshot = {
+    profile: {
+      patient_id: patient.id,
+      total_points: 0,
+      completed_questionnaires_count: 0,
+      completed_appointments_count: 0,
+      tier: "STANDARD",
+      scheduling_priority: 0,
+      last_activity_at: new Date().toISOString(),
+    },
+    rewards: [],
+  }
+
+  try {
+    const [loyaltyProfileRes, rewardGrantsRes] = await Promise.all([
+      supabase
+        .from("patient_loyalty_profiles")
+        .select("*")
+        .eq("patient_id", patient.id)
+        .maybeSingle(),
+      supabase
+        .from("patient_reward_grants")
+        .select("*")
+        .eq("patient_id", patient.id)
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ])
+
+    if (
+      loyaltyProfileRes.error &&
+      /relation.*patient_loyalty_|does not exist|schema cache/i.test(
+        loyaltyProfileRes.error.message
+      )
+    ) {
+      loyalty.migrationPending = true
+    } else {
+      if (loyaltyProfileRes.data) {
+        loyalty.profile = loyaltyProfileRes.data as PatientLoyaltyProfile
+      }
+      if (Array.isArray(rewardGrantsRes.data)) {
+        loyalty.rewards = rewardGrantsRes.data.map((r) => ({
+          ...(r as PatientRewardGrant),
+          discount_value: Number(
+            (r as { discount_value?: number | string }).discount_value ?? 0
+          ),
+        }))
+      }
+    }
+  } catch {
+    loyalty.migrationPending = true
+  }
+
   return {
     patientId: patient.id,
     patientFullName: patient.full_name,
@@ -406,5 +465,6 @@ export async function getPatientPortalData(
     invoices,
     consents,
     quotes,
+    loyalty,
   }
 }

@@ -34,6 +34,7 @@ export type NotificationEventType =
   | "APPOINTMENT_CONFIRMED"
   | "APPOINTMENT_CANCELLED"
   | "APPOINTMENT_RESCHEDULED"
+  | "APPOINTMENT_COMPLETED_THANK_YOU"
   | "CONSENT_ISSUED"
   | "CONSENT_SIGNED"
   | "CONSENT_DECLINED"
@@ -57,6 +58,7 @@ export type NotificationEventType =
   | "QUESTIONNAIRE_ESCALATED"
   | "QUESTIONNAIRE_LOW_CSAT"
   | "QUESTIONNAIRE_RESOLVED"
+  | "REWARD_UNLOCKED"
 
 export type SafeNotificationParams = Record<string, string | number | boolean>
 

@@ -2238,6 +2238,10 @@
         "title": "Appointment rescheduled",
         "body": "{actorName} rescheduled the appointment to {dateLabel}."
       },
+      "appointmentCompletedThankYou": {
+        "title": "Thank you for visiting Vitalis — share your feedback",
+        "body": "Thank you for attending your consultation with {practitionerName} ({dateLabel}). Complete a quick 1-minute questionnaire to earn care tier points and unlock exclusive vouchers."
+      },
       "consentIssued": {
         "title": "Consent form ready for review",
         "body": "{practitionerName} issued a digital consent form awaiting your signature in the portal."
@@ -2329,6 +2333,10 @@
       "questionnaireResolved": {
         "title": "Your submission has been resolved",
         "body": "Our team marked your {purpose} submission (#{referenceCode}) as resolved."
+      },
+      "rewardUnlocked": {
+        "title": "New patient reward unlocked",
+        "body": "You reached {tierLabel} and unlocked a {discountLabel} voucher ({voucherCode}) for your upcoming care."
       }
     }
   },
@@ -2343,6 +2351,8 @@
     "restart": "Submit another response",
     "completedTitle": "Response recorded",
     "completedBody": "Thank you. Your response was received and routed according to our clinical governance rules.",
+    "rewardPointsEarned": "Thank you! You earned +{points} Care Points (total: {total} pts).",
+    "rewardVoucherUnlocked": "Voucher unlocked ({discount}): {code}",
     "faqResolvedTitle": "Recommended guidance based on your answers",
     "scoreLabel": "Score: {score}/100",
     "contactHeading": "Contact details for follow-up",
@@ -2422,6 +2432,32 @@
     "errors": {
       "invalidPayload": "Please complete all required fields before submitting.",
       "persistFailed": "Could not save your response. Please try again."
+    }
+  },
+  "Loyalty": {
+    "title": "Care Tier, Priority & Courtesy Vouchers",
+    "subtitle": "Earn points by attending appointments and completing feedback surveys to unlock courtesy discounts and scheduling perks.",
+    "pointsLabel": "{points} points",
+    "pointsToNext": "{points} pts to {nextTier}",
+    "maxTierReached": "Highest care tier unlocked",
+    "completedQuestionnaires": "{count} completed questionnaires",
+    "vouchersHeading": "Available Vouchers & Offers ({count})",
+    "emptyVouchersHint": "Complete your first post-visit questionnaire below to unlock a 5% Welcome Courtesy Voucher.",
+    "validUntil": "Valid until {date}",
+    "copyCode": "Copy",
+    "copied": "Copied",
+    "ethicsNote": "Participation points are awarded equally regardless of your rating so your feedback stays honest and independent. Scheduling priority applies to administrative perks and never overrides medical urgency.",
+    "tiers": {
+      "STANDARD": "Standard",
+      "SILVER": "Silver Care",
+      "GOLD": "Gold Care",
+      "PRIORITY_CARE": "Priority Care"
+    },
+    "perks": {
+      "STANDARD": "Standard booking access",
+      "SILVER": "5% loyalty vouchers & early updates",
+      "GOLD": "10% vouchers & cancellation waitlist priority",
+      "PRIORITY_CARE": "15% preventive offers & priority scheduling windows"
     }
   }
 }

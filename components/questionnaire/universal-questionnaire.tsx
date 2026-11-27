@@ -78,6 +78,13 @@ export interface UniversalQuestionnaireProps {
     error?: string
     referenceId?: string
     migrationPending?: boolean
+    rewardEarned?: {
+      pointsAdded: number
+      totalPoints: number
+      newTier: string
+      voucherCode: string | null
+      discountValue: number | null
+    }
   }>
 }
 
@@ -104,6 +111,13 @@ export function UniversalQuestionnaire({
     payload: SubmitQuestionnaireInput
     matchedFaqs: Array<{ question: string; answer: string }>
     referenceId?: string
+    rewardEarned?: {
+      pointsAdded: number
+      totalPoints: number
+      newTier: string
+      voucherCode: string | null
+      discountValue: number | null
+    }
   } | null>(null)
 
   const visibleItems = React.useMemo(
@@ -166,7 +180,12 @@ export function UniversalQuestionnaire({
       return
     }
 
-    setSubmitted({ payload, matchedFaqs, referenceId: res.referenceId })
+    setSubmitted({
+      payload,
+      matchedFaqs,
+      referenceId: res.referenceId,
+      rewardEarned: res.rewardEarned,
+    })
   }
 
   function handleReset() {
@@ -196,6 +215,27 @@ export function UniversalQuestionnaire({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {submitted.rewardEarned && submitted.rewardEarned.pointsAdded > 0 && (
+            <Alert className="border-amber-500/35 bg-amber-500/10 py-3 text-amber-900 dark:text-amber-200">
+              <AlertDescription className="space-y-1 text-xs">
+                <p className="font-semibold">
+                  {t("rewardPointsEarned", {
+                    points: submitted.rewardEarned.pointsAdded,
+                    total: submitted.rewardEarned.totalPoints,
+                  })}
+                </p>
+                {submitted.rewardEarned.voucherCode && (
+                  <p className="font-mono text-xs font-semibold">
+                    {t("rewardVoucherUnlocked", {
+                      discount: `${submitted.rewardEarned.discountValue ?? 5}% OFF`,
+                      code: submitted.rewardEarned.voucherCode,
+                    })}
+                  </p>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+
           {submitted.matchedFaqs.length > 0 && (
             <div className="space-y-2.5">
               <p className="text-xs font-semibold text-teal-700 dark:text-teal-300">

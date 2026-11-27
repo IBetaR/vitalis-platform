@@ -12,6 +12,8 @@ import {
   dispatchDomainEvent,
   resolvePatientPortalUserId,
 } from "@/lib/notifications/dispatch"
+import { awardPatientEngagementPoints } from "@/app/actions/loyalty"
+import { buildAppointmentCompletionDedupeKey } from "@/lib/loyalty/engine"
 import {
   AUDIT_ACTIONS,
   logAuditEvent,
@@ -667,12 +669,13 @@ export async function updateAppointmentAction(
           ? "APPOINTMENT_CONFIRMED"
           : null
 
+  const effectiveDateIso =
+    nextScheduledIso ?? String(existing.scheduled_at ?? "")
+
   if (eventType) {
     const updatedPatientUserId = isPatientOwner
       ? null
       : await resolvePatientPortalUserId(supabase, existing.patient_id)
-    const effectiveDateIso =
-      nextScheduledIso ?? String(existing.scheduled_at ?? "")
     await dispatchDomainEvent({
       supabase,
       eventType,
@@ -688,6 +691,56 @@ export async function updateAppointmentAction(
       referenceTable: "appointments",
       referenceId: existing.id,
       dedupeKey: `appointment:update:${existing.id}:${eventType}:${effectiveDateIso}`,
+    })
+  }
+
+  if (statusChanged && resolvedNextStatus === "COMPLETED") {
+    const completedPatientUserId = await resolvePatientPortalUserId(
+      supabase,
+      existing.patient_id
+    )
+    let practitionerName = actor.full_name
+    if (existing.practitioner_id && existing.practitioner_id !== actor.id) {
+      const { data: pracRow } = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", existing.practitioner_id)
+        .maybeSingle()
+      if (pracRow?.full_name) {
+        practitionerName = pracRow.full_name
+      }
+    }
+
+    if (completedPatientUserId) {
+      await dispatchDomainEvent({
+        supabase,
+        eventType: "APPOINTMENT_COMPLETED_THANK_YOU",
+        recipientUserIds: [completedPatientUserId],
+        actorUserId: actor.id,
+        params: {
+          practitionerName,
+          dateLabel: effectiveDateIso.slice(0, 16).replace("T", " "),
+        },
+        actionUrl: `/dashboard?preset=post-appointment-csat&appointment=${existing.id}#portal-feedback`,
+        referenceTable: "appointments",
+        referenceId: existing.id,
+        dedupeKey: `appointment:completed_thank_you:${existing.id}`,
+      })
+    }
+
+    await awardPatientEngagementPoints({
+      supabase,
+      patientId: existing.patient_id,
+      patientUserId: completedPatientUserId,
+      actorUserId: actor.id,
+      eventType: "APPOINTMENT_COMPLETED",
+      points: 25,
+      referenceTable: "appointments",
+      referenceId: existing.id,
+      dedupeKey: buildAppointmentCompletionDedupeKey(
+        existing.patient_id,
+        existing.id
+      ),
     })
   }
 

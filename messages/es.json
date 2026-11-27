@@ -2238,6 +2238,10 @@
         "title": "Turno reprogramado",
         "body": "{actorName} reprogramó el turno para el {dateLabel}."
       },
+      "appointmentCompletedThankYou": {
+        "title": "Gracias por tu visita — contanos tu experiencia",
+        "body": "Gracias por asistir a tu consulta con {practitionerName} ({dateLabel}). Completá una breve encuesta de 1 minuto para sumar puntos de nivel y desbloquear vouchers y descuentos exclusivos."
+      },
       "consentIssued": {
         "title": "Consentimiento listo para revisión",
         "body": "{practitionerName} emitió un consentimiento digital pendiente de tu firma en el portal."
@@ -2329,6 +2333,10 @@
       "questionnaireResolved": {
         "title": "Tu consulta o solicitud fue resuelta",
         "body": "Nuestro equipo marcó tu envío de tipo {purpose} (#{referenceCode}) como resuelto."
+      },
+      "rewardUnlocked": {
+        "title": "Nuevo beneficio desbloqueado",
+        "body": "Alcanzaste el nivel {tierLabel} y desbloqueaste un voucher de {discountLabel} ({voucherCode}) para tu próxima atención."
       }
     }
   },
@@ -2343,6 +2351,8 @@
     "restart": "Enviar otra respuesta",
     "completedTitle": "Respuesta registrada",
     "completedBody": "Gracias. Tu envío fue registrado y enrutado según nuestras reglas de gobernanza clínica.",
+    "rewardPointsEarned": "¡Gracias por participar! Sumaste +{points} puntos de nivel (total: {total} pts).",
+    "rewardVoucherUnlocked": "Voucher desbloqueado ({discount}): {code}",
     "faqResolvedTitle": "Orientación recomendada según tus respuestas",
     "scoreLabel": "Puntaje: {score}/100",
     "contactHeading": "Datos de contacto para seguimiento",
@@ -2422,6 +2432,32 @@
     "errors": {
       "invalidPayload": "Completá todos los campos obligatorios antes de enviar.",
       "persistFailed": "No se pudo guardar tu respuesta. Intentá nuevamente."
+    }
+  },
+  "Loyalty": {
+    "title": "Nivel de Cuidado, Prioridad y Vouchers",
+    "subtitle": "Sumá puntos al asistir a tus turnos y completar encuestas para desbloquear descuentos, ofertas y prioridad administrativa.",
+    "pointsLabel": "{points} puntos",
+    "pointsToNext": "Faltan {points} pts para {nextTier}",
+    "maxTierReached": "Nivel máximo alcanzado",
+    "completedQuestionnaires": "{count} encuestas completadas",
+    "vouchersHeading": "Vouchers y Ofertas Disponibles ({count})",
+    "emptyVouchersHint": "Completá tu primera encuesta post-consulta debajo para desbloquear un Voucher de Cortesía del 5%.",
+    "validUntil": "Válido hasta {date}",
+    "copyCode": "Copiar",
+    "copied": "Copiado",
+    "ethicsNote": "Los puntos se otorgan por igual sin importar tu calificación para mantener el feedback transparente. La prioridad aplica únicamente a beneficios administrativos y nunca reemplaza la urgencia médica.",
+    "tiers": {
+      "STANDARD": "Estándar",
+      "SILVER": "Nivel Plata",
+      "GOLD": "Nivel Oro",
+      "PRIORITY_CARE": "Atención Prioritaria"
+    },
+    "perks": {
+      "STANDARD": "Acceso estándar de agenda",
+      "SILVER": "Vouchers del 5% y novedades anticipadas",
+      "GOLD": "Vouchers del 10% y prioridad en lista de espera",
+      "PRIORITY_CARE": "Ofertas preventivas del 15% y franjas horarias prioritarias"
     }
   }
 }

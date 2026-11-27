@@ -17,6 +17,12 @@ import {
 } from "@/lib/auth/server-guard"
 import { hasExecutiveClinicalAccess } from "@/lib/auth/permissions"
 import { dispatchDomainEvent } from "@/lib/notifications/dispatch"
+import { awardPatientEngagementPoints } from "@/app/actions/loyalty"
+import {
+  buildQuestionnaireRewardDedupeKey,
+  resolveQuestionnaireEngagementPoints,
+} from "@/lib/loyalty/engine"
+import type { PatientLoyaltyTier } from "@/lib/loyalty/types"
 import {
   decryptNullableClinicalData,
   encryptNullableClinicalData,
@@ -77,6 +83,13 @@ export async function submitQuestionnaireResponseAction(
   error?: string
   referenceId?: string
   migrationPending?: boolean
+  rewardEarned?: {
+    pointsAdded: number
+    totalPoints: number
+    newTier: PatientLoyaltyTier
+    voucherCode: string | null
+    discountValue: number | null
+  }
 }> {
   const t = await getTranslations("Questionnaires")
   const parsed = submitQuestionnaireSchema.safeParse(rawInput)
@@ -214,9 +227,72 @@ export async function submitQuestionnaireResponseAction(
     })
   }
 
+  // Award participation points & check automatic voucher / tier unlock (ethics-safe: independent of CSAT score)
+  let rewardEarned:
+    | {
+        pointsAdded: number
+        totalPoints: number
+        newTier: PatientLoyaltyTier
+        voucherCode: string | null
+        discountValue: number | null
+      }
+    | undefined
+
+  const engagementPoints = resolveQuestionnaireEngagementPoints({
+    purpose: input.purpose,
+    hasLinkedAppointment:
+      input.context.entityType === "APPOINTMENT" &&
+      Boolean(input.context.entityId),
+  })
+
+  if (engagementPoints > 0) {
+    let rewardPatientId: string | null =
+      input.context.entityType === "PATIENT" && input.context.entityId
+        ? input.context.entityId
+        : null
+
+    if (!rewardPatientId) {
+      const { data: ownPatient } = await supabase
+        .from("patients")
+        .select("id")
+        .eq("user_id", actor.id)
+        .is("deleted_at", null)
+        .maybeSingle()
+      rewardPatientId = ownPatient?.id ?? null
+    }
+
+    if (rewardPatientId) {
+      const awardRes = await awardPatientEngagementPoints({
+        supabase,
+        patientId: rewardPatientId,
+        patientUserId: actor.id,
+        actorUserId: actor.id,
+        eventType: "QUESTIONNAIRE_COMPLETED",
+        points: engagementPoints,
+        referenceTable: "questionnaire_responses",
+        referenceId: inserted.id,
+        dedupeKey: buildQuestionnaireRewardDedupeKey({
+          patientId: rewardPatientId,
+          templateSlug: input.templateSlug,
+          entityType: input.context.entityType,
+          entityId: input.context.entityId,
+        }),
+      })
+      if (awardRes.awarded) {
+        rewardEarned = {
+          pointsAdded: awardRes.pointsAdded,
+          totalPoints: awardRes.totalPoints,
+          newTier: awardRes.newTier,
+          voucherCode: awardRes.voucherCode,
+          discountValue: awardRes.discountValue,
+        }
+      }
+    }
+  }
+
   revalidatePath("/dashboard/questionnaires")
   revalidatePath("/dashboard")
-  return { ok: true, referenceId: inserted.id }
+  return { ok: true, referenceId: inserted.id, rewardEarned }
 }
 
 export async function listQuestionnaireResponsesAction(options?: {

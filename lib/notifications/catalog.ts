@@ -92,6 +92,14 @@ export const NOTIFICATION_EVENT_CATALOG: Record<
     eligibleExternalChannels: ["EMAIL", "GOOGLE_CALENDAR", "WHATSAPP"],
     allowedParamKeys: ["actorName", "dateLabel"],
   },
+  APPOINTMENT_COMPLETED_THANK_YOU: {
+    category: "APPOINTMENT",
+    defaultSeverity: "ACTION_REQUIRED",
+    titleKey: "events.appointmentCompletedThankYou.title",
+    bodyKey: "events.appointmentCompletedThankYou.body",
+    eligibleExternalChannels: ["EMAIL", "WHATSAPP", "WEB_PUSH"],
+    allowedParamKeys: ["practitionerName", "dateLabel"],
+  },
   CONSENT_ISSUED: {
     category: "CONSENT",
     defaultSeverity: "ACTION_REQUIRED",
@@ -287,6 +295,14 @@ export const NOTIFICATION_EVENT_CATALOG: Record<
     bodyKey: "events.questionnaireResolved.body",
     eligibleExternalChannels: ["EMAIL", "WHATSAPP"],
     allowedParamKeys: ["purpose", "referenceCode"],
+  },
+  REWARD_UNLOCKED: {
+    category: "QUOTE",
+    defaultSeverity: "INFO",
+    titleKey: "events.rewardUnlocked.title",
+    bodyKey: "events.rewardUnlocked.body",
+    eligibleExternalChannels: ["EMAIL", "WHATSAPP", "WEB_PUSH"],
+    allowedParamKeys: ["tierLabel", "voucherCode", "discountLabel"],
   },
 }
 
