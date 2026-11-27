@@ -8,6 +8,7 @@ import { LoginForm } from "@/components/auth/login-form"
 import { AuthSidePanel } from "@/components/auth/auth-side-panel"
 import { SiteFooter } from "@/components/layout/site-footer"
 import { BrandLogo } from "@/components/layout/brand-logo"
+import { sanitizeNextPath } from "@/lib/auth/redirect-utils"
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Login")
@@ -18,13 +19,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 interface LoginPageProps {
-  searchParams: Promise<{ error?: string }>
+  searchParams: Promise<{ error?: string; next?: string }>
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const t = await getTranslations("Login")
   const resolvedParams = await searchParams
   const errorParam = resolvedParams?.error
+  const safeRedirectTo = sanitizeNextPath(resolvedParams?.next, "/dashboard")
 
   return (
     <div className="flex min-h-svh flex-col bg-background">
@@ -48,7 +50,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                 <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
               </div>
 
-              <LoginForm initialError={errorParam} />
+              <LoginForm
+                redirectTo={safeRedirectTo}
+                initialError={errorParam}
+              />
 
               <div className="text-center">
                 <Link

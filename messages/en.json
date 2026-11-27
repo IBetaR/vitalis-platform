@@ -1577,7 +1577,18 @@
     "backToLogin": "Back to login",
     "checkYourEmail": "Check your email",
     "resetEmailSentDescription": "If your email is registered and authorized in the practice database, we have sent a secure password reset link to your inbox.",
-    "whitelistNotice": "Access to Vitalis Platform is governed by strict Row-Level Security (RLS), verified credentials, and role-based access control."
+    "whitelistNotice": "Access to Vitalis Platform is governed by strict Row-Level Security (RLS), verified credentials, and role-based access control.",
+    "updatePasswordTitle": "Update Password",
+    "updatePasswordHeading": "Set a new password",
+    "updatePasswordSubheading": "Choose a strong password of at least 8 characters to secure your clinical or patient account.",
+    "newPasswordLabel": "New password",
+    "confirmPasswordLabel": "Confirm new password",
+    "updatePasswordButton": "Update password",
+    "updatingPassword": "Updating password...",
+    "updatePasswordError": "Could not update your password. Please try again.",
+    "passwordUpdatedHeading": "Password updated",
+    "passwordUpdatedDescription": "Your credentials have been updated securely. You can now continue to your dashboard.",
+    "continueToDashboard": "Continue to dashboard"
   },
   "AuthPanel": {
     "badge": "Encrypted Clinical Workspace",

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { LogOut, Shield } from "lucide-react"
-import { createServerClient } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/client"
 import type { User } from "@/lib/types/user"
 import {
   DropdownMenu,
@@ -18,7 +18,7 @@ import { useTranslations } from "next-intl"
 export function UserMenu({ user }: { user: User }) {
      const t = useTranslations("UserMenu")
   const router = useRouter()
-  const supabase = createServerClient()
+  const supabase = createClient()
 
   const handleSignOut = async () => {
     await supabase.auth.signOut()

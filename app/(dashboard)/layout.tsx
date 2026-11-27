@@ -20,7 +20,7 @@ export default async function DashboardLayout({
   // 2. Fetch the complete database profile using the session ID
   const fullUser = await getUserById(sessionUser.id)
   if (!fullUser || fullUser.is_active === false) {
-    redirect("/login")
+    redirect("/login?error=account_inactive")
   }
 
   return (

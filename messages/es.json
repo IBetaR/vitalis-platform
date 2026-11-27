@@ -1577,7 +1577,18 @@
     "backToLogin": "Volver al inicio de sesión",
     "checkYourEmail": "Revise su correo electrónico",
     "resetEmailSentDescription": "Si su correo está registrado y autorizado en la base de datos de la práctica, le hemos enviado un enlace seguro de restablecimiento de contraseña a su bandeja de entrada.",
-    "whitelistNotice": "El acceso a Vitalis Platform está regido por estrictas políticas de Row-Level Security (RLS), credenciales verificadas y control de acceso basado en roles."
+    "whitelistNotice": "El acceso a Vitalis Platform está regido por estrictas políticas de Row-Level Security (RLS), credenciales verificadas y control de acceso basado en roles.",
+    "updatePasswordTitle": "Actualizar Contraseña",
+    "updatePasswordHeading": "Establecer una nueva contraseña",
+    "updatePasswordSubheading": "Elige una contraseña segura de al menos 8 caracteres para proteger tu cuenta clínica o de paciente.",
+    "newPasswordLabel": "Nueva contraseña",
+    "confirmPasswordLabel": "Confirmar nueva contraseña",
+    "updatePasswordButton": "Actualizar contraseña",
+    "updatingPassword": "Actualizando contraseña...",
+    "updatePasswordError": "No se pudo actualizar tu contraseña. Intenta nuevamente.",
+    "passwordUpdatedHeading": "Contraseña actualizada",
+    "passwordUpdatedDescription": "Tus credenciales se actualizaron de forma segura. Ya puedes continuar a tu panel.",
+    "continueToDashboard": "Continuar al panel"
   },
   "AuthPanel": {
     "badge": "Entorno Clínico Cifrado",

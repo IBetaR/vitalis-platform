@@ -17,6 +17,7 @@ import {
   type LoginOutput,
 } from "@/lib/schemas/auth"
 import { login, signInWithGoogle } from "@/lib/api/auth"
+import { sanitizeNextPath } from "@/lib/auth/redirect-utils"
 import { isRedirectError } from "next/dist/client/components/redirect-error"
 
 interface LoginFormProps {
@@ -30,10 +31,22 @@ export function LoginForm({
 }: LoginFormProps) {
   const t = useTranslations("Login")
   const router = useRouter()
+  const safeRedirectTo = sanitizeNextPath(redirectTo, "/dashboard")
 
   const getFormattedError = (error?: string) => {
     if (!error) return null
-    const decoded = decodeURIComponent(error)
+    let decoded = error
+    try {
+      decoded = decodeURIComponent(error)
+    } catch {
+      // Keep raw string if already decoded or malformed
+    }
+    if (decoded === "account_inactive") {
+      return "This account has been deactivated. Please contact your system administrator."
+    }
+    if (decoded === "auth_callback_failed") {
+      return "Authentication link expired or invalid. Please sign in again."
+    }
     if (
       decoded.includes("Could not authenticate") ||
       decoded.includes("Database error")
@@ -65,7 +78,7 @@ export function LoginForm({
     setServerError(null)
     try {
       await login(data)
-      router.push(redirectTo)
+      router.push(safeRedirectTo)
       router.refresh()
     } catch (err) {
       if (isRedirectError(err)) throw err
@@ -79,7 +92,7 @@ export function LoginForm({
     setServerError(null)
     startGoogleTransition(async () => {
       try {
-        await signInWithGoogle()
+        await signInWithGoogle(safeRedirectTo)
       } catch (err) {
         if (isRedirectError(err)) {
           throw err

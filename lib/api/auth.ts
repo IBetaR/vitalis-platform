@@ -1,10 +1,12 @@
 // @file vitalis-platform/lib/api/auth.ts
 "use server"
 
+import { headers } from "next/headers"
+import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
+import { sanitizeNextPath } from "@/lib/auth/redirect-utils"
 import type { LoginInput } from "@/lib/schemas/auth"
 import type { UserRole } from "@/lib/types/user"
-import { redirect } from "next/navigation"
 
 export interface AuthUser {
   id: string
@@ -15,6 +17,30 @@ export interface AuthUser {
 
 export interface LoginResponse {
   user: AuthUser
+}
+
+async function resolveSiteUrl(): Promise<string> {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "")
+  if (configured) return configured
+
+  try {
+    const hdrs = await headers()
+    const forwardedHost = hdrs.get("x-forwarded-host")?.split(",")[0]?.trim()
+    const host = forwardedHost || hdrs.get("host")?.trim()
+    const proto =
+      hdrs.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+      (host?.startsWith("localhost") || host?.startsWith("127.0.0.1")
+        ? "http"
+        : "https")
+
+    if (host) {
+      return `${proto}://${host}`
+    }
+  } catch {
+    // Fallback when headers() is unavailable
+  }
+
+  return "http://localhost:3000"
 }
 
 export async function login(input: LoginInput): Promise<LoginResponse> {
@@ -38,9 +64,10 @@ export async function login(input: LoginInput): Promise<LoginResponse> {
     .from("profiles")
     .select("id, full_name, email, role, is_active")
     .eq("id", data.user.id)
-    .single()
+    .maybeSingle()
 
   if (profileError || !profile) {
+    await supabase.auth.signOut()
     throw new Error("User profile not found in database.")
   }
 
@@ -80,7 +107,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     .from("profiles")
     .select("id, full_name, email, role, is_active")
     .eq("id", user.id)
-    .single()
+    .maybeSingle()
 
   if (profileError || !profile || !profile.is_active) {
     return null
@@ -97,18 +124,28 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 export async function isAuthenticated(): Promise<boolean> {
   const supabase = await createClient()
   const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  return !!session
+    data: { user },
+    error,
+  } = await supabase.auth.getUser()
+  return !error && Boolean(user)
 }
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle(nextPath?: string) {
   const supabase = await createClient()
+  const siteUrl = await resolveSiteUrl()
+  const callbackUrl = new URL("/auth/callback", siteUrl)
+
+  if (nextPath) {
+    callbackUrl.searchParams.set(
+      "next",
+      sanitizeNextPath(nextPath, "/dashboard")
+    )
+  }
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
-      redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/auth/callback`,
+      redirectTo: callbackUrl.toString(),
     },
   })
 
@@ -123,7 +160,7 @@ export async function signInWithGoogle() {
 
 export async function requestPasswordReset(email: string): Promise<void> {
   const supabase = await createClient()
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+  const siteUrl = await resolveSiteUrl()
   const redirectTo = `${siteUrl}/auth/callback?next=/update-password`
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -132,5 +169,41 @@ export async function requestPasswordReset(email: string): Promise<void> {
 
   if (error) {
     throw new Error(error.message || "Failed to send reset instructions")
+  }
+}
+
+export async function updatePassword(newPassword: string): Promise<void> {
+  const trimmed = newPassword.trim()
+  if (trimmed.length < 8) {
+    throw new Error("Password must be at least 8 characters.")
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser()
+
+  if (authError || !user) {
+    throw new Error("Recovery session expired. Please request a new reset link.")
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("id, is_active")
+    .eq("id", user.id)
+    .maybeSingle()
+
+  if (profileError || !profile || !profile.is_active) {
+    await supabase.auth.signOut()
+    throw new Error("Account is inactive or unauthorized.")
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword,
+  })
+
+  if (error) {
+    throw new Error(error.message || "Failed to update password")
   }
 }
