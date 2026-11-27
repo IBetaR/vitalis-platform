@@ -27,20 +27,11 @@ import {
   CalendarPlus,
   CheckCircle2,
   ClipboardList,
-  Compass,
-  Crosshair,
-  FileText,
-  GitCompareArrows,
-  Grid3x3,
-  History,
   Package,
   Pencil,
   Plus,
-  ReceiptText,
   Save,
-  ShieldCheck,
   Sparkles,
-  Stethoscope,
   Trash2,
   X,
 } from "lucide-react"
@@ -1252,8 +1243,15 @@ export function OdontologyView({
       {/* Quick Clinical Context Strip */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
         <Card className="border-l-2 border-l-teal-500/75 bg-teal-500/3 shadow-2xs lg:col-span-3">
-          <CardContent className="flex items-start gap-2.5 p-3.5">
-            <Crosshair className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
+          <CardContent className="flex items-start gap-3 p-3.5">
+            <img
+              src="/icons/module-odontology.svg"
+              alt=""
+              width={36}
+              height={36}
+              aria-hidden="true"
+              className="h-9 w-9 shrink-0"
+            />
             <div className="min-w-0">
               <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                 {tDental("targetToothLabel")}
@@ -1268,8 +1266,15 @@ export function OdontologyView({
         </Card>
 
         <Card className="border-l-2 border-l-sky-500/75 bg-sky-500/3 shadow-2xs lg:col-span-3">
-          <CardContent className="flex items-start gap-2.5 p-3.5">
-            <Stethoscope className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+          <CardContent className="flex items-start gap-3 p-3.5">
+            <img
+              src="/icons/module-appointments.svg"
+              alt=""
+              width={36}
+              height={36}
+              aria-hidden="true"
+              className="h-9 w-9 shrink-0"
+            />
             <div className="min-w-0">
               <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                 {tDental("procedureTypeLabel")}
@@ -1282,8 +1287,15 @@ export function OdontologyView({
         </Card>
 
         <Card className="border-l-2 border-l-slate-400/70 bg-muted/25 shadow-2xs sm:col-span-2 lg:col-span-6">
-          <CardContent className="flex items-start gap-2.5 p-3.5">
-            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+          <CardContent className="flex items-start gap-3 p-3.5">
+            <img
+              src="/icons/module-records.svg"
+              alt=""
+              width={36}
+              height={36}
+              aria-hidden="true"
+              className="h-9 w-9 shrink-0"
+            />
             <div className="min-w-0">
               <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                 {tDental("notesAndPlanLabel")}
@@ -1320,35 +1332,70 @@ export function OdontologyView({
                 value="odontogram"
                 className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-teal-500/35 data-[state=active]:bg-teal-500/12 data-[state=active]:text-teal-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-teal-300"
               >
-                <Grid3x3 className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                <img
+                  src="/icons/module-odontology.svg"
+                  alt=""
+                  width={18}
+                  height={18}
+                  aria-hidden="true"
+                  className="h-4.5 w-4.5 shrink-0"
+                />
                 <span>{tDental("odontogramTab")}</span>
               </TabsTrigger>
               <TabsTrigger
                 value="comparator"
                 className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-sky-500/35 data-[state=active]:bg-sky-500/12 data-[state=active]:text-sky-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-sky-300"
               >
-                <GitCompareArrows className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                <img
+                  src="/icons/module-comparator.svg"
+                  alt=""
+                  width={18}
+                  height={18}
+                  aria-hidden="true"
+                  className="h-4.5 w-4.5 shrink-0"
+                />
                 <span>{tDental("comparatorTab")}</span>
               </TabsTrigger>
               <TabsTrigger
                 value="orthodontics"
                 className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-indigo-500/35 data-[state=active]:bg-indigo-500/12 data-[state=active]:text-indigo-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-indigo-300"
               >
-                <Compass className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                <img
+                  src="/icons/module-orthodontics.svg"
+                  alt=""
+                  width={18}
+                  height={18}
+                  aria-hidden="true"
+                  className="h-4.5 w-4.5 shrink-0"
+                />
                 <span>{tDental("orthodonticsTab")}</span>
               </TabsTrigger>
               <TabsTrigger
                 value="quotes"
                 className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-emerald-500/35 data-[state=active]:bg-emerald-500/12 data-[state=active]:text-emerald-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-emerald-300"
               >
-                <ReceiptText className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <img
+                  src="/icons/module-benefits.svg"
+                  alt=""
+                  width={18}
+                  height={18}
+                  aria-hidden="true"
+                  className="h-4.5 w-4.5 shrink-0"
+                />
                 <span>{tDental("quotesTab")}</span>
               </TabsTrigger>
               <TabsTrigger
                 value="consents"
                 className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-violet-500/35 data-[state=active]:bg-violet-500/12 data-[state=active]:text-violet-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-violet-300"
               >
-                <ShieldCheck className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+                <img
+                  src="/icons/module-consents.svg"
+                  alt=""
+                  width={18}
+                  height={18}
+                  aria-hidden="true"
+                  className="h-4.5 w-4.5 shrink-0"
+                />
                 <span>{tDental("consentsTab")}</span>
               </TabsTrigger>
             </TabsList>
@@ -1596,8 +1643,15 @@ export function OdontologyView({
                 {canMutate && (
                   <Card className="border-t-2 border-t-sky-500/70 shadow-2xs">
                     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2.5 pb-3">
-                      <CardTitle className="flex items-center gap-2 text-xs font-semibold tracking-wide text-sky-700 uppercase dark:text-sky-300">
-                        <ReceiptText className="h-4 w-4" />
+                      <CardTitle className="flex items-center gap-2.5 text-xs font-semibold tracking-wide text-sky-700 uppercase dark:text-sky-300">
+                        <img
+                          src="/icons/module-inventory.svg"
+                          alt=""
+                          width={26}
+                          height={26}
+                          aria-hidden="true"
+                          className="h-6.5 w-6.5 shrink-0"
+                        />
                         <span>{tDental("sessionSummaryTitle")}</span>
                       </CardTitle>
 
@@ -2314,8 +2368,15 @@ export function OdontologyView({
                 {/* Saved Sessions & Billing Sync History (Soft Indigo Accent) */}
                 <Card className="border-t-2 border-t-indigo-500/70 shadow-2xs">
                   <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-2 text-xs font-semibold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">
-                      <History className="h-4 w-4" />
+                    <CardTitle className="flex items-center gap-2.5 text-xs font-semibold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">
+                      <img
+                        src="/icons/module-ledger.svg"
+                        alt=""
+                        width={26}
+                        height={26}
+                        aria-hidden="true"
+                        className="h-6.5 w-6.5 shrink-0"
+                      />
                       <span>
                         {tDental("savedSessionsTitle", {
                           count: sessions.length,

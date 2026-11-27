@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="Account and Security Settings">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#0D9488" fill-opacity="0.12" stroke="#0D9488" stroke-opacity="0.25" stroke-width="1" />
+  <circle cx="22" cy="22" r="4.2" fill="#0D9488" fill-opacity="0.2" stroke="#0F766E" stroke-width="1.8" />
+  <path d="M22 11.5v2.6M22 29.9v2.6M11.5 22h2.6M29.9 22h2.6M14.6 14.6l1.8 1.8M27.6 27.6l1.8 1.8M29.4 14.6l-1.8 1.8M16.4 27.6l-1.8 1.8" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" />
+  <circle cx="22" cy="22" r="8.2" fill="#0D9488" fill-opacity="0.1" stroke="#0F766E" stroke-width="1.7" />
+</svg>

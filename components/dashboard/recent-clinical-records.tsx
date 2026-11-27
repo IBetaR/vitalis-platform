@@ -7,7 +7,6 @@
  */
 
 import { useTranslations } from "next-intl"
-import { ClipboardList } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -49,10 +48,14 @@ export function RecentClinicalRecords({ records }: RecentClinicalRecordsProps) {
   return (
     <Card className="overflow-hidden border-t-2 border-t-teal-500/70 shadow-2xs">
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground sm:text-base">
-          <ClipboardList
-            className="h-4 w-4 text-teal-600 dark:text-teal-400"
-            aria-hidden
+        <CardTitle className="flex items-center gap-2.5 text-sm font-semibold text-foreground sm:text-base">
+          <img
+            src="/icons/module-records.svg"
+            alt=""
+            width={28}
+            height={28}
+            aria-hidden="true"
+            className="h-7 w-7 shrink-0"
           />
           <span>{t("recentRecordsTitle")}</span>
         </CardTitle>

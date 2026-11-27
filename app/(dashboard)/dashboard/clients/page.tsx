@@ -8,7 +8,7 @@ import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { getPartnerOrganizationsServer } from "@/lib/api/partners-server"
 import { PartnersDataTable } from "@/components/partners/partners-data-table"
-import { Building2 } from "lucide-react"
+import { VitalisIcon } from "@/components/ui/vitalis-icon"
 
 export default async function PartnersManagementPage() {
   const supabase = await createClient()
@@ -44,14 +44,18 @@ export default async function PartnersManagementPage() {
   ])
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-2 sm:p-4 md:p-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-            <Building2 className="h-6 w-6 text-primary" />
-            {t("title")}
-          </h1>
-          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        <div className="flex items-center gap-3">
+          <VitalisIcon name="partners" size="lg" />
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              {t("title")}
+            </h1>
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              {t("subtitle")}
+            </p>
+          </div>
         </div>
       </div>
 

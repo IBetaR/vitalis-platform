@@ -11,16 +11,11 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import {
-  Activity,
   ArrowUpRight,
   CalendarClock,
   CreditCard,
   FileText,
-  Sparkles,
-  Stethoscope,
   UserCheck,
-  Users,
-  Wallet,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -316,10 +311,14 @@ export function SpecialistDashboardView({
     <div className="flex w-full flex-col gap-4">
       {/* Compact Welcome Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-500/25 bg-teal-500/6 px-4 py-2.5 text-xs">
-        <div className="flex min-w-0 items-center gap-2 text-foreground">
-          <Sparkles
-            className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400"
-            aria-hidden
+        <div className="flex min-w-0 items-center gap-2.5 text-foreground">
+          <img
+            src="/brand/vitalis-mark.svg"
+            alt=""
+            width={20}
+            height={20}
+            aria-hidden="true"
+            className="h-5 w-5 shrink-0 rounded-md"
           />
           <span className="truncate font-medium">
             {t("welcomeSpecialist", { name: displayName })}
@@ -343,13 +342,27 @@ export function SpecialistDashboardView({
       {/* Header + Quick Actions */}
       <Card className="shadow-2xs">
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
-              {t("specialistTitle")}
-            </h1>
-            <p className="truncate text-xs text-muted-foreground">
-              {t("specialistSubtitle", { name: displayName })}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            <img
+              src={
+                isDentalUser
+                  ? "/icons/module-odontology.svg"
+                  : "/icons/module-records.svg"
+              }
+              alt=""
+              width={40}
+              height={40}
+              aria-hidden="true"
+              className="h-10 w-10 shrink-0"
+            />
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
+                {t("specialistTitle")}
+              </h1>
+              <p className="truncate text-xs text-muted-foreground">
+                {t("specialistSubtitle", { name: displayName })}
+              </p>
+            </div>
           </div>
           <QuickActions />
         </CardContent>
@@ -370,9 +383,17 @@ export function SpecialistDashboardView({
               value="clinical"
               className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-teal-500/35 data-[state=active]:bg-teal-500/12 data-[state=active]:text-teal-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-teal-300"
             >
-              <Stethoscope
-                className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400"
-                aria-hidden
+              <img
+                src={
+                  isDentalUser
+                    ? "/icons/module-odontology.svg"
+                    : "/icons/module-records.svg"
+                }
+                alt=""
+                width={18}
+                height={18}
+                aria-hidden="true"
+                className="h-4.5 w-4.5 shrink-0"
               />
               <span>{t("tabs.clinicalWorkspace")}</span>
               <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-teal-500/15 group-data-[state=active]:text-teal-800 dark:group-data-[state=active]:text-teal-200">
@@ -384,9 +405,13 @@ export function SpecialistDashboardView({
               value="patients"
               className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-indigo-500/35 data-[state=active]:bg-indigo-500/12 data-[state=active]:text-indigo-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-indigo-300"
             >
-              <Users
-                className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400"
-                aria-hidden
+              <img
+                src="/icons/module-patients.svg"
+                alt=""
+                width={18}
+                height={18}
+                aria-hidden="true"
+                className="h-4.5 w-4.5 shrink-0"
               />
               <span>{t("tabs.myPatients")}</span>
               <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-indigo-500/15 group-data-[state=active]:text-indigo-800 dark:group-data-[state=active]:text-indigo-200">
@@ -398,9 +423,13 @@ export function SpecialistDashboardView({
               value="activity"
               className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-amber-500/35 data-[state=active]:bg-amber-500/12 data-[state=active]:text-amber-800 data-[state=active]:shadow-2xs dark:data-[state=active]:text-amber-300"
             >
-              <Activity
-                className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
-                aria-hidden
+              <img
+                src="/icons/module-activity.svg"
+                alt=""
+                width={18}
+                height={18}
+                aria-hidden="true"
+                className="h-4.5 w-4.5 shrink-0"
               />
               <span>{t("tabs.recentActivity")}</span>
               <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-amber-500/15 group-data-[state=active]:text-amber-800 dark:group-data-[state=active]:text-amber-200">
@@ -412,9 +441,13 @@ export function SpecialistDashboardView({
               value="financials"
               className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-emerald-500/35 data-[state=active]:bg-emerald-500/12 data-[state=active]:text-emerald-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-emerald-300"
             >
-              <Wallet
-                className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
-                aria-hidden
+              <img
+                src="/icons/module-ledger.svg"
+                alt=""
+                width={18}
+                height={18}
+                aria-hidden="true"
+                className="h-4.5 w-4.5 shrink-0"
               />
               <span>{t("tabs.earningsAndLedger")}</span>
               {financialsLoaded && (
@@ -433,8 +466,15 @@ export function SpecialistDashboardView({
           {dentalRecords.length > 0 && (
             <Card className="border-t-2 border-t-teal-500/70 shadow-2xs">
               <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-teal-800 sm:text-base dark:text-teal-300">
-                  <Stethoscope className="h-4 w-4" aria-hidden />
+                <CardTitle className="flex items-center gap-2.5 text-sm font-semibold text-teal-800 sm:text-base dark:text-teal-300">
+                  <img
+                    src="/icons/module-odontology.svg"
+                    alt=""
+                    width={28}
+                    height={28}
+                    aria-hidden="true"
+                    className="h-7 w-7 shrink-0"
+                  />
                   {t("specialistSection.dentalRecordsTitle", {
                     count: dentalRecords.length,
                   })}
@@ -488,17 +528,23 @@ export function SpecialistDashboardView({
           {/* Clinical Record Summary Preview (Soft Sky Accent) */}
           <Card className="border-t-2 border-t-sky-500/70 shadow-2xs">
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground sm:text-base">
-                  <FileText
-                    className="h-4 w-4 text-sky-600 dark:text-sky-400"
-                    aria-hidden
-                  />
-                  {t("recordInspector.title")}
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  {t("recordInspector.subtitle")}
-                </CardDescription>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/icons/module-records.svg"
+                  alt=""
+                  width={28}
+                  height={28}
+                  aria-hidden="true"
+                  className="h-7 w-7 shrink-0"
+                />
+                <div>
+                  <CardTitle className="text-sm font-semibold text-foreground sm:text-base">
+                    {t("recordInspector.title")}
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    {t("recordInspector.subtitle")}
+                  </CardDescription>
+                </div>
               </div>
               {specialistRecords.length > 0 && (
                 <Badge
@@ -569,14 +615,23 @@ export function SpecialistDashboardView({
         <TabsContent value="activity" className="mt-0">
           <Card className="border-t-2 border-t-amber-500/70 shadow-2xs">
             <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-amber-800 sm:text-base dark:text-amber-300">
-                  <Activity className="h-4 w-4" aria-hidden />
-                  {t("activityTab.title")}
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  {t("activityTab.subtitle")}
-                </CardDescription>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/icons/module-activity.svg"
+                  alt=""
+                  width={28}
+                  height={28}
+                  aria-hidden="true"
+                  className="h-7 w-7 shrink-0"
+                />
+                <div>
+                  <CardTitle className="text-sm font-semibold text-amber-800 sm:text-base dark:text-amber-300">
+                    {t("activityTab.title")}
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    {t("activityTab.subtitle")}
+                  </CardDescription>
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-1.5">

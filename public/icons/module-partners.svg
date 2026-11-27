@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="B2B Partners and Institutional Agreements">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#0284C7" fill-opacity="0.12" stroke="#0284C7" stroke-opacity="0.25" stroke-width="1" />
+  <path d="M13 32V14.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2V32" fill="#0284C7" fill-opacity="0.15" stroke="#0369A1" stroke-width="1.8" stroke-linejoin="round" />
+  <path d="M27 20.5h4a1.5 1.5 0 0 1 1.5 1.5V32" fill="#0284C7" fill-opacity="0.12" stroke="#0369A1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M11 32h22M17 17h2M21 17h2M17 21.5h2M21 21.5h2M18.5 32v-5h3v5" fill="none" stroke="#0369A1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

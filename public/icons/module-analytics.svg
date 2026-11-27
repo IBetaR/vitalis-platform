@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="Clinical and Financial Analytics">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#7C3AED" fill-opacity="0.12" stroke="#7C3AED" stroke-opacity="0.25" stroke-width="1" />
+  <rect x="13" y="23" width="4.2" height="8.5" rx="1.2" fill="#7C3AED" fill-opacity="0.2" stroke="#6D28D9" stroke-width="1.7" />
+  <rect x="19.9" y="18.5" width="4.2" height="13" rx="1.2" fill="#7C3AED" fill-opacity="0.2" stroke="#6D28D9" stroke-width="1.7" />
+  <rect x="26.8" y="14" width="4.2" height="17.5" rx="1.2" fill="#7C3AED" fill-opacity="0.2" stroke="#6D28D9" stroke-width="1.7" />
+  <path d="M12.5 18l6.2-4.2 4.8 2.4 7.5-4.7" fill="none" stroke="#6D28D9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

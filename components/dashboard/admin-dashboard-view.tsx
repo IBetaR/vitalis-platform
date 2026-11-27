@@ -9,12 +9,7 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import {
-  ArrowUpRight,
-  CalendarClock,
-  Sparkles,
-  Stethoscope,
-} from "lucide-react"
+import { ArrowUpRight } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatsGrid } from "@/components/dashboard/stats-grid"
 import { FinancialSummaryPanel } from "@/components/dashboard/financial-summary-panel"
@@ -148,10 +143,14 @@ export function AdminDashboardView({
     <div className="flex flex-col gap-6">
       {/* Compact Welcome Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-2.5 text-xs sm:text-sm">
-        <div className="flex items-center gap-2 text-foreground">
-          <Sparkles
-            className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-            aria-hidden
+        <div className="flex items-center gap-2.5 text-foreground">
+          <img
+            src="/brand/vitalis-mark.svg"
+            alt=""
+            width={20}
+            height={20}
+            aria-hidden="true"
+            className="h-5 w-5 shrink-0 rounded-md"
           />
           <span>{t("welcomeAdmin", { name: displayName })}</span>
         </div>
@@ -168,23 +167,73 @@ export function AdminDashboardView({
       </div>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t("adminTitle")}
-          </h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("adminSubtitle")}
-          </p>
+        <div className="flex items-center gap-3.5">
+          <img
+            src="/icons/module-governance.svg"
+            alt=""
+            width={44}
+            height={44}
+            aria-hidden="true"
+            className="h-11 w-11 shrink-0"
+          />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              {t("adminTitle")}
+            </h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {t("adminSubtitle")}
+            </p>
+          </div>
         </div>
         <QuickActions />
       </div>
 
       <Tabs defaultValue={defaultTab} className="space-y-6">
-        <TabsList className="bg-muted/60 p-1">
-          <TabsTrigger value="overview">{t("tabs.overview")}</TabsTrigger>
-          <TabsTrigger value="psychology">{t("tabs.psychology")}</TabsTrigger>
-          <TabsTrigger value="financials">{t("tabs.financials")}</TabsTrigger>
-          <TabsTrigger value="audits">{t("tabs.audits")}</TabsTrigger>
+        <TabsList className="h-auto flex-wrap gap-1 bg-muted/60 p-1">
+          <TabsTrigger value="overview" className="gap-1.5">
+            <img
+              src="/icons/module-governance.svg"
+              alt=""
+              width={16}
+              height={16}
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0"
+            />
+            <span>{t("tabs.overview")}</span>
+          </TabsTrigger>
+          <TabsTrigger value="psychology" className="gap-1.5">
+            <img
+              src="/icons/module-psychology.svg"
+              alt=""
+              width={16}
+              height={16}
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0"
+            />
+            <span>{t("tabs.psychology")}</span>
+          </TabsTrigger>
+          <TabsTrigger value="financials" className="gap-1.5">
+            <img
+              src="/icons/module-ledger.svg"
+              alt=""
+              width={16}
+              height={16}
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0"
+            />
+            <span>{t("tabs.financials")}</span>
+          </TabsTrigger>
+          <TabsTrigger value="audits" className="gap-1.5">
+            <img
+              src="/icons/module-records.svg"
+              alt=""
+              width={16}
+              height={16}
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0"
+            />
+            <span>{t("tabs.audits")}</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
@@ -203,8 +252,15 @@ export function AdminDashboardView({
               {dentalRecords.length > 0 && (
                 <div className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
                   <div className="flex items-center justify-between">
-                    <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                      <Stethoscope className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                    <h3 className="flex items-center gap-2.5 text-base font-semibold text-foreground">
+                      <img
+                        src="/icons/module-odontology.svg"
+                        alt=""
+                        width={28}
+                        height={28}
+                        aria-hidden="true"
+                        className="h-7 w-7 shrink-0"
+                      />
                       Active Dental Charts
                     </h3>
                     <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
@@ -244,8 +300,15 @@ export function AdminDashboardView({
               {upcomingAppointments.length > 0 && (
                 <div className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
                   <div className="flex items-center justify-between">
-                    <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                      <CalendarClock className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                    <h3 className="flex items-center gap-2.5 text-base font-semibold text-foreground">
+                      <img
+                        src="/icons/module-appointments.svg"
+                        alt=""
+                        width={28}
+                        height={28}
+                        aria-hidden="true"
+                        className="h-7 w-7 shrink-0"
+                      />
                       Upcoming Appointments
                     </h3>
                     <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
@@ -299,8 +362,16 @@ export function AdminDashboardView({
 
             <div className="space-y-6 lg:col-span-2">
               <div className="space-y-4 rounded-xl border bg-card p-5 shadow-xs">
-                <h3 className="text-base font-semibold text-foreground">
-                  {t("psychologySection.reportsTitle")}
+                <h3 className="flex items-center gap-2.5 text-base font-semibold text-foreground">
+                  <img
+                    src="/icons/module-psychology.svg"
+                    alt=""
+                    width={28}
+                    height={28}
+                    aria-hidden="true"
+                    className="h-7 w-7 shrink-0"
+                  />
+                  <span>{t("psychologySection.reportsTitle")}</span>
                 </h3>
 
                 {psychologyRecords.length === 0 ? (
@@ -407,9 +478,19 @@ export function AdminDashboardView({
 
         <TabsContent value="audits" className="space-y-6">
           <div className="rounded-xl border bg-card p-6 shadow-xs">
-            <h3 className="mb-2 text-lg font-semibold text-foreground">
-              {t("auditsSection.title")}
-            </h3>
+            <div className="mb-2 flex items-center gap-3">
+              <img
+                src="/icons/module-governance.svg"
+                alt=""
+                width={32}
+                height={32}
+                aria-hidden="true"
+                className="h-8 w-8 shrink-0"
+              />
+              <h3 className="text-lg font-semibold text-foreground">
+                {t("auditsSection.title")}
+              </h3>
+            </div>
             <p className="text-sm text-muted-foreground">
               {t("auditsSection.description")}
             </p>

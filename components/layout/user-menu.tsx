@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { LogOut, Settings, Shield } from "lucide-react"
+import { LogOut } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import type { User } from "@/lib/types/user"
 import {
@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
+import { VitalisIcon } from "@/components/ui/vitalis-icon"
 import { useTranslations } from "next-intl"
 
 export function UserMenu({ user }: { user: User }) {
@@ -50,12 +51,12 @@ export function UserMenu({ user }: { user: User }) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled className="gap-2">
-          <Shield className="h-4 w-4" />
+          <VitalisIcon name="governance" size="xs" />
           <span className="text-xs font-semibold">{user?.role}</span>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="cursor-pointer gap-2">
           <Link href="/dashboard/settings">
-            <Settings className="h-4 w-4" />
+            <VitalisIcon name="settings" size="xs" />
             <span>{t("settings")}</span>
           </Link>
         </DropdownMenuItem>

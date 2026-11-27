@@ -44,6 +44,19 @@ All module icons share a unified visual grammar: **`44×44` rounded-square tile 
 | `public/icons/module-benefits.svg` | Discounts, Referrals, Family/Friends, Vouchers & Pro-Bono | `#7C3AED` (Violet) |
 | `public/icons/module-ledger.svg` | 6-Currency Financial Ledger & Fiscal Invoicing | `#4F46E5` (Indigo) |
 | `public/icons/module-portal.svg` | Patient & Legal Guardian Self-Service Portal | `#0284C7` (Sky) |
+| `public/icons/module-records.svg` | Clinical History & Longitudinal Records | `#0D9488` (Teal) |
+| `public/icons/module-patients.svg` | Patients & Care Team Directory | `#4F46E5` (Indigo) |
+| `public/icons/module-activity.svg` | Recent Clinical Activity & Session Timeline | `#D97706` (Amber) |
+| `public/icons/module-comparator.svg` | Longitudinal Dental Session Comparator | `#0284C7` (Sky) |
+| `public/icons/module-orthodontics.svg` | Orthodontics & Cephalometric Workup | `#4F46E5` (Indigo) |
+| `public/icons/module-settings.svg` | Account Identity & Security Settings | `#0D9488` (Teal) |
+| `public/icons/module-dashboard.svg` | Primary Executive & Clinical Dashboard Overview | `#0D9488` (Teal) |
+| `public/icons/module-partners.svg` | B2B Corporate Partners & Institutional Agreements | `#0284C7` (Sky) |
+| `public/icons/module-credentials.svg` | Practitioner Licenses & Verified Credentials | `#0D9488` (Teal) |
+| `public/icons/module-analytics.svg` | Clinical & Financial Analytics Telemetry | `#7C3AED` (Violet) |
+| `public/icons/module-team.svg` | Multidisciplinary Clinical Team & Users Admin | `#E11D48` (Rose) |
+
+> **Reusable React Component:** Use `<VitalisIcon name="..." size="xs | sm | nav | md | lg | xl" />` from `components/ui/vitalis-icon.tsx` across both Server and Client Components for typed, mobile-first responsive rendering (e.g., `size="nav"` renders `28px` touch-friendly icons in mobile drawers and `24px` crisp icons in desktop sidebars).
 
 ---
 

@@ -10,7 +10,7 @@
 
 import React, { useMemo, useState, useTransition } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { Plus, ReceiptText, Trash2 } from "lucide-react"
+import { Plus, Trash2 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -433,10 +433,14 @@ export function DentalQuotesPanel({
       {/* Left Column: Quote Builder */}
       <Card className="min-w-0 overflow-hidden border-t-2 border-t-emerald-500/70 bg-card shadow-2xs xl:col-span-7">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <ReceiptText
-              className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-              aria-hidden
+          <CardTitle className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+            <img
+              src="/icons/module-benefits.svg"
+              alt=""
+              width={28}
+              height={28}
+              aria-hidden="true"
+              className="h-7 w-7 shrink-0"
             />
             <span>{t("quotesCoverageTitle")}</span>
           </CardTitle>

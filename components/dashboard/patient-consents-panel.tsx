@@ -14,7 +14,6 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  FileCheck2,
   ShieldCheck,
   XCircle,
 } from "lucide-react"
@@ -266,10 +265,15 @@ export function PatientConsentsPanel({
       className="scroll-mt-20 border-t-2 border-t-violet-500/70 shadow-2xs"
     >
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/12 text-violet-600 dark:text-violet-400">
-            <FileCheck2 className="h-4 w-4" aria-hidden />
-          </span>
+        <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
+          <img
+            src="/icons/module-consents.svg"
+            alt=""
+            width={28}
+            height={28}
+            aria-hidden="true"
+            className="h-7 w-7 shrink-0"
+          />
           <span>{t("title", { count: consents.length })}</span>
         </CardTitle>
         {pendingCount > 0 && (

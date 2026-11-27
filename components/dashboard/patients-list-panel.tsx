@@ -9,7 +9,7 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowUpRight, Search, Users } from "lucide-react"
+import { ArrowUpRight, Search } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -56,10 +56,14 @@ export function PatientsListPanel({ patients, title }: PatientsListPanelProps) {
   return (
     <Card className="border-t-2 border-t-indigo-500/70 shadow-2xs">
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground sm:text-base">
-          <Users
-            className="h-4 w-4 text-indigo-600 dark:text-indigo-400"
-            aria-hidden
+        <CardTitle className="flex items-center gap-2.5 text-sm font-semibold text-foreground sm:text-base">
+          <img
+            src="/icons/module-patients.svg"
+            alt=""
+            width={28}
+            height={28}
+            aria-hidden="true"
+            className="h-7 w-7 shrink-0"
           />
           <span>{title || t("myAssignedPatients")}</span>
         </CardTitle>

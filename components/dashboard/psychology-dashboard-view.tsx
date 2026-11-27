@@ -11,19 +11,13 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import {
-  Activity,
   ArrowUpRight,
   Award,
-  Brain,
-  CalendarClock,
   ChevronDown,
   FilePlus2,
-  FileSpreadsheet,
   Lock,
   Sparkles,
   UserPlus,
-  Users,
-  Wallet,
 } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
@@ -241,10 +235,14 @@ export function PsychologyDashboardView({
     <div className="flex w-full flex-col gap-3.5 sm:gap-4">
       {/* Compact Psychology Specialty Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-600/25 bg-teal-600/5 px-3.5 py-2 text-xs">
-        <div className="flex min-w-0 items-center gap-2 text-foreground">
-          <Brain
-            className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300"
-            aria-hidden
+        <div className="flex min-w-0 items-center gap-2.5 text-foreground">
+          <img
+            src="/brand/vitalis-mark.svg"
+            alt=""
+            width={20}
+            height={20}
+            aria-hidden="true"
+            className="h-5 w-5 shrink-0 rounded-md"
           />
           <span className="truncate font-medium">
             {t("welcomeSpecialist", { name: displayName })}
@@ -274,13 +272,23 @@ export function PsychologyDashboardView({
 
       {/* Compact Header + Scope-Gated Actions */}
       <div className="flex flex-col gap-3 rounded-2xl border bg-card px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
-            {t("specialistTitle")}
-          </h1>
-          <p className="truncate text-xs text-muted-foreground">
-            {t("psychologySection.reportsTitle")} · {displayName}
-          </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <img
+            src="/icons/module-psychology.svg"
+            alt=""
+            width={40}
+            height={40}
+            aria-hidden="true"
+            className="h-10 w-10 shrink-0"
+          />
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
+              {t("specialistTitle")}
+            </h1>
+            <p className="truncate text-xs text-muted-foreground">
+              {t("psychologySection.reportsTitle")} · {displayName}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -334,7 +342,14 @@ export function PsychologyDashboardView({
             value="records"
             className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-teal-600/35 data-[state=active]:bg-teal-600/12 data-[state=active]:text-teal-700 data-[state=active]:shadow-none dark:data-[state=active]:text-teal-300"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <img
+              src="/icons/module-psychology.svg"
+              alt=""
+              width={18}
+              height={18}
+              aria-hidden="true"
+              className="h-4.5 w-4.5 shrink-0"
+            />
             <span>{t("tabs.psychology")}</span>
             <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-teal-600/15 group-data-[state=active]:text-teal-800 dark:group-data-[state=active]:text-teal-200">
               {psychologyRecords.length}
@@ -345,7 +360,14 @@ export function PsychologyDashboardView({
             value="patients"
             className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-indigo-500/35 data-[state=active]:bg-indigo-500/12 data-[state=active]:text-indigo-700 data-[state=active]:shadow-none dark:data-[state=active]:text-indigo-300"
           >
-            <Users className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <img
+              src="/icons/module-patients.svg"
+              alt=""
+              width={18}
+              height={18}
+              aria-hidden="true"
+              className="h-4.5 w-4.5 shrink-0"
+            />
             <span>{t("tabs.myPatients")}</span>
             <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-indigo-500/15 group-data-[state=active]:text-indigo-800 dark:group-data-[state=active]:text-indigo-200">
               {psychologyPatients.length}
@@ -356,7 +378,14 @@ export function PsychologyDashboardView({
             value="activity"
             className="group shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-amber-600/35 data-[state=active]:bg-amber-500/12 data-[state=active]:text-amber-800 data-[state=active]:shadow-none dark:data-[state=active]:text-amber-300"
           >
-            <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <img
+              src="/icons/module-activity.svg"
+              alt=""
+              width={18}
+              height={18}
+              aria-hidden="true"
+              className="h-4.5 w-4.5 shrink-0"
+            />
             <span>{t("tabs.recentActivity")}</span>
             <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-data-[state=active]:bg-amber-500/15 group-data-[state=active]:text-amber-800 dark:group-data-[state=active]:text-amber-200">
               {upcomingAppointments.length + psychologyRecords.length}
@@ -367,7 +396,14 @@ export function PsychologyDashboardView({
             value="financials"
             className="shrink-0 gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:border-emerald-600/35 data-[state=active]:bg-emerald-500/12 data-[state=active]:text-emerald-700 data-[state=active]:shadow-none dark:data-[state=active]:text-emerald-300"
           >
-            <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <img
+              src="/icons/module-ledger.svg"
+              alt=""
+              width={18}
+              height={18}
+              aria-hidden="true"
+              className="h-4.5 w-4.5 shrink-0"
+            />
             <span>{t("tabs.earningsAndLedger")}</span>
           </TabsTrigger>
         </TabsList>
@@ -416,13 +452,23 @@ export function PsychologyDashboardView({
 
           <div className="space-y-3 rounded-2xl border border-teal-600/20 bg-card p-4 shadow-2xs">
             <div className="flex items-center justify-between border-b pb-2.5">
-              <div>
-                <h3 className="text-sm font-bold text-teal-800 sm:text-base dark:text-teal-300">
-                  {t("psychologySection.reportsTitle")}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  {t("psychologySection.patientsSubtitle")}
-                </p>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/icons/module-psychology.svg"
+                  alt=""
+                  width={28}
+                  height={28}
+                  aria-hidden="true"
+                  className="h-7 w-7 shrink-0"
+                />
+                <div>
+                  <h3 className="text-sm font-bold text-teal-800 sm:text-base dark:text-teal-300">
+                    {t("psychologySection.reportsTitle")}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {t("psychologySection.patientsSubtitle")}
+                  </p>
+                </div>
               </div>
               <Badge
                 variant="outline"
@@ -504,8 +550,15 @@ export function PsychologyDashboardView({
             {/* Upcoming Appointments */}
             <div className="space-y-3 rounded-2xl border border-amber-600/20 bg-card p-4 shadow-2xs lg:col-span-7">
               <div className="flex items-center justify-between border-b pb-2.5">
-                <h3 className="flex items-center gap-2 text-sm font-bold text-amber-800 sm:text-base dark:text-amber-300">
-                  <CalendarClock className="h-4 w-4" aria-hidden />
+                <h3 className="flex items-center gap-2.5 text-sm font-bold text-amber-800 sm:text-base dark:text-amber-300">
+                  <img
+                    src="/icons/module-appointments.svg"
+                    alt=""
+                    width={28}
+                    height={28}
+                    aria-hidden="true"
+                    className="h-7 w-7 shrink-0"
+                  />
                   <span>{t("activityTab.title")}</span>
                 </h3>
                 <Badge
@@ -552,8 +605,16 @@ export function PsychologyDashboardView({
             {/* Recent Clinical Sessions Feed */}
             <div className="space-y-3 rounded-2xl border border-amber-600/20 bg-card p-4 shadow-2xs lg:col-span-5">
               <div className="flex items-center justify-between border-b pb-2.5">
-                <h3 className="text-sm font-bold text-foreground">
-                  {t("psychologySection.reportsTitle")}
+                <h3 className="flex items-center gap-2.5 text-sm font-bold text-foreground">
+                  <img
+                    src="/icons/module-records.svg"
+                    alt=""
+                    width={28}
+                    height={28}
+                    aria-hidden="true"
+                    className="h-7 w-7 shrink-0"
+                  />
+                  <span>{t("psychologySection.reportsTitle")}</span>
                 </h3>
                 <Badge variant="secondary" className="font-mono text-[11px]">
                   {psychologyRecords.length}

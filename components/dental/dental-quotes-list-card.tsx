@@ -9,7 +9,7 @@
 
 import React from "react"
 import { useTranslations } from "next-intl"
-import { ArrowRightCircle, CheckCircle2, FileText } from "lucide-react"
+import { ArrowRightCircle, CheckCircle2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -55,10 +55,14 @@ export function DentalQuotesListCard({
   return (
     <Card className="flex min-w-0 flex-col border-t-2 border-t-teal-500/70 bg-card shadow-2xs">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <FileText
-            className="h-4 w-4 text-teal-600 dark:text-teal-400"
-            aria-hidden
+        <CardTitle className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+          <img
+            src="/icons/module-ledger.svg"
+            alt=""
+            width={28}
+            height={28}
+            aria-hidden="true"
+            className="h-7 w-7 shrink-0"
           />
           <span>{t("recordedQuotesTitle", { count: quotes.length })}</span>
         </CardTitle>

@@ -8,7 +8,7 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
-import { KeyRound, Settings, ShieldCheck, UserRound } from "lucide-react"
+import { ShieldCheck } from "lucide-react"
 
 import { UpdatePasswordForm } from "@/components/auth/update-password-form"
 import { Badge } from "@/components/ui/badge"
@@ -43,22 +43,36 @@ export default async function DashboardSettingsPage() {
 
   return (
     <div className="mx-auto max-w-8xl space-y-6">
-      <div className="space-y-1">
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-          <Settings className="h-6 w-6 text-primary" aria-hidden />
-          {t("title")}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+      <div className="flex items-center gap-3.5">
+        <img
+          src="/icons/module-settings.svg"
+          alt=""
+          width={40}
+          height={40}
+          aria-hidden="true"
+          className="h-10 w-10 shrink-0"
+        />
+        <div className="space-y-0.5">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            {t("title")}
+          </h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Account Identity Summary */}
         <Card className="border-t-2 border-t-sky-500/70 shadow-2xs">
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400">
-                <UserRound className="h-4 w-4" aria-hidden />
-              </span>
+            <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
+              <img
+                src="/icons/module-portal.svg"
+                alt=""
+                width={28}
+                height={28}
+                aria-hidden="true"
+                className="h-7 w-7 shrink-0"
+              />
               <span>{t("accountCard.title")}</span>
             </CardTitle>
             <CardDescription className="text-xs">
@@ -122,10 +136,15 @@ export default async function DashboardSettingsPage() {
         {/* Password & Security Credentials */}
         <Card className="border-t-2 border-t-teal-500/70 shadow-2xs">
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-500/12 text-teal-600 dark:text-teal-400">
-                <KeyRound className="h-4 w-4" aria-hidden />
-              </span>
+            <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
+              <img
+                src="/icons/module-governance.svg"
+                alt=""
+                width={28}
+                height={28}
+                aria-hidden="true"
+                className="h-7 w-7 shrink-0"
+              />
               <span>{t("securityCard.title")}</span>
             </CardTitle>
             <CardDescription className="text-xs">

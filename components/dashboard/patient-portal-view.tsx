@@ -22,13 +22,8 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
-  FileCheck2,
   FileText,
-  ReceiptText,
   Save,
-  UserCheck,
-  UserCog,
-  UserRound,
   XCircle,
 } from "lucide-react"
 import { updateAppointmentAction } from "@/app/actions/appointments"
@@ -214,9 +209,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
       <Card className="border-t-2 border-t-sky-500/70 bg-linear-to-br from-sky-500/6 via-card to-card shadow-2xs">
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-700 ring-1 ring-sky-500/25 dark:text-sky-300">
-              <UserRound className="h-5 w-5" aria-hidden />
-            </div>
+            <img
+              src="/icons/module-portal.svg"
+              alt=""
+              width={44}
+              height={44}
+              aria-hidden="true"
+              className="h-11 w-11 shrink-0"
+            />
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
@@ -301,9 +301,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                     : t("kpis.appointmentsAllSettled")}
                 </p>
               </div>
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400">
-                <Calendar className="h-4 w-4" aria-hidden />
-              </span>
+              <img
+                src="/icons/module-appointments.svg"
+                alt=""
+                width={36}
+                height={36}
+                aria-hidden="true"
+                className="h-9 w-9 shrink-0"
+              />
             </CardContent>
           </Card>
         </button>
@@ -340,9 +345,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                     : t("kpis.consentsAllSigned")}
                 </p>
               </div>
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/12 text-violet-600 dark:text-violet-400">
-                <FileCheck2 className="h-4 w-4" aria-hidden />
-              </span>
+              <img
+                src="/icons/module-consents.svg"
+                alt=""
+                width={36}
+                height={36}
+                aria-hidden="true"
+                className="h-9 w-9 shrink-0"
+              />
             </CardContent>
           </Card>
         </button>
@@ -377,9 +387,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                     : t("kpis.quotesNonePending")}
                 </p>
               </div>
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-                <ReceiptText className="h-4 w-4" aria-hidden />
-              </span>
+              <img
+                src="/icons/module-benefits.svg"
+                alt=""
+                width={36}
+                height={36}
+                aria-hidden="true"
+                className="h-9 w-9 shrink-0"
+              />
             </CardContent>
           </Card>
         </button>
@@ -406,9 +421,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                   {t("kpis.invoicesSub")}
                 </p>
               </div>
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
-                <FileText className="h-4 w-4" aria-hidden />
-              </span>
+              <img
+                src="/icons/module-ledger.svg"
+                alt=""
+                width={36}
+                height={36}
+                aria-hidden="true"
+                className="h-9 w-9 shrink-0"
+              />
             </CardContent>
           </Card>
         </button>
@@ -428,7 +448,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             value="appointments"
             className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-sky-500/30 data-[state=active]:bg-sky-500/15 data-[state=active]:text-sky-700 data-[state=active]:shadow-none dark:data-[state=active]:text-sky-300"
           >
-            <Calendar className="h-3.5 w-3.5" aria-hidden />
+            <img
+              src="/icons/module-appointments.svg"
+              alt=""
+              width={18}
+              height={18}
+              aria-hidden="true"
+              className="h-4.5 w-4.5 shrink-0"
+            />
             <span>{t("tabs.appointments")}</span>
             <Badge
               variant="secondary"
@@ -442,7 +469,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             value="consents"
             className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-violet-500/30 data-[state=active]:bg-violet-500/15 data-[state=active]:text-violet-700 data-[state=active]:shadow-none dark:data-[state=active]:text-violet-300"
           >
-            <FileCheck2 className="h-3.5 w-3.5" aria-hidden />
+            <img
+              src="/icons/module-consents.svg"
+              alt=""
+              width={18}
+              height={18}
+              aria-hidden="true"
+              className="h-4.5 w-4.5 shrink-0"
+            />
             <span>{t("tabs.consents")}</span>
             {pendingConsentsCount > 0 ? (
               <Badge
@@ -465,7 +499,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             value="quotes"
             className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-emerald-500/30 data-[state=active]:bg-emerald-500/15 data-[state=active]:text-emerald-700 data-[state=active]:shadow-none dark:data-[state=active]:text-emerald-300"
           >
-            <ReceiptText className="h-3.5 w-3.5" aria-hidden />
+            <img
+              src="/icons/module-benefits.svg"
+              alt=""
+              width={18}
+              height={18}
+              aria-hidden="true"
+              className="h-4.5 w-4.5 shrink-0"
+            />
             <span>{t("tabs.quotes")}</span>
             {proposedQuotesCount > 0 ? (
               <Badge
@@ -488,7 +529,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             value="invoices"
             className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-indigo-500/30 data-[state=active]:bg-indigo-500/15 data-[state=active]:text-indigo-700 data-[state=active]:shadow-none dark:data-[state=active]:text-indigo-300"
           >
-            <FileText className="h-3.5 w-3.5" aria-hidden />
+            <img
+              src="/icons/module-ledger.svg"
+              alt=""
+              width={18}
+              height={18}
+              aria-hidden="true"
+              className="h-4.5 w-4.5 shrink-0"
+            />
             <span>{t("tabs.invoices")}</span>
             <Badge
               variant="secondary"
@@ -502,7 +550,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             value="profile"
             className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-teal-500/30 data-[state=active]:bg-teal-500/15 data-[state=active]:text-teal-700 data-[state=active]:shadow-none dark:data-[state=active]:text-teal-300"
           >
-            <UserCog className="h-3.5 w-3.5" aria-hidden />
+            <img
+              src="/icons/module-settings.svg"
+              alt=""
+              width={18}
+              height={18}
+              aria-hidden="true"
+              className="h-4.5 w-4.5 shrink-0"
+            />
             <span>{t("tabs.profile")}</span>
           </TabsTrigger>
         </TabsList>
@@ -516,10 +571,15 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
               className="scroll-mt-20 border-t-2 border-t-sky-500/70 shadow-2xs lg:col-span-2"
             >
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400">
-                    <Calendar className="h-4 w-4" aria-hidden />
-                  </span>
+                <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
+                  <img
+                    src="/icons/module-appointments.svg"
+                    alt=""
+                    width={28}
+                    height={28}
+                    aria-hidden="true"
+                    className="h-7 w-7 shrink-0"
+                  />
                   <span>
                     {t("appointments.title", { count: appointments.length })}
                   </span>
@@ -721,10 +781,15 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
               className="scroll-mt-20 border-t-2 border-t-teal-500/70 shadow-2xs"
             >
               <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-500/12 text-teal-600 dark:text-teal-400">
-                    <UserCheck className="h-4 w-4" aria-hidden />
-                  </span>
+                <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
+                  <img
+                    src="/icons/module-patients.svg"
+                    alt=""
+                    width={28}
+                    height={28}
+                    aria-hidden="true"
+                    className="h-7 w-7 shrink-0"
+                  />
                   <span>
                     {t("specialists.title", {
                       count: portal.assignments.length,
@@ -798,10 +863,15 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             className="scroll-mt-20 border-t-2 border-t-indigo-500/70 shadow-2xs"
           >
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
-                  <FileText className="h-4 w-4" aria-hidden />
-                </span>
+              <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
+                <img
+                  src="/icons/module-ledger.svg"
+                  alt=""
+                  width={28}
+                  height={28}
+                  aria-hidden="true"
+                  className="h-7 w-7 shrink-0"
+                />
                 <span>
                   {t("invoices.title", { count: portal.invoices.length })}
                 </span>
@@ -938,10 +1008,15 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
               className="scroll-mt-20 border-t-2 border-t-teal-500/70 shadow-2xs"
             >
               <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-500/12 text-teal-600 dark:text-teal-400">
-                    <UserCog className="h-4 w-4" aria-hidden />
-                  </span>
+                <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
+                  <img
+                    src="/icons/module-settings.svg"
+                    alt=""
+                    width={28}
+                    height={28}
+                    aria-hidden="true"
+                    className="h-7 w-7 shrink-0"
+                  />
                   <span>{t("profile.title")}</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
@@ -1035,10 +1110,15 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             {portal.partner && (
               <Card className="border-t-2 border-t-emerald-500/70 shadow-2xs">
                 <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-                      <Building2 className="h-4 w-4" aria-hidden />
-                    </span>
+                  <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
+                    <img
+                      src="/icons/module-governance.svg"
+                      alt=""
+                      width={28}
+                      height={28}
+                      aria-hidden="true"
+                      className="h-7 w-7 shrink-0"
+                    />
                     <span>{t("partner.title")}</span>
                   </CardTitle>
                 </CardHeader>

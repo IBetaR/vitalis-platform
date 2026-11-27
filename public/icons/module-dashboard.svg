@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="Vitalis Dashboard Overview">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#0D9488" fill-opacity="0.12" stroke="#0D9488" stroke-opacity="0.25" stroke-width="1" />
+  <rect x="12" y="12" width="8.5" height="10" rx="2.2" fill="#0D9488" fill-opacity="0.2" stroke="#0F766E" stroke-width="1.8" />
+  <rect x="23.5" y="12" width="8.5" height="7" rx="2.2" fill="#0D9488" fill-opacity="0.14" stroke="#0F766E" stroke-width="1.8" />
+  <rect x="12" y="25" width="8.5" height="7" rx="2.2" fill="#0D9488" fill-opacity="0.14" stroke="#0F766E" stroke-width="1.8" />
+  <rect x="23.5" y="22" width="8.5" height="10" rx="2.2" fill="#0D9488" fill-opacity="0.2" stroke="#0F766E" stroke-width="1.8" />
+</svg>

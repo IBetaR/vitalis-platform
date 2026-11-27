@@ -245,17 +245,23 @@ export function ProfileFinancialAnalytics({
   return (
     <Card className="border-t-2 border-t-emerald-500/70 shadow-2xs">
       <CardHeader className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-base font-semibold text-foreground sm:text-lg">
-            <Wallet
-              className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
-              aria-hidden
-            />
-            {resolvedTitle}
-          </CardTitle>
-          <CardDescription className="text-xs">
-            {resolvedSubtitle}
-          </CardDescription>
+        <div className="flex items-center gap-3">
+          <img
+            src="/icons/module-ledger.svg"
+            alt=""
+            width={32}
+            height={32}
+            aria-hidden="true"
+            className="h-8 w-8 shrink-0"
+          />
+          <div>
+            <CardTitle className="text-base font-semibold text-foreground sm:text-lg">
+              {resolvedTitle}
+            </CardTitle>
+            <CardDescription className="text-xs">
+              {resolvedSubtitle}
+            </CardDescription>
+          </div>
         </div>
         <Button
           type="button"

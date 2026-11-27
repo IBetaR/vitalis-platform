@@ -13,6 +13,7 @@ import { getUserById } from "@/lib/api/users"
 import { getPatientsServer } from "@/lib/api/patients-server"
 import { PatientsDataTable } from "@/components/patients/patients-data-table"
 import { PatientsDirectorySkeleton } from "@/components/patients/patients-directory-skeleton"
+import { VitalisIcon } from "@/components/ui/vitalis-icon"
 
 async function PatientsDirectoryStream({
   userId,
@@ -36,11 +37,16 @@ export default async function PatientsPage() {
 
   return (
     <div className="flex flex-col gap-6 p-2">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          {t("title")}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+      <div className="flex items-center gap-3">
+        <VitalisIcon name="patients" size="lg" />
+        <div className="flex flex-col gap-0.5">
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            {t("title")}
+          </h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            {t("subtitle")}
+          </p>
+        </div>
       </div>
 
       <Suspense fallback={<PatientsDirectorySkeleton />}>

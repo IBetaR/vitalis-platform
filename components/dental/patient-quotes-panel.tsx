@@ -10,7 +10,7 @@
 import React, { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { CheckCircle2, ReceiptText, XCircle } from "lucide-react"
+import { CheckCircle2, XCircle } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -86,10 +86,15 @@ export function PatientQuotesPanel({
       className="scroll-mt-20 border-t-2 border-t-emerald-500/70 shadow-2xs"
     >
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-            <ReceiptText className="h-4 w-4" aria-hidden />
-          </span>
+        <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
+          <img
+            src="/icons/module-benefits.svg"
+            alt=""
+            width={28}
+            height={28}
+            aria-hidden="true"
+            className="h-7 w-7 shrink-0"
+          />
           <span>{t("title", { count: quotes.length })}</span>
         </CardTitle>
       </CardHeader>

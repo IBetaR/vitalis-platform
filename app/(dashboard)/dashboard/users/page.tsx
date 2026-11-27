@@ -10,6 +10,7 @@ import { getTranslations } from "next-intl/server"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getUsers } from "@/lib/api/users"
 import { UsersManagementClient } from "@/components/users/users-management-client"
+import { VitalisIcon } from "@/components/ui/vitalis-icon"
 import { ShieldAlert } from "lucide-react"
 
 const ADMIN_OR_DIRECTOR_ROLES = new Set<string>([
@@ -51,14 +52,19 @@ export default async function UsersManagementPage() {
   return (
     <div className="max-w-8xl mx-auto flex w-full flex-col gap-6 p-4 sm:p-6 lg:p-8">
       {/* Header Section */}
-      <div className="flex flex-col gap-2 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-            {t("title")}
-          </h1>
-          <p className="text-xs text-muted-foreground">{t("subtitle")}</p>
+      <div className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <VitalisIcon name="team" size="xl" />
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+              {t("title")}
+            </h1>
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              {t("subtitle")}
+            </p>
+          </div>
         </div>
-        <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+        <span className="inline-flex w-fit items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
           {t("totalAccounts")}: {users.length}
         </span>
       </div>

@@ -15,7 +15,7 @@ import { ClinicalRecordsTabs } from "@/components/patients/clinical-records-tabs
 import { OdontologyView } from "@/components/clinical/odontology-view"
 import { WorkspacePanelSkeleton } from "@/components/patients/patient-workspace-skeleton"
 import { Button } from "@/components/ui/button"
-import { ArrowUpRight, Brain, FileText, Info, Smile } from "lucide-react"
+import { ArrowUpRight } from "lucide-react"
 
 type PatientWorkspaceTab = "clinical_history" | "dental_suite"
 
@@ -54,11 +54,15 @@ function PsychologyWorkspaceBanner({
   isEs: boolean
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-500/25 bg-teal-500/5 px-4 py-3">
-      <div className="flex items-center gap-2.5 text-xs sm:text-sm">
-        <Brain
-          className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300"
-          aria-hidden
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-500/25 bg-violet-500/5 px-4 py-3">
+      <div className="flex items-center gap-3 text-xs sm:text-sm">
+        <img
+          src="/icons/module-psychology.svg"
+          alt=""
+          width={32}
+          height={32}
+          aria-hidden="true"
+          className="h-8 w-8 shrink-0"
         />
         <span className="font-medium text-foreground">
           {isEs
@@ -148,8 +152,15 @@ export function PatientWorkspaceTabs({
         )}
 
         <div className="flex items-center justify-between px-1">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-foreground sm:text-xl">
-            <FileText className="h-5 w-5 text-primary" />
+          <h2 className="flex items-center gap-2.5 text-lg font-bold text-foreground sm:text-xl">
+            <img
+              src="/icons/module-records.svg"
+              alt=""
+              width={32}
+              height={32}
+              aria-hidden="true"
+              className="h-8 w-8 shrink-0"
+            />
             <span>{clinicalHistoryTitle}</span>
           </h2>
           <TotalRecordsBadge
@@ -217,13 +228,22 @@ export function PatientWorkspaceTabs({
             aria-selected={activeTab === "clinical_history"}
             aria-controls="panel-clinical-history"
             onClick={() => handleTabChange("clinical_history")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors sm:text-sm ${
               activeTab === "clinical_history"
                 ? "bg-primary text-primary-foreground shadow-xs"
                 : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
-            <FileText className="h-4 w-4 shrink-0" />
+            <img
+              src="/icons/module-records.svg"
+              alt=""
+              width={20}
+              height={20}
+              aria-hidden="true"
+              className={`h-5 w-5 shrink-0 rounded-md ${
+                activeTab === "clinical_history" ? "bg-white/90 p-0.5" : ""
+              }`}
+            />
             <span>{clinicalHistoryTitle}</span>
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -243,13 +263,22 @@ export function PatientWorkspaceTabs({
             aria-selected={activeTab === "dental_suite"}
             aria-controls="panel-dental-suite"
             onClick={() => handleTabChange("dental_suite")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors sm:text-sm ${
               activeTab === "dental_suite"
                 ? "bg-primary text-primary-foreground shadow-xs"
                 : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
-            <Smile className="h-4 w-4 shrink-0" />
+            <img
+              src="/icons/module-odontology.svg"
+              alt=""
+              width={20}
+              height={20}
+              aria-hidden="true"
+              className={`h-5 w-5 shrink-0 rounded-md ${
+                activeTab === "dental_suite" ? "bg-white/90 p-0.5" : ""
+              }`}
+            />
             <span>{dentalTitle}</span>
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -272,7 +301,18 @@ export function PatientWorkspaceTabs({
       {/* Contextual Overview Card */}
       <div className="flex flex-col gap-2 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between sm:text-sm">
         <div className="flex items-start gap-3">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <img
+            src={
+              activeTab === "clinical_history"
+                ? "/icons/module-records.svg"
+                : "/icons/module-odontology.svg"
+            }
+            alt=""
+            width={36}
+            height={36}
+            aria-hidden="true"
+            className="mt-0.5 h-9 w-9 shrink-0"
+          />
           <div className="space-y-0.5">
             <p className="font-semibold text-foreground">
               {overviewContent.title}

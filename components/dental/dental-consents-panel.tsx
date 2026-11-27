@@ -9,7 +9,7 @@
 
 import React, { useEffect, useMemo, useState, useTransition } from "react"
 import { useTranslations } from "next-intl"
-import { Check, Copy, FileCheck2, Send, ShieldCheck, Tablet } from "lucide-react"
+import { Check, Copy, Send, ShieldCheck, Tablet } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -304,10 +304,14 @@ export function DentalConsentsPanel({
   return (
     <Card className="border-t-2 border-t-sky-500 bg-card shadow-2xs">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <FileCheck2
-            className="h-4 w-4 text-sky-600 dark:text-sky-400"
-            aria-hidden
+        <CardTitle className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+          <img
+            src="/icons/module-consents.svg"
+            alt=""
+            width={28}
+            height={28}
+            aria-hidden="true"
+            className="h-7 w-7 shrink-0"
           />
           <span>{t("informedConsentTitle")}</span>
         </CardTitle>

@@ -5,25 +5,12 @@
  */
 
 import {
-  Activity,
-  CalendarCheck,
-  FileText,
-  ReceiptText,
-  LayoutDashboard,
-  Settings,
-  Users,
-  Building2,
-  HeartPulse,
-  UserCheck,
-  PackageCheck,
-  type LucideIcon,
-} from "lucide-react"
-import {
   resolveCrudScope,
   hasExecutiveClinicalAccess,
   type ActorContext,
   type ClinicalDomain,
 } from "@/lib/auth/permissions"
+import type { VitalisIconName } from "@/components/ui/vitalis-icon"
 
 export type NavTitleKey =
   | "dashboard"
@@ -58,8 +45,9 @@ export type NavRole =
 export interface NavItem {
   titleKey: NavTitleKey
   href: string | ((userId: string) => string)
-  icon: LucideIcon
-  color?: string
+  iconName: VitalisIconName
+  /** Soft accent styling applied when this navigation route is active. */
+  activeClass?: string
   domain?: ClinicalDomain
   roles?: Array<NavRole>
 }
@@ -83,8 +71,9 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "dashboard",
         href: "/dashboard",
-        icon: LayoutDashboard,
-        color: "text-teal-600 dark:text-teal-400",
+        iconName: "dashboard",
+        activeClass:
+          "border-teal-500/30 bg-teal-500/12 text-teal-800 dark:text-teal-200",
         roles: [
           "SYSTEM_ADMIN",
           "CLINICAL_DIRECTOR",
@@ -108,8 +97,9 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "patients",
         href: "/dashboard/patients",
-        icon: Users,
-        color: "text-emerald-600 dark:text-emerald-400",
+        iconName: "patients",
+        activeClass:
+          "border-indigo-500/30 bg-indigo-500/12 text-indigo-800 dark:text-indigo-200",
         domain: "PATIENTS",
         roles: [
           "SYSTEM_ADMIN",
@@ -125,8 +115,9 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "appointments",
         href: "/dashboard/appointments",
-        icon: CalendarCheck,
-        color: "text-cyan-600 dark:text-cyan-400",
+        iconName: "appointments",
+        activeClass:
+          "border-sky-500/30 bg-sky-500/12 text-sky-800 dark:text-sky-200",
         domain: "APPOINTMENTS",
         roles: [
           "SYSTEM_ADMIN",
@@ -143,8 +134,9 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "clinicalReports",
         href: "/dashboard/reports",
-        icon: FileText,
-        color: "text-teal-700 dark:text-teal-300",
+        iconName: "records",
+        activeClass:
+          "border-teal-500/30 bg-teal-500/12 text-teal-800 dark:text-teal-200",
         domain: "CLINICAL_RECORDS",
         roles: [
           "SYSTEM_ADMIN",
@@ -159,8 +151,9 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "invoices",
         href: "/dashboard/invoices",
-        icon: ReceiptText,
-        color: "text-emerald-700 dark:text-emerald-400",
+        iconName: "ledger",
+        activeClass:
+          "border-indigo-500/30 bg-indigo-500/12 text-indigo-800 dark:text-indigo-200",
         domain: "BILLING",
         roles: [
           "SYSTEM_ADMIN",
@@ -179,8 +172,9 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "practices",
         href: "/dashboard/practices",
-        icon: PackageCheck,
-        color: "text-amber-600 dark:text-amber-400",
+        iconName: "inventory",
+        activeClass:
+          "border-emerald-500/30 bg-emerald-500/12 text-emerald-800 dark:text-emerald-200",
         domain: "BILLING",
         roles: [
           "SYSTEM_ADMIN",
@@ -197,8 +191,9 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "clients",
         href: "/dashboard/clients",
-        icon: Building2,
-        color: "text-blue-600 dark:text-blue-400",
+        iconName: "partners",
+        activeClass:
+          "border-sky-500/30 bg-sky-500/12 text-sky-800 dark:text-sky-200",
         domain: "BILLING",
         roles: [
           "SYSTEM_ADMIN",
@@ -215,8 +210,9 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "myCredentials",
         href: (userId: string) => `/dashboard/users/${userId}`,
-        icon: UserCheck,
-        color: "text-teal-600 dark:text-teal-400",
+        iconName: "credentials",
+        activeClass:
+          "border-teal-500/30 bg-teal-500/12 text-teal-800 dark:text-teal-200",
         domain: "LICENSES",
         roles: [
           "PSYCHOLOGIST",
@@ -235,8 +231,9 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "analytics",
         href: "/dashboard/analytics",
-        icon: Activity,
-        color: "text-violet-600 dark:text-violet-400",
+        iconName: "analytics",
+        activeClass:
+          "border-violet-500/30 bg-violet-500/12 text-violet-800 dark:text-violet-200",
         roles: [
           "SYSTEM_ADMIN",
           "CLINICAL_DIRECTOR",
@@ -252,16 +249,18 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "users",
         href: "/dashboard/users",
-        icon: HeartPulse,
-        color: "text-rose-600 dark:text-rose-400",
+        iconName: "team",
+        activeClass:
+          "border-rose-500/30 bg-rose-500/12 text-rose-800 dark:text-rose-200",
         domain: "USERS",
         roles: ["SYSTEM_ADMIN", "CLINICAL_DIRECTOR"],
       },
       {
         titleKey: "settings",
         href: "/dashboard/settings",
-        icon: Settings,
-        color: "text-zinc-600 dark:text-zinc-400",
+        iconName: "settings",
+        activeClass:
+          "border-teal-500/30 bg-teal-500/12 text-teal-800 dark:text-teal-200",
         roles: [
           "SYSTEM_ADMIN",
           "CLINICAL_DIRECTOR",

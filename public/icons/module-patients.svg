@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="Patients and Care Directory">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#4F46E5" fill-opacity="0.12" stroke="#4F46E5" stroke-opacity="0.25" stroke-width="1" />
+  <circle cx="19" cy="17.2" r="4" fill="#4F46E5" fill-opacity="0.16" stroke="#4338CA" stroke-width="1.8" />
+  <path d="M11.5 31c0-3.8 3.3-6.5 7.5-6.5s7.5 2.7 7.5 6.5" fill="#4F46E5" fill-opacity="0.14" stroke="#4338CA" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="28.2" cy="18.2" r="2.8" fill="none" stroke="#4338CA" stroke-width="1.7" />
+  <path d="M27.8 25c2.6.5 4.7 2.5 4.7 5.5" fill="none" stroke="#4338CA" stroke-width="1.7" stroke-linecap="round" />
+</svg>
