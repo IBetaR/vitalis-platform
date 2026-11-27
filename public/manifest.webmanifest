@@ -1,0 +1,24 @@
+{
+  "name": "Vitalis Platform",
+  "short_name": "Vitalis",
+  "description": "Multi-specialty clinical governance, electronic health records, clinic inventory, SHA-256 informed consents, and multi-currency financial management.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#09090B",
+  "theme_color": "#0D9488",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/brand/vitalis-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-icon",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

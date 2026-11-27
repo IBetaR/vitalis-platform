@@ -42,7 +42,7 @@ export default async function DashboardSettingsPage() {
   ])
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-8xl space-y-6">
       <div className="space-y-1">
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
           <Settings className="h-6 w-6 text-primary" aria-hidden />

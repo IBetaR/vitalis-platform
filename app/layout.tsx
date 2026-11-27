@@ -1,3 +1,4 @@
+import type { Metadata, Viewport } from "next"
 import { Geist_Mono, Instrument_Sans } from "next/font/google"
 
 import "./globals.css"
@@ -6,6 +7,55 @@ import { RouteHistoryTracker } from "@/components/ui/route-history-tracker"
 import { cn } from "@/lib/utils"
 import { NextIntlClientProvider } from "next-intl"
 import { getLocale, getMessages } from "next-intl/server"
+
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") ||
+  "http://localhost:3000"
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  applicationName: "Vitalis Platform",
+  title: {
+    default: "Vitalis Platform — Clinical Governance & Comprehensive Health",
+    template: "%s | Vitalis Platform",
+  },
+  description:
+    "Multi-specialty clinical management, interactive dental & psychology suites, SHA-256 digital informed consents, dynamic clinic inventory, and multi-currency financial governance.",
+  keywords: [
+    "Vitalis Platform",
+    "clinical governance",
+    "electronic health record",
+    "odontogram",
+    "orthodontics",
+    "psychology workspace",
+    "informed consent SHA-256",
+    "patient portal",
+    "multi-currency healthcare billing",
+  ],
+  manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    siteName: "Vitalis Platform",
+    title: "Vitalis Platform — Clinical Governance & Comprehensive Health",
+    description:
+      "Multi-specialty clinical management, traceable reporting, clinic inventory, SHA-256 e-consents, and multi-currency financial governance.",
+    locale: "en_US",
+    alternateLocale: ["es_AR"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Vitalis Platform — Clinical Governance & Comprehensive Health",
+    description:
+      "Multi-specialty clinical management, clinic inventory, SHA-256 e-consents, and governed multi-currency billing.",
+  },
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090B" },
+  ],
+}
 
 const geistMonoHeading = Geist_Mono({
   subsets: ["latin"],

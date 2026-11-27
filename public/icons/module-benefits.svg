@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="Discounts, Vouchers and Pro-Bono Donations">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#7C3AED" fill-opacity="0.12" stroke="#7C3AED" stroke-opacity="0.25" stroke-width="1" />
+  <path d="M13 21.8V14a1 1 0 0 1 1-1h7.8l9.2 9.2a1.8 1.8 0 0 1 0 2.5l-6.3 6.3a1.8 1.8 0 0 1-2.5 0L13 21.8Z" fill="#7C3AED" fill-opacity="0.15" stroke="#6D28D9" stroke-width="1.8" stroke-linejoin="round" />
+  <circle cx="17.8" cy="17.8" r="1.5" fill="#6D28D9" />
+</svg>

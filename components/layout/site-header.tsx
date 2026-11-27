@@ -47,7 +47,7 @@ export function SiteHeader({ className, actions }: SiteHeaderProps) {
                 href="/profile-selector"
                 className={cn(
                   buttonVariants({ size: "sm" }),
-                  "gap-1 bg-emerald-600 text-white hover:bg-emerald-700"
+                  "gap-1 bg-teal-600 text-white hover:bg-teal-700"
                 )}
               >
                 {t("getStarted")}

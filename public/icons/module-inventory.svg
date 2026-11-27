@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="Clinic Inventory and Scanner Costs">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#059669" fill-opacity="0.12" stroke="#059669" stroke-opacity="0.25" stroke-width="1" />
+  <path d="M22 12l9 4.8v10.4L22 32l-9-4.8V16.8L22 12Z" fill="#059669" fill-opacity="0.15" stroke="#047857" stroke-width="1.8" stroke-linejoin="round" />
+  <path d="M13 16.8l9 4.8 9-4.8M22 21.6V32M17.5 14.4l9 4.8" fill="none" stroke="#047857" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

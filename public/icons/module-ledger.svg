@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="Multi-Currency Ledger and Fiscal Invoicing">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#4F46E5" fill-opacity="0.12" stroke="#4F46E5" stroke-opacity="0.25" stroke-width="1" />
+  <path d="M14.5 12.5h15v19l-2.5-1.8-2.5 1.8-2.5-1.8-2.5 1.8-2.5-1.8-2.5 1.8v-19Z" fill="#4F46E5" fill-opacity="0.14" stroke="#4338CA" stroke-width="1.8" stroke-linejoin="round" />
+  <path d="M18.5 18h7M18.5 22h7M18.5 26h4.2" fill="none" stroke="#4338CA" stroke-width="1.8" stroke-linecap="round" />
+</svg>

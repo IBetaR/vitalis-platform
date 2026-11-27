@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="Patient Self-Service Portal">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#0284C7" fill-opacity="0.12" stroke="#0284C7" stroke-opacity="0.25" stroke-width="1" />
+  <circle cx="22" cy="17.5" r="4.2" fill="#0284C7" fill-opacity="0.16" stroke="#0369A1" stroke-width="1.8" />
+  <path d="M13.8 30.5c1.1-4.1 4.2-6.5 8.2-6.5s7.1 2.4 8.2 6.5" fill="none" stroke="#0369A1" stroke-width="1.8" stroke-linecap="round" />
+</svg>

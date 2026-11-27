@@ -1,5 +1,4 @@
 import Link from "next/link"
-import { Activity } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface BrandLogoProps {
@@ -18,15 +17,9 @@ export function BrandLogo({
   showText = true,
   showSubtitle = true,
   href = "/",
-  name = "Vitalis",
-  subtitle = "Platform",
+  name = "Vitalis Platform",
+  subtitle = "Clinical Governance & Comprehensive Health",
 }: BrandLogoProps) {
-  const iconSizes = {
-    sm: "h-4 w-4",
-    md: "h-5 w-5",
-    lg: "h-6 w-6",
-  }
-
   const containerSizes = {
     sm: "h-7 w-7 rounded-md",
     md: "h-9 w-9 rounded-lg",
@@ -37,11 +30,24 @@ export function BrandLogo({
     <div className={cn("group flex items-center gap-2.5", className)}>
       <div
         className={cn(
-          "flex items-center justify-center bg-teal-600 text-white shadow-sm transition-transform group-hover:scale-105",
+          "flex shrink-0 items-center justify-center bg-linear-to-br from-teal-500 to-teal-700 text-white shadow-sm transition-transform group-hover:scale-105",
           containerSizes[size]
         )}
       >
-        <Activity className={iconSizes[size]} />
+        <svg
+          viewBox="0 0 64 64"
+          className="h-[72%] w-[72%]"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M8 34h11l6-17 10 32 7-21 5 6h9"
+            stroke="currentColor"
+            strokeWidth="5.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </div>
       {showText && (
         <div className="flex flex-col">

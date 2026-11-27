@@ -1,19 +1,13 @@
 /**
  * @file financial-section.tsx
- * @description Dedicated section highlighting multi-currency billing,
- * external payment references, corporate partner settlement, and ledger governance.
+ * @description Dedicated section highlighting multi-currency billing, discounts/vouchers/pro-bono
+ * donations, B2B partner settlement, and governed ledger invoicing.
  */
 
 import { getTranslations } from "next-intl/server"
-import {
-  Coins,
-  Building2,
-  ReceiptText,
-  BookOpenCheck,
-  ShieldCheck,
-  ArrowUpRight,
-  type LucideIcon,
-} from "lucide-react"
+import { ShieldCheck, ArrowUpRight } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
 interface FinancialSectionProps {
@@ -22,7 +16,9 @@ interface FinancialSectionProps {
 
 interface FinancialPillarDef {
   key: string
-  icon: LucideIcon
+  iconSrc: string
+  accentClass: string
+  tagColorClass: string
 }
 
 type SupportedCurrencyCode = "USD" | "USDT" | "USDC" | "ARS" | "VES" | "COP"
@@ -33,10 +29,30 @@ interface CurrencyBadgeItem {
 }
 
 const FINANCIAL_PILLARS: FinancialPillarDef[] = [
-  { key: "multiCurrency", icon: Coins },
-  { key: "referenceTracking", icon: ReceiptText },
-  { key: "partnerBilling", icon: Building2 },
-  { key: "ledgerSettlement", icon: BookOpenCheck },
+  {
+    key: "multiCurrency",
+    iconSrc: "/icons/module-ledger.svg",
+    accentClass: "border-t-2 border-t-indigo-500/70",
+    tagColorClass: "text-indigo-700 dark:text-indigo-300",
+  },
+  {
+    key: "referenceTracking",
+    iconSrc: "/icons/module-benefits.svg",
+    accentClass: "border-t-2 border-t-violet-500/70",
+    tagColorClass: "text-violet-700 dark:text-violet-300",
+  },
+  {
+    key: "partnerBilling",
+    iconSrc: "/icons/module-inventory.svg",
+    accentClass: "border-t-2 border-t-emerald-500/70",
+    tagColorClass: "text-emerald-700 dark:text-emerald-300",
+  },
+  {
+    key: "ledgerSettlement",
+    iconSrc: "/icons/module-governance.svg",
+    accentClass: "border-t-2 border-t-teal-500/70",
+    tagColorClass: "text-teal-700 dark:text-teal-300",
+  },
 ]
 
 const CURRENCY_BADGES: CurrencyBadgeItem[] = [
@@ -143,9 +159,27 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
   const t = await getTranslations("Landing.financial")
 
   const flowSteps = [
-    { step: "01", title: t("flow.step1Title"), desc: t("flow.step1Desc") },
-    { step: "02", title: t("flow.step2Title"), desc: t("flow.step2Desc") },
-    { step: "03", title: t("flow.step3Title"), desc: t("flow.step3Desc") },
+    {
+      step: "01",
+      title: t("flow.step1Title"),
+      desc: t("flow.step1Desc"),
+      accent: "border-t-2 border-t-sky-500/60",
+      stepColor: "text-sky-700 dark:text-sky-300",
+    },
+    {
+      step: "02",
+      title: t("flow.step2Title"),
+      desc: t("flow.step2Desc"),
+      accent: "border-t-2 border-t-violet-500/60",
+      stepColor: "text-violet-700 dark:text-violet-300",
+    },
+    {
+      step: "03",
+      title: t("flow.step3Title"),
+      desc: t("flow.step3Desc"),
+      accent: "border-t-2 border-t-emerald-500/60",
+      stepColor: "text-emerald-700 dark:text-emerald-300",
+    },
   ]
 
   return (
@@ -155,10 +189,13 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
       className={cn("scroll-mt-16 space-y-6 lg:space-y-8", className)}
     >
       <div className="mx-auto max-w-3xl space-y-2 text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+        <Badge
+          variant="outline"
+          className="gap-1.5 border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300"
+        >
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-          {t("badge")}
-        </span>
+          <span>{t("badge")}</span>
+        </Badge>
         <h2
           id="financial-heading"
           className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl"
@@ -172,17 +209,24 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
 
       {/* 4 Financial Pillars */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-        {FINANCIAL_PILLARS.map((item) => {
-          const Icon = item.icon
-          return (
-            <div
-              key={item.key}
-              className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-xs transition-colors hover:border-emerald-500/40"
-            >
+        {FINANCIAL_PILLARS.map((item) => (
+          <Card
+            key={item.key}
+            className={cn(
+              "shadow-2xs transition-all hover:shadow-xs",
+              item.accentClass
+            )}
+          >
+            <CardContent className="flex h-full flex-col justify-between p-5">
               <div className="space-y-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                  <Icon className="h-5 w-5" aria-hidden />
-                </div>
+                <img
+                  src={item.iconSrc}
+                  alt=""
+                  width={40}
+                  height={40}
+                  aria-hidden="true"
+                  className="h-10 w-10 shrink-0"
+                />
                 <h3 className="text-base font-bold text-foreground">
                   {t(`${item.key}.title`)}
                 </h3>
@@ -190,62 +234,72 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
                   {t(`${item.key}.description`)}
                 </p>
               </div>
-              <div className="mt-4 flex items-center gap-1 text-[11px] font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">
+              <div
+                className={cn(
+                  "mt-4 flex items-center gap-1 font-mono text-[11px] font-semibold tracking-wider uppercase",
+                  item.tagColorClass
+                )}
+              >
                 <span>{t(`${item.key}.tag`)}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
               </div>
-            </div>
-          )
-        })}
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       {/* Decoupled Settlement Flow */}
-      <div className="rounded-2xl border bg-muted/35 p-5 sm:p-6">
-        <div className="mb-4 flex flex-col justify-between gap-3 border-b border-border/60 pb-3 sm:flex-row sm:items-center">
-          <div>
-            <h3 className="text-sm font-bold text-foreground sm:text-base">
-              {t("flow.title")}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {t("flow.subtitle")}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {CURRENCY_BADGES.map((curr) => (
-              <span
-                key={curr.code}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg bg-background px-2.5 py-1 text-[11px] font-semibold ring-1",
-                  curr.kind === "crypto"
-                    ? "text-emerald-700 ring-emerald-500/30 dark:text-emerald-400"
-                    : "text-muted-foreground ring-border"
-                )}
-              >
-                <CurrencyIcon code={curr.code} />
-                <span>{curr.code}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {flowSteps.map((s) => (
-            <div
-              key={s.step}
-              className="space-y-1.5 rounded-xl border bg-card p-4"
-            >
-              <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
-                {s.step}
-              </span>
-              <h4 className="text-sm font-bold text-foreground">{s.title}</h4>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {s.desc}
+      <Card className="bg-muted/35 shadow-2xs">
+        <CardContent className="p-5 sm:p-6">
+          <div className="mb-4 flex flex-col justify-between gap-3 border-b border-border/60 pb-3 sm:flex-row sm:items-center">
+            <div>
+              <h3 className="text-sm font-bold text-foreground sm:text-base">
+                {t("flow.title")}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                {t("flow.subtitle")}
               </p>
             </div>
-          ))}
-        </div>
-      </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CURRENCY_BADGES.map((curr) => (
+                <span
+                  key={curr.code}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg bg-background px-2.5 py-1 font-mono text-[11px] font-semibold ring-1",
+                    curr.kind === "crypto"
+                      ? "text-teal-700 ring-teal-500/30 dark:text-teal-300"
+                      : "text-muted-foreground ring-border"
+                  )}
+                >
+                  <CurrencyIcon code={curr.code} />
+                  <span>{curr.code}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {flowSteps.map((s) => (
+              <Card key={s.step} className={cn("shadow-none", s.accent)}>
+                <CardContent className="space-y-1.5 p-4">
+                  <span
+                    className={cn("font-mono text-xs font-extrabold", s.stepColor)}
+                  >
+                    {s.step}
+                  </span>
+                  <h4 className="text-sm font-bold text-foreground">
+                    {s.title}
+                  </h4>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {s.desc}
+                  </p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }

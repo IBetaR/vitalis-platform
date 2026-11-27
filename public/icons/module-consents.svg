@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="SHA-256 Digital Informed Consents">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#7C3AED" fill-opacity="0.12" stroke="#7C3AED" stroke-opacity="0.25" stroke-width="1" />
+  <path d="M15 12h9.5L30 17.5V32H15V12Z" fill="#7C3AED" fill-opacity="0.14" stroke="#6D28D9" stroke-width="1.8" stroke-linejoin="round" />
+  <path d="M24 12v6h6M18 21h6M18 25h4.5M23.5 27.2l1.8 1.8 3.7-3.8" fill="none" stroke="#6D28D9" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

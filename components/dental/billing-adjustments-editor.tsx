@@ -135,7 +135,7 @@ export function BillingAdjustmentsEditor({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-violet-500/25 bg-violet-500/4 p-3.5">
+    <div className="min-w-0 space-y-3 overflow-hidden rounded-xl border border-violet-500/25 bg-violet-500/4 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-violet-700 uppercase dark:text-violet-300">
           <Gift className="h-3.5 w-3.5" />
@@ -155,40 +155,45 @@ export function BillingAdjustmentsEditor({
 
       {/* Saved Discount / Voucher Code Picker */}
       {discountCodes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={selectedCodeId || "__NONE__"}
-            onValueChange={(v) => setSelectedCodeId(v === "__NONE__" ? "" : v)}
-          >
-            <SelectTrigger className="h-8 min-w-55 flex-1 bg-background text-xs">
-              <SelectValue placeholder={t("selectSavedVoucherOption")} />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              <SelectGroup>
-                <SelectItem value="__NONE__">
-                  {t("selectSavedVoucherOption")}
-                </SelectItem>
-                {discountCodes.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.code} · {c.name} (
-                    {c.discount_mode === "FULL_WAIVER"
-                      ? "100%"
-                      : c.discount_mode === "PERCENTAGE"
-                        ? `-${c.discount_value}%`
-                        : `-${c.discount_value} ${c.currency}`}
-                    )
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <Select
+              value={selectedCodeId || "__NONE__"}
+              onValueChange={(v) => setSelectedCodeId(v === "__NONE__" ? "" : v)}
+            >
+              <SelectTrigger className="h-8 w-full min-w-0 overflow-hidden bg-background text-xs [&>span]:truncate">
+                <SelectValue placeholder={t("selectSavedVoucherOption")} />
+              </SelectTrigger>
+              <SelectContent
+                position="popper"
+                className="max-w-[min(92vw,32rem)]"
+              >
+                <SelectGroup>
+                  <SelectItem value="__NONE__">
+                    {t("selectSavedVoucherOption")}
                   </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+                  {discountCodes.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.code} · {c.name} (
+                      {c.discount_mode === "FULL_WAIVER"
+                        ? "100%"
+                        : c.discount_mode === "PERCENTAGE"
+                          ? `-${c.discount_value}%`
+                          : `-${c.discount_value} ${c.currency}`}
+                      )
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
             disabled={!selectedCodeId}
             onClick={handleApplySavedCode}
-            className="h-8 gap-1 text-xs"
+            className="h-8 shrink-0 gap-1 text-xs"
           >
             <Plus className="h-3.5 w-3.5" />
             {t("applySavedVoucherButton")}
@@ -197,8 +202,8 @@ export function BillingAdjustmentsEditor({
       )}
 
       {/* Custom Discount / Referral / Family / Friends / Courtesy Voucher Builder */}
-      <div className="grid gap-2 sm:grid-cols-12">
-        <div className="sm:col-span-3">
+      <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-12">
+        <div className="min-w-0 sm:col-span-3">
           <Select
             value={customType}
             onValueChange={(v) => {
@@ -210,7 +215,7 @@ export function BillingAdjustmentsEditor({
               }
             }}
           >
-            <SelectTrigger className="h-8 bg-background text-xs">
+            <SelectTrigger className="h-8 w-full min-w-0 overflow-hidden bg-background text-xs [&>span]:truncate">
               <SelectValue />
             </SelectTrigger>
             <SelectContent position="popper">
@@ -225,12 +230,12 @@ export function BillingAdjustmentsEditor({
           </Select>
         </div>
 
-        <div className="sm:col-span-2">
+        <div className="min-w-0 sm:col-span-2">
           <Select
             value={customMode}
             onValueChange={(v) => setCustomMode(v as DiscountMode)}
           >
-            <SelectTrigger className="h-8 bg-background text-xs">
+            <SelectTrigger className="h-8 w-full min-w-0 overflow-hidden bg-background text-xs [&>span]:truncate">
               <SelectValue />
             </SelectTrigger>
             <SelectContent position="popper">

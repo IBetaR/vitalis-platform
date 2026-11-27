@@ -9,14 +9,7 @@
 import React, { useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Shield,
-  Stethoscope,
-  User,
-} from "lucide-react"
+import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -24,37 +17,33 @@ type AestheticRole = "patient" | "specialist" | "admin"
 
 interface RoleVisualConfig {
   id: AestheticRole
-  icon: React.ComponentType<{ className?: string }>
+  iconSrc: string
   ringClass: string
   badgeClass: string
-  iconBgClass: string
 }
 
 const ROLE_VISUALS: RoleVisualConfig[] = [
   {
     id: "patient",
-    icon: User,
+    iconSrc: "/icons/module-portal.svg",
     ringClass: "border-sky-500/70 bg-sky-500/5 ring-2 ring-sky-500/20",
     badgeClass:
       "border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300",
-    iconBgClass: "bg-sky-500/15 text-sky-600 dark:text-sky-300",
   },
   {
     id: "specialist",
-    icon: Stethoscope,
+    iconSrc: "/icons/module-odontology.svg",
     ringClass:
       "border-emerald-500/70 bg-emerald-500/5 ring-2 ring-emerald-500/20",
     badgeClass:
       "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-    iconBgClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
   },
   {
     id: "admin",
-    icon: Shield,
-    ringClass: "border-amber-500/70 bg-amber-500/5 ring-2 ring-amber-500/20",
+    iconSrc: "/icons/module-governance.svg",
+    ringClass: "border-teal-500/70 bg-teal-500/5 ring-2 ring-teal-500/20",
     badgeClass:
-      "border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300",
-    iconBgClass: "bg-amber-500/15 text-amber-600 dark:text-amber-300",
+      "border-teal-500/30 bg-teal-500/15 text-teal-700 dark:text-teal-300",
   },
 ]
 
@@ -102,7 +91,6 @@ export function PlatformAccessPreview({ className }: { className?: string }) {
       {/* Role Selector Cards */}
       <div className="mt-5 grid gap-3.5 sm:grid-cols-3">
         {ROLE_VISUALS.map((role) => {
-          const Icon = role.icon
           const isSelected = role.id === selected
           const highlights = [
             t(`roles.${role.id}.highlight1`),
@@ -125,21 +113,22 @@ export function PlatformAccessPreview({ className }: { className?: string }) {
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span
+                  <img
+                    src={role.iconSrc}
+                    alt=""
+                    width={40}
+                    height={40}
+                    aria-hidden="true"
                     className={cn(
-                      "inline-flex h-9 w-9 items-center justify-center rounded-lg",
-                      isSelected
-                        ? role.iconBgClass
-                        : "bg-muted text-muted-foreground"
+                      "h-10 w-10 shrink-0 transition-opacity",
+                      isSelected ? "opacity-100" : "opacity-75"
                     )}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden />
-                  </span>
+                  />
                   <span
                     className={cn(
                       "h-2.5 w-2.5 rounded-full transition-opacity",
                       isSelected
-                        ? "bg-emerald-500 opacity-100"
+                        ? "bg-teal-500 opacity-100"
                         : "bg-muted-foreground/30 opacity-40"
                     )}
                   />
@@ -193,7 +182,7 @@ export function PlatformAccessPreview({ className }: { className?: string }) {
           href="/login"
           className={cn(
             buttonVariants({ size: "sm" }),
-            "w-full gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 sm:w-auto"
+            "w-full gap-1.5 bg-teal-600 text-white hover:bg-teal-700 sm:w-auto"
           )}
         >
           <span>{t("continueButton", { role: activeRoleLabel })}</span>

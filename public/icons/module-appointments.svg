@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="Appointments and Scheduling">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#0284C7" fill-opacity="0.12" stroke="#0284C7" stroke-opacity="0.25" stroke-width="1" />
+  <rect x="13" y="15" width="18" height="16" rx="3" fill="#0284C7" fill-opacity="0.14" stroke="#0369A1" stroke-width="1.8" />
+  <path d="M17.5 12v4M26.5 12v4M13 20h18M18.8 25.3l2.1 2.1 4.3-4.4" fill="none" stroke="#0369A1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

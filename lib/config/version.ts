@@ -2,5 +2,5 @@
 export const APP_VERSION = "0.0.1";
 export const APP_BUILD_STAGE = "PROD";
 export const APP_GIT_BRANCH = "master";
-export const APP_COMMIT_HASH = "f58134a";
+export const APP_COMMIT_HASH = "2aec001";
 export const APP_IDENTIFIER = `v${APP_VERSION} [${APP_BUILD_STAGE}]`;

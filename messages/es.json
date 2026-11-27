@@ -789,6 +789,8 @@
     "consentSignedStatus": "FIRMADO",
     "consentDeclinedStatus": "RECHAZADO",
     "quotesCoverageTitle": "Presupuestos y Cobertura",
+    "recordedQuotesTitle": "Presupuestos Registrados ({count})",
+    "noQuotesRecordedYet": "Aún no se han creado presupuestos de tratamiento.",
     "defaultTariffsBadge": "Tarifario base",
     "corporateBillingLabel": "Corporativo",
     "coveragePercentPlaceholder": "Cob %",
@@ -1268,121 +1270,127 @@
     "settings": "Configuración"
   },
   "Landing": {
-    "badge": "Gobernanza Clínica, Versatilidad, Privacidad por Diseño y Trazabilidad Financiera",
-    "headline": "Gestión clínica multiespecialidad, informes trazables y facturación gobernada para equipos, instituciones y pacientes",
-    "subheadline": "Coordina la atención interdisciplinaria, estandariza informes clínicos, gestiona liquidaciones multimoneda y facturación a socios corporativos, y protege cada historia clínica con RBAC, Row-Level Security y auditoría continua.",
+    "badge": "Gobernanza Clínica, Ética, Privacidad por Diseño y Trazabilidad Financiera",
+    "headline": "Gestión clínica multiespecialidad, inventario dinámico de consultorios y facturación gobernada para equipos, instituciones y pacientes",
+    "subheadline": "Coordina atención odontológica, ortodóncica, psicológica y médica con historias clínicas interactivas, control de insumos y escáner 3D por especialidad, consentimientos SHA-256, cobros multimoneda y portal de autogestión para pacientes.",
     "ctaPrimary": "Ingresar a la Plataforma",
     "ctaSecondary": "Explorar Capacidades",
+    "trust": {
+      "multiSpecialty": "Equipos Multiespecialidad",
+      "inventoryCosting": "Stock e Insumos + Escáner 3D",
+      "consentsSha256": "Consentimientos SHA-256",
+      "securityRls": "Row-Level Security y AES-256"
+    },
     "financial": {
       "badge": "Gobernanza Financiera y de Libro Mayor Desacoplada",
-      "sectionTitle": "Facturación Multimoneda, Referencias y Liquidación en Libro Mayor",
-      "sectionSubtitle": "Mantén la documentación clínica separada de la operación financiera con flujos de liquidación dedicados, referencias de pago externas, convenios corporativos y control por roles.",
+      "sectionTitle": "Facturación Multimoneda, Descuentos, Vouchers y Libro Mayor",
+      "sectionSubtitle": "Mantén la documentación clínica separada de la operación financiera con cobros en 6 monedas, descuentos por referidos/familia/vouchers, facturas de donación sin cobro ($0) y convenios corporativos B2B.",
       "multiCurrency": {
-        "title": "Aranceles Multimoneda",
-        "description": "Registra honorarios en USD, USDT, USDC, ARS, VES y COP con trazabilidad de moneda en cada registro clínico y movimiento financiero.",
+        "title": "Aranceles y Libros en 6 Monedas",
+        "description": "Configura honorarios, presupuestos y facturas en USD, USDT, USDC, ARS, VES y COP con trazabilidad completa por moneda.",
         "tag": "6 Monedas Soportadas"
       },
       "referenceTracking": {
-        "title": "Referencias de Transacción Externas",
-        "description": "Guarda IDs o referencias opcionales para Binance Pay, transferencias bancarias, seguros o convenios—omitidas en efectivo y listas para consulta manual o API.",
-        "tag": "Listo para API y Auditoría"
+        "title": "Descuentos, Vouchers y Donaciones",
+        "description": "Aplica descuentos para referidos, grupos familiares, amigos, vouchers de cortesía o atención pro-bono ($0)—detallados con sus códigos en la factura final.",
+        "tag": "Detalle en Factura"
       },
       "partnerBilling": {
-        "title": "Facturación Corporativa y Socios",
-        "description": "Dirige sesiones vinculadas a organizaciones socias con código de afiliación, acuerdos corporativos y liquidación consolidada.",
-        "tag": "B2B e Institucional"
+        "title": "Costos de Consultorio y Convenios",
+        "description": "Controla consumo de insumos y escáner 3D por sesión, calcula cobertura de convenios vs. coseguro del paciente y consolida facturación B2B.",
+        "tag": "B2B y Operación Clínica"
       },
       "ledgerSettlement": {
-        "title": "Liquidación Controlada en Libro Mayor",
-        "description": "Confirma pagos desde un diálogo dedicado con alerta de confirmación, permisos RBAC / FINANCE_ADMIN y sincronización idempotente del libro mayor.",
-        "tag": "Libro Mayor Idempotente"
+        "title": "Liquidación Controlada y Referencias",
+        "description": "Liquida Efectivo, Transferencia, Binance Pay, Seguro o Convenio Corporativo con referencias externas, RBAC / FINANCE_ADMIN y libro mayor idempotente.",
+        "tag": "Auditoría y API"
       },
       "flow": {
-        "title": "Cómo Fluye la Liquidación Financiera",
-        "subtitle": "Las notas clínicas se centran en la atención mientras la liquidación actualiza el libro mayor de forma independiente.",
-        "step1Title": "1. Registro Clínico y Arancel",
-        "step1Desc": "Registra la evolución clínica y define el importe y la moneda sin depender del estado de cobro.",
-        "step2Title": "2. Medio de Pago y Referencia",
-        "step2Desc": "Elige Efectivo, Transferencia Bancaria, Binance Pay, Seguro o Convenio Corporativo y adjunta la referencia externa cuando corresponda.",
-        "step3Title": "3. Asiento Confirmado en Libro Mayor",
-        "step3Desc": "Confirma la liquidación para registrar el estado del pago, fecha, facturación a socios y saldos del libro mayor."
+        "title": "Cómo Fluye la Liquidación Clínico-Financiera",
+        "subtitle": "Las notas clínicas se centran en el paciente mientras el stock, los beneficios y el libro mayor multimoneda se sincronizan automáticamente.",
+        "step1Title": "1. Sesión Clínica, Stock y Presupuesto",
+        "step1Desc": "Registra procedimientos en el odontograma o sesiones de psicología, descuenta insumos de tu especialidad y aplica convenios o vouchers.",
+        "step2Title": "2. Medio de Pago y Referencia Externa",
+        "step2Desc": "Elige Efectivo, Transferencia, Binance Pay, Seguro, Convenio Corporativo o Donación Pro-Bono y adjunta la referencia externa cuando corresponda.",
+        "step3Title": "3. Factura Automática y Portal",
+        "step3Desc": "Confirma la liquidación para actualizar saldos del libro mayor y publicar la factura detallada (o comprobante sin cobro $0) en el Portal del Paciente."
       }
     },
     "features": {
-      "sectionTitle": "Capacidades Clínicas, Financieras y de Gobernanza",
-      "sectionSubtitle": "Diseñada para equipos asistenciales multidisciplinarios, directores clínicos, administración financiera y de socios, instituciones y pacientes que requieren privacidad y trazabilidad.",
+      "sectionTitle": "Capacidades Clínicas, de Inventario, Financieras y de Gobernanza",
+      "sectionSubtitle": "Diseñada para consultorios multiespecialidad, odontólogos, ortodoncistas, psicólogos, administración financiera/convenios y pacientes que valoran transparencia y privacidad.",
       "patientManagement": {
-        "title": "Historias Clínicas Seguras y Portales",
-        "description": "Historiales centralizados de pacientes, seguimiento de sesiones, acceso a portal de pacientes y permisos acotados por rol y equipo asignado."
+        "title": "Portal de Autogestión para Pacientes",
+        "description": "Los pacientes confirman o cancelan turnos, aprueban presupuestos de tratamiento, firman consentimientos SHA-256 y consultan sus facturas detalladas."
       },
       "calendarSync": {
-        "title": "Agenda y Atención Híbrida",
-        "description": "Gestiona sesiones presenciales y remotas con sincronización de agenda, visibilidad en tiempo real y seguimiento estructurado."
+        "title": "Agenda Protegida contra Solapamientos",
+        "description": "Coordina turnos presenciales y remotos con bloqueo automático de superposiciones entre especialistas, estados en tiempo real y vínculo por consultorio."
       },
-      "clinicalReports": {
-        "title": "Informes Clínicos y F.P.V. Trazables",
-        "description": "Informes y evaluaciones clínicas estructuradas con códigos únicos de trazabilidad, hidratación de credenciales profesionales y respaldo institucional."
+      "dentalOdontogram": {
+        "title": "Suite de Odontología y Ortodoncia",
+        "description": "Odontograma FDI interactivo, análisis ortodóncicos, sincronización automática de sesiones con turnos y presupuestos detallados por tratamiento."
+      },
+      "clinicInventory": {
+        "title": "Inventario Clínico y Costeo de Escáner 3D",
+        "description": "Insumos por especialidad, brackets, resinas y amortización de escáner/software con descuento automático de stock e historial de costos de proveedores."
+      },
+      "digitalConsents": {
+        "title": "Consentimientos Digitales SHA-256",
+        "description": "Consentimientos informados bilaterales con firma de paciente o tutor legal, trazabilidad de revocación y sello criptográfico de integridad SHA-256."
+      },
+      "adultPsychotherapy": {
+        "title": "Psicología, Neurodesarrollo e Informes",
+        "description": "Espacio de salud mental aislado y versátil con notas cifradas AES-256, informes clínicos F.P.V. trazables e insumos psicométricos propios."
+      },
+      "corporateHr": {
+        "title": "Convenios B2B, Descuentos y Pro-Bono",
+        "description": "Afiliaciones corporativas, cálculo de coseguros, códigos de referidos/familia/amigos, vouchers de cortesía y registro de donaciones sin cobro ($0)."
       },
       "securityPrivacy": {
         "title": "Seguridad, Cifrado, RLS y Auditoría",
-        "description": "Cifrado AES-256-GCM, aislamiento a nivel de fila con Row-Level Security (RLS), credenciales verificadas, RBAC granular y registros de auditoría inmutables."
-      },
-      "neuroDevelopment": {
-        "title": "Neurodesarrollo e Inclusión",
-        "description": "Abordaje interdisciplinario para la neurodivergencia, evaluaciones educativas y cognitivas, y orientación confidencial a familias."
-      },
-      "corporateHr": {
-        "title": "Socios Corporativos y Consultoría RR. HH.",
-        "description": "Afiliaciones de socios B2B, facturación consolidada, evaluaciones de selección y diagnósticos organizacionales bajo estrictos estándares de privacidad."
-      },
-      "adultPsychotherapy": {
-        "title": "Psicoterapia y Salud Mental",
-        "description": "Atención clínica versátil y continua enfocada en la regulación emocional, el bienestar psicológico y la evolución longitudinal."
-      },
-      "multiSpecialty": {
-        "title": "Multiespecialidad y Facturación Multimoneda",
-        "description": "Flujos clínicos modulares por especialidad junto con precios multimoneda, métodos de pago, referencias de transacción y liquidación en libro mayor."
+        "description": "Cifrado AES-256-GCM por campo, Row-Level Security (RLS) en PostgreSQL, matrículas verificadas, RBAC granular y auditoría con registro de IP."
       }
     },
     "highlights": {
-      "sectionTitle": "Áreas de Práctica Clínica y Consultoría",
-      "sectionSubtitle": "Rigor clínico, gobernanza técnica, documentación trazable y facturación flexible adaptada a distintos contextos sanitarios e institucionales.",
+      "sectionTitle": "Frentes Especializados de Práctica y Consultorio",
+      "sectionSubtitle": "Aislamiento estricto por especialidad, operación clínica dinámica, documentación legal trazable y gobernanza multimoneda.",
       "clinical": {
-        "title": "Infantil, Educativa y Neurodesarrollo",
-        "description": "Atención y orientación especializada para niños, adolescentes, familias e instituciones educativas.",
-        "p1": "Evaluación diagnóstica del neurodesarrollo e informes estructurados",
-        "p2": "Articulación escolar, áreas de intervención y pautas de inclusión familiar"
-      },
-      "organizational": {
-        "title": "Consultoría Organizacional, Talento y Socios",
-        "description": "Flujos de evaluación de talento y convenios con socios para empresas, organismos e instituciones.",
-        "p1": "Evaluaciones por competencias, perfiles de puesto e informes institucionales confidenciales",
-        "p2": "Seguimiento de afiliaciones de socios, acuerdos corporativos y facturación consolidada"
+        "title": "Odontología, Ortodoncia y Odontología Digital",
+        "description": "Registro dental integral, presupuestos de tratamiento y asignación automática de materiales y escáner 3D.",
+        "p1": "Odontograma FDI interactivo sincronizado con honorarios de turnos y stock del consultorio",
+        "p2": "Presupuestos con cobertura de convenios y aprobación en línea desde el portal del paciente"
       },
       "psychotherapy": {
-        "title": "Psicoterapia y Salud Mental",
-        "description": "Acompañamiento clínico ético y sostenido para el bienestar emocional y la salud conductual.",
-        "p1": "Abordaje de ansiedad, regulación del ánimo, manejo del estrés y vínculos",
-        "p2": "Modalidad presencial y remota con historial de sesiones y objetivos de seguimiento"
+        "title": "Psicología, Neurodesarrollo e Informes Clínicos",
+        "description": "Atención psicológica y educativa con privacidad absoluta, aislada por especialidad y equipo tratante.",
+        "p1": "Notas clínicas cifradas con AES-256, evolución longitudinal e informes F.P.V. trazables",
+        "p2": "Insumos psicométricos exclusivos de la disciplina, telepsicología y orientación familiar confidencial"
+      },
+      "organizational": {
+        "title": "Consultorios, Inventario y Beneficios de Facturación",
+        "description": "Administra sedes clínicas, especialistas vinculados, movimientos de stock en tiempo real y ajustes de precios.",
+        "p1": "Precios sugeridos dinámicos según cambios de proveedor, alertas de stock mínimo y licencias de software",
+        "p2": "Códigos de referidos, familia/amigos, vouchers de cortesía y donaciones pro-bono ($0) reflejados en factura"
       },
       "social": {
-        "title": "Evaluación Social, Forense y Gobernanza Multimoneda",
-        "description": "Evaluaciones y control operativo en entornos institucionales, comunitarios o multimoneda.",
-        "p1": "Informes técnicos trazables, credenciales verificadas y trazabilidad en logs de auditoría",
-        "p2": "Control de honorarios multimoneda, referencias de pago y liquidación en libro mayor"
+        "title": "Portal del Paciente, Consentimientos y Socios B2B",
+        "description": "Brinda transparencia a pacientes y organizaciones con autogestión segura, sellos digitales y cobros multimoneda.",
+        "p1": "Consentimientos informados bilaterales sellados con SHA-256 para pacientes y representantes legales",
+        "p2": "Códigos de afiliación de socios, facturación institucional consolidada y conciliación en 6 monedas"
       }
     },
     "services": {
       "title": "Cómo Escala Vitalis Platform",
-      "subtitle": "Un flujo claro para directores clínicos, especialistas, equipos financieros/de socios y pacientes con gobernanza en cada etapa.",
-      "step1Title": "Admisión, Credenciales y Asignación",
-      "step1Desc": "Registra pacientes y socios, verifica credenciales de especialistas y asigna equipos asistenciales según especialidad y permisos.",
-      "step2Title": "Agenda y Atención Híbrida",
-      "step2Desc": "Coordina turnos y sesiones clínicas con visibilidad clara para equipos tratantes, administración y pacientes autorizados.",
-      "step3Title": "Registros, Informes y Liquidación",
-      "step3Desc": "Mantén historias clínicas cifradas, emite informes trazables y liquida pagos multimoneda con registro de referencias.",
-      "step4Title": "Privacidad, Libro Mayor y Auditoría",
-      "step4Desc": "Protege los datos sensibles de forma continua mediante RLS, RBAC, registros de auditoría inmutables y conciliación contable.",
+      "subtitle": "Un ciclo de vida gobernado de principio a fin para consultorios, especialistas, finanzas/convenios y pacientes.",
+      "step1Title": "Admisión, Consultorios y Credenciales",
+      "step1Desc": "Vincula consultorios y especialistas verificados, registra pacientes o convenios B2B y enlaza automáticamente sus cuentas de portal.",
+      "step2Title": "Agenda sin Solapamientos y Atención",
+      "step2Desc": "Programa turnos multiespecialidad, registra odontogramas o sesiones cifradas de psicología y descuenta insumos automáticamente.",
+      "step3Title": "Consentimientos, Presupuestos y Ajustes",
+      "step3Desc": "Sella consentimientos informados SHA-256, aprueba presupuestos y aplica coberturas, vouchers o donaciones pro-bono.",
+      "step4Title": "Facturas Multimoneda y Auditoría",
+      "step4Desc": "Liquida en 6 monedas con facturación detallada automática, aislamiento RLS y registros de auditoría inmutables.",
       "ctaAccess": "Acceder al Portal Clínico"
     }
   },

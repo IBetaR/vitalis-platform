@@ -1,7 +1,7 @@
 /**
  * @file page.tsx
  * @description Public landing page for Vitalis Platform with full-viewport desktop
- * sections fitted cleanly within the visible screen height.
+ * sections, subtle clinical grid atmosphere, and cohesive module accent hierarchy.
  */
 
 import { SiteHeader } from "@/components/layout/site-header"
@@ -19,8 +19,18 @@ export default function LandingPage() {
 
       <main className="flex-1">
         {/* Section 1: Hero */}
-        <section className="relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden border-b border-border/50 bg-linear-to-b from-emerald-500/4 via-background to-background">
-          <div className="mx-auto w-full max-w-360 px-4 py-12 sm:px-6 lg:px-10 lg:py-8">
+        <section className="relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden border-b border-border/50 bg-linear-to-b from-teal-500/6 via-background to-background">
+          {/* Subtle Vitalis 40px architectural hairline grid */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-[0.035]"
+            style={{
+              backgroundImage:
+                "linear-gradient(currentColor 1px, transparent 1px), linear-gradient(90deg, currentColor 1px, transparent 1px)",
+              backgroundSize: "40px 40px",
+            }}
+          />
+          <div className="relative z-10 mx-auto w-full max-w-360 px-4 py-12 sm:px-6 lg:px-10 lg:py-8">
             <HeroSection />
           </div>
         </section>

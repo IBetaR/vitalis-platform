@@ -1,38 +1,59 @@
 /**
  * @file features-section.tsx
- * @description Landing features grid highlighting clinical governance,
- * privacy by design, and multi-specialty capabilities.
+ * @description Landing capabilities grid using custom duotone SVG module icons
+ * and color-coded shadcn/ui cards across all Vitalis Platform suites.
  */
 
 import { getTranslations } from "next-intl/server"
-import {
-  Users,
-  CalendarCheck,
-  FileText,
-  ShieldCheck,
-  Building2,
-  HeartPulse,
-  Brain,
-  Stethoscope,
-  type LucideIcon,
-} from "lucide-react"
-
 import { FeatureCard } from "@/components/landing/feature-card"
 
 interface FeatureDef {
   key: string
-  icon: LucideIcon
+  iconSrc: string
+  accentClass: string
 }
 
 const FEATURES: FeatureDef[] = [
-  { key: "patientManagement", icon: Users },
-  { key: "calendarSync", icon: CalendarCheck },
-  { key: "clinicalReports", icon: FileText },
-  { key: "securityPrivacy", icon: ShieldCheck },
-  { key: "neuroDevelopment", icon: Brain },
-  { key: "corporateHr", icon: Building2 },
-  { key: "adultPsychotherapy", icon: HeartPulse },
-  { key: "multiSpecialty", icon: Stethoscope },
+  {
+    key: "patientManagement",
+    iconSrc: "/icons/module-portal.svg",
+    accentClass: "border-t-2 border-t-sky-500/70",
+  },
+  {
+    key: "calendarSync",
+    iconSrc: "/icons/module-appointments.svg",
+    accentClass: "border-t-2 border-t-sky-500/70",
+  },
+  {
+    key: "dentalOdontogram",
+    iconSrc: "/icons/module-odontology.svg",
+    accentClass: "border-t-2 border-t-emerald-500/70",
+  },
+  {
+    key: "clinicInventory",
+    iconSrc: "/icons/module-inventory.svg",
+    accentClass: "border-t-2 border-t-emerald-500/70",
+  },
+  {
+    key: "digitalConsents",
+    iconSrc: "/icons/module-consents.svg",
+    accentClass: "border-t-2 border-t-violet-500/70",
+  },
+  {
+    key: "adultPsychotherapy",
+    iconSrc: "/icons/module-psychology.svg",
+    accentClass: "border-t-2 border-t-violet-500/70",
+  },
+  {
+    key: "corporateHr",
+    iconSrc: "/icons/module-benefits.svg",
+    accentClass: "border-t-2 border-t-indigo-500/70",
+  },
+  {
+    key: "securityPrivacy",
+    iconSrc: "/icons/module-governance.svg",
+    accentClass: "border-t-2 border-t-teal-500/70",
+  },
 ]
 
 export async function FeaturesSection() {
@@ -60,7 +81,8 @@ export async function FeaturesSection() {
         {FEATURES.map((f) => (
           <FeatureCard
             key={f.key}
-            icon={f.icon}
+            iconSrc={f.iconSrc}
+            accentClass={f.accentClass}
             title={t(`${f.key}.title`)}
             description={t(`${f.key}.description`)}
           />

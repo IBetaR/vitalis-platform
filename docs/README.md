@@ -15,6 +15,7 @@ Each document owns a single non-overlapping domain:
 | [Clinical Suites](./clinical-suites.md) | Dental & Orthodontics suite (FDI odontogram, 6 ortho analyses, tariffs & quotes), Native Two-Party E-Consent (Patient Portal + Chairside Tablet + Guardians), Psychology suite (F.P.V. reports), and Appointments overlap protection. |
 | [Financials & B2B Partners](./financial-and-partners.md) | Multi-currency ledgers, payment methods, idempotent transaction settlement, country-aware fiscal invoicing, atomic partner batch billing, and roadmap integrations. |
 | [Notifications, Messaging & Integrations (Roadmap)](./notifications-messaging-and-integrations-roadmap.md) | Proposal for unified in-platform notifications, encrypted direct messages, transactional email, Google Calendar two-way sync, and WhatsApp Cloud API / AI bot integrations. |
+| [Brand Assets, Icons & Creative Scope](./brand-assets-and-creative-scope.md) | Visual identity tokens, SVG logos, favicons, OpenGraph/PWA manifest inventory, custom duotone module icons, Mermaid flowcharts, pitch deck & infographic blueprints, and EN/ES social campaign kit. |
 
 ---
 

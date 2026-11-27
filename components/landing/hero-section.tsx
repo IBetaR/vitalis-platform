@@ -1,7 +1,7 @@
 /**
  * @file hero-section.tsx
  * @description Primary hero banner for Vitalis Platform presenting clinical governance,
- * multi-specialty coordination, and privacy-by-design positioning.
+ * multi-specialty coordination, clinic inventory, SHA-256 consents, and privacy-by-design.
  */
 
 import Link from "next/link"
@@ -10,7 +10,8 @@ import {
   Activity,
   ShieldCheck,
   Users,
-  FileCheck,
+  FileCheck2,
+  PackageCheck,
   type LucideIcon,
 } from "lucide-react"
 import { getTranslations } from "next-intl/server"
@@ -49,7 +50,7 @@ export async function HeroSection({
     >
       <Badge
         variant="secondary"
-        className="border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-medium text-emerald-700 sm:text-sm dark:text-emerald-400"
+        className="border-teal-500/30 bg-teal-500/10 px-3.5 py-1 text-xs font-medium text-teal-700 sm:text-sm dark:text-teal-300"
       >
         <BadgeIcon className="mr-1.5 h-4 w-4 shrink-0" aria-hidden />
         <span>{badgeLabel ?? t("badge")}</span>
@@ -68,7 +69,7 @@ export async function HeroSection({
           href={primaryCtaHref}
           className={cn(
             buttonVariants({ size: "lg" }),
-            "h-11 gap-2 bg-emerald-600 px-7 text-sm font-medium text-white shadow-xs transition-colors hover:bg-emerald-700 sm:h-12 sm:text-base"
+            "h-11 gap-2 bg-teal-600 px-7 text-sm font-medium text-white shadow-xs transition-colors hover:bg-teal-700 sm:h-12 sm:text-base"
           )}
         >
           <span>{primaryCtaLabel ?? t("ctaPrimary")}</span>
@@ -86,27 +87,34 @@ export async function HeroSection({
         </Link>
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 border-t border-border/60 pt-5 text-xs text-muted-foreground sm:text-sm">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 border-t border-border/60 pt-5 text-xs text-muted-foreground sm:text-sm">
         <span className="inline-flex items-center gap-2">
           <Users
+            className="h-4 w-4 text-sky-600 dark:text-sky-400"
+            aria-hidden
+          />
+          <span>{t("trust.multiSpecialty")}</span>
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <PackageCheck
             className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
             aria-hidden
           />
-          <span>Multi-Specialty Care Teams</span>
+          <span>{t("trust.inventoryCosting")}</span>
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <FileCheck2
+            className="h-4 w-4 text-violet-600 dark:text-violet-400"
+            aria-hidden
+          />
+          <span>{t("trust.consentsSha256")}</span>
         </span>
         <span className="inline-flex items-center gap-2">
           <ShieldCheck
-            className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+            className="h-4 w-4 text-teal-600 dark:text-teal-400"
             aria-hidden
           />
-          <span>Row-Level Security &amp; RBAC</span>
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <FileCheck
-            className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
-            aria-hidden
-          />
-          <span>Traceable Clinical Records</span>
+          <span>{t("trust.securityRls")}</span>
         </span>
       </div>
     </div>

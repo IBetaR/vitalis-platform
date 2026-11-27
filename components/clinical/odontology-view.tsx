@@ -1308,7 +1308,7 @@ export function OdontologyView({
           onValueChange={(val) =>
             startTransition(() => setActiveTab(val as SuiteTab))
           }
-          className="space-y-4 border-t border-border pt-4"
+          className="min-w-0 w-full space-y-4 border-t border-border pt-4"
         >
           {/* Soft Color-Coded Suite Tabs Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card p-2.5 shadow-2xs">
@@ -1376,7 +1376,7 @@ export function OdontologyView({
           ) : (
             <div
               aria-busy={loadingSuite || isPending}
-              className={`space-y-4 transition-opacity ${
+              className={`min-w-0 w-full space-y-4 transition-opacity ${
                 loadingSuite ? "opacity-75" : "opacity-100"
               }`}
             >
@@ -2637,10 +2637,13 @@ export function OdontologyView({
               </TabsContent>
 
               {/* TAB 3: ORTHODONTIC WORKUP */}
-              <TabsContent value="orthodontics" className="mt-0">
+              <TabsContent value="orthodontics" className="mt-0 min-w-0">
                 {record ? (
                   <Suspense fallback={<SubTabSkeleton />}>
-                    <fieldset disabled={!canMutate} className="space-y-4">
+                    <fieldset
+                      disabled={!canMutate}
+                      className="min-w-0 w-full space-y-4"
+                    >
                       <OrthodonticWorkupForm
                         record={record}
                         patientId={patientId}
@@ -2659,10 +2662,13 @@ export function OdontologyView({
               </TabsContent>
 
               {/* TAB 4: TREATMENT QUOTES & COVERAGE */}
-              <TabsContent value="quotes" className="mt-0">
+              <TabsContent value="quotes" className="mt-0 min-w-0">
                 {record ? (
                   <Suspense fallback={<SubTabSkeleton />}>
-                    <fieldset disabled={!canMutate} className="space-y-4">
+                    <fieldset
+                      disabled={!canMutate}
+                      className="min-w-0 w-full space-y-4"
+                    >
                       <DentalQuotesPanel
                         dentalRecordId={record.id}
                         patientId={patientId}
@@ -2691,10 +2697,13 @@ export function OdontologyView({
               </TabsContent>
 
               {/* TAB 5: TWO-PARTY DIGITAL INFORMED CONSENTS */}
-              <TabsContent value="consents" className="mt-0">
+              <TabsContent value="consents" className="mt-0 min-w-0">
                 {record ? (
                   <Suspense fallback={<SubTabSkeleton />}>
-                    <fieldset disabled={!canMutate} className="space-y-4">
+                    <fieldset
+                      disabled={!canMutate}
+                      className="min-w-0 w-full space-y-4"
+                    >
                       <DentalConsentsPanel
                         dentalRecordId={record.id}
                         patientId={patientId}
