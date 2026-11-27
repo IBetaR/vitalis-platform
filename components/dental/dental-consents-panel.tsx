@@ -9,23 +9,15 @@
 
 import React, { useEffect, useMemo, useState, useTransition } from "react"
 import { useTranslations } from "next-intl"
-import { Check, Copy, Send, ShieldCheck, Tablet } from "lucide-react"
+import { Check, Copy, Send, Tablet } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
+import { ChairsideConsentSignDialog } from "@/components/dental/chairside-consent-sign-dialog"
 import {
   issueDentalConsentAction,
   signDentalInformedConsentAction,
@@ -474,138 +466,31 @@ export function DentalConsentsPanel({
         </form>
 
         {/* Chairside Patient Signing Modal */}
-        <Dialog open={chairsideOpen} onOpenChange={setChairsideOpen}>
-          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-base">
-                <ShieldCheck className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                <span>{t("chairsideDialogTitle")}</span>
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                {t("chairsideDialogDescription")}
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-3 text-xs">
-              <div className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3">
-                <p className="font-semibold text-foreground">
-                  {patientName} ({identificationNumber}) — {treatmentPlace}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {medicalStaffName} ({medicalStaffLicenseCode})
-                </p>
-                <Separator />
-                <p className="leading-relaxed whitespace-pre-wrap text-foreground">
-                  {consentMainContent}
-                </p>
-              </div>
-
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={
-                    chairsideSignerRole === "PATIENT" ? "default" : "outline"
-                  }
-                  onClick={() => setChairsideSignerRole("PATIENT")}
-                  className="h-8 flex-1 text-xs"
-                >
-                  {t("chairsideRolePatient")}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={
-                    chairsideSignerRole === "LEGAL_GUARDIAN"
-                      ? "default"
-                      : "outline"
-                  }
-                  onClick={() => setChairsideSignerRole("LEGAL_GUARDIAN")}
-                  className="h-8 flex-1 text-xs"
-                >
-                  {t("chairsideRoleGuardian")}
-                </Button>
-              </div>
-
-              {chairsideSignerRole === "LEGAL_GUARDIAN" && (
-                <div className="grid gap-2 rounded-lg border border-border/80 bg-muted/20 p-3 sm:grid-cols-3">
-                  <Input
-                    placeholder={t("guardianNamePlaceholder")}
-                    value={chairsideGuardianName}
-                    onChange={(e) => setChairsideGuardianName(e.target.value)}
-                    className="h-8 text-xs"
-                  />
-                  <Input
-                    placeholder={t("guardianIdPlaceholder")}
-                    value={chairsideGuardianId}
-                    onChange={(e) => setChairsideGuardianId(e.target.value)}
-                    className="h-8 text-xs"
-                  />
-                  <Input
-                    placeholder={t("guardianRelationPlaceholder")}
-                    value={chairsideGuardianRelation}
-                    onChange={(e) =>
-                      setChairsideGuardianRelation(e.target.value)
-                    }
-                    className="h-8 text-xs"
-                  />
-                </div>
-              )}
-
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">
-                  {t("chairsideTypedNameLabel")}
-                </Label>
-                <Input
-                  value={chairsideTypedName}
-                  onChange={(e) => setChairsideTypedName(e.target.value)}
-                  className="h-9 text-xs"
-                />
-              </div>
-
-              <div className="flex items-start gap-2.5 rounded-lg border border-sky-500/30 bg-sky-500/5 p-3">
-                <Checkbox
-                  id={consentCheckboxId}
-                  checked={chairsideConfirmed}
-                  onCheckedChange={(checked) =>
-                    setChairsideConfirmed(checked === true)
-                  }
-                  className="mt-0.5"
-                />
-                <Label
-                  htmlFor={consentCheckboxId}
-                  className="cursor-pointer text-xs leading-snug font-medium text-foreground"
-                >
-                  {t("chairsideAttestationText")}
-                </Label>
-              </div>
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isPending}
-                onClick={() => setChairsideOpen(false)}
-                className="text-xs"
-              >
-                {t("cancelAction")}
-              </Button>
-              <Button
-                type="button"
-                disabled={
-                  isPending ||
-                  !chairsideConfirmed ||
-                  chairsideTypedName.trim().length < 2
-                }
-                onClick={handleChairsideSign}
-                className="text-xs font-semibold"
-              >
-                {t("chairsideApproveAndSealButton")}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <ChairsideConsentSignDialog
+          open={chairsideOpen}
+          onOpenChange={setChairsideOpen}
+          checkboxId={consentCheckboxId}
+          patientName={patientName}
+          identificationNumber={identificationNumber}
+          treatmentPlace={treatmentPlace}
+          medicalStaffName={medicalStaffName}
+          medicalStaffLicenseCode={medicalStaffLicenseCode}
+          consentMainContent={consentMainContent}
+          signerRole={chairsideSignerRole}
+          onSignerRoleChange={setChairsideSignerRole}
+          typedName={chairsideTypedName}
+          onTypedNameChange={setChairsideTypedName}
+          guardianName={chairsideGuardianName}
+          onGuardianNameChange={setChairsideGuardianName}
+          guardianId={chairsideGuardianId}
+          onGuardianIdChange={setChairsideGuardianId}
+          guardianRelation={chairsideGuardianRelation}
+          onGuardianRelationChange={setChairsideGuardianRelation}
+          confirmed={chairsideConfirmed}
+          onConfirmedChange={setChairsideConfirmed}
+          isPending={isPending}
+          onConfirmSign={handleChairsideSign}
+        />
 
         {consents.length > 0 && (
           <div className="space-y-2 pt-1">

@@ -190,6 +190,34 @@
       "declinedSuccess": "Consentimiento informado rechazado y registrado.",
       "revokedSuccess": "Consentimiento informado revocado.",
       "actionError": "No se pudo procesar la respuesta al consentimiento.",
+      "confirmAction": {
+        "impactHeading": "Qué sucede al confirmar esta acción:",
+        "goBackButton": "Volver",
+        "sign": {
+          "title": "Confirmar Firma Digital y Sello SHA-256",
+          "description": "Estás por firmar y autorizar legalmente este consentimiento informado clínico.",
+          "point1": "Tu aprobación quedará sellada criptográficamente con un hash SHA-256 único y marca de tiempo.",
+          "point2": "Se registrarán permanentemente tu nombre completo, confirmación de documento, carácter de firma y metadatos de auditoría.",
+          "point3": "Se notificará al profesional tratante para habilitar la atención autorizada. Podrás revocar tu consentimiento más adelante en cualquier momento.",
+          "confirmButton": "Sí, Firmar y Sellar"
+        },
+        "decline": {
+          "title": "Confirmar Rechazo del Consentimiento",
+          "description": "Estás por rechazar este consentimiento informado sin autorizar el procedimiento propuesto.",
+          "point1": "El estado cambiará a RECHAZADO y se notificará de inmediato al profesional tratante.",
+          "point2": "El procedimiento propuesto no se realizará bajo este documento hasta acordar y emitir un nuevo consentimiento.",
+          "point3": "Tu decisión y cualquier nota opcional quedarán resguardadas en el historial de auditoría clínica.",
+          "confirmButton": "Sí, Rechazar Consentimiento"
+        },
+        "revoke": {
+          "title": "Confirmar Revocación de Consentimiento",
+          "description": "Estás ejerciendo tu derecho a retirar un consentimiento informado firmado previamente.",
+          "point1": "El consentimiento pasará inmediatamente de FIRMADO a REVOCADO y se notificará a tu equipo clínico.",
+          "point2": "Los procedimientos pendientes cubiertos por este documento quedarán pausados hasta revisar y firmar un nuevo consentimiento.",
+          "point3": "El documento original sellado con SHA-256 se conservará junto con la fecha y el motivo de revocación para respaldo legal.",
+          "confirmButton": "Sí, Revocar Consentimiento"
+        }
+      },
       "status": {
         "DRAFT": "BORRADOR",
         "PENDING_PATIENT_SIGNATURE": "PENDIENTE DE FIRMA",
@@ -895,6 +923,16 @@
     "chairsideAttestationText": "Confirmo haber leído y comprendido la información clínica y otorgo voluntariamente mi consentimiento informado.",
     "cancelAction": "Cancelar",
     "chairsideApproveAndSealButton": "Aprobar y Sellar SHA-256",
+    "chairsideConfirm": {
+      "impactHeading": "Qué sucede al sellar este consentimiento:",
+      "goBackButton": "Volver",
+      "title": "Confirmar Firma en Consultorio y Sello SHA-256",
+      "description": "Esta acción finaliza la firma presencial del paciente o representante legal.",
+      "point1": "Genera un sello criptográfico SHA-256 permanente que vincula la firma del profesional y la del paciente o tutor.",
+      "point2": "Registra la verificación presencial en consultorio con fecha, hora y metadatos inmutables de auditoría.",
+      "point3": "Publica el consentimiento sellado en el Portal del Paciente, donde podrá consultarlo o revocarlo cuando desee.",
+      "confirmButton": "Sí, Sellar Consentimiento"
+    },
     "consentPendingStatus": "PENDIENTE DE FIRMA",
     "consentRevokedStatus": "REVOCADO",
     "consentExpiredStatus": "VENCIDO",

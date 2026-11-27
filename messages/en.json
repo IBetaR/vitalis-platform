@@ -190,6 +190,34 @@
       "declinedSuccess": "Informed consent declined and recorded.",
       "revokedSuccess": "Informed consent revoked.",
       "actionError": "Could not process informed consent response.",
+      "confirmAction": {
+        "impactHeading": "What happens when you confirm:",
+        "goBackButton": "Go Back",
+        "sign": {
+          "title": "Confirm Digital Signature & SHA-256 Seal",
+          "description": "You are about to legally sign and authorize this clinical informed consent.",
+          "point1": "Your approval will be cryptographically sealed with a unique SHA-256 verification hash and timestamp.",
+          "point2": "Your typed full name, document confirmation, signer capacity, and audit metadata will be permanently recorded.",
+          "point3": "Your treating practitioner will be notified so authorized care can proceed. You retain the right to revoke consent later.",
+          "confirmButton": "Yes, Sign & Seal Consent"
+        },
+        "decline": {
+          "title": "Confirm Declining Informed Consent",
+          "description": "You are about to decline this informed consent without authorizing the proposed procedure.",
+          "point1": "The consent status will be marked as DECLINED and your treating practitioner will be notified immediately.",
+          "point2": "The proposed procedure will not proceed under this document unless a new consent is discussed and issued.",
+          "point3": "Your decision and any optional note will remain saved in your clinical audit history.",
+          "confirmButton": "Yes, Decline Consent"
+        },
+        "revoke": {
+          "title": "Confirm Consent Revocation",
+          "description": "You are exercising your right to withdraw a previously signed informed consent.",
+          "point1": "This consent will immediately change from SIGNED to REVOKED and notify your clinical care team.",
+          "point2": "Pending procedures covered by this document will pause until a new informed consent is reviewed and signed.",
+          "point3": "The original SHA-256 signed document remains preserved alongside your revocation date and reason for legal compliance.",
+          "confirmButton": "Yes, Revoke Consent"
+        }
+      },
       "status": {
         "DRAFT": "DRAFT",
         "PENDING_PATIENT_SIGNATURE": "PENDING SIGNATURE",
@@ -895,6 +923,16 @@
     "chairsideAttestationText": "I confirm I have read and understood the clinical disclosure and voluntarily grant my informed consent.",
     "cancelAction": "Cancel",
     "chairsideApproveAndSealButton": "Approve & Seal SHA-256",
+    "chairsideConfirm": {
+      "impactHeading": "What happens when you seal this consent:",
+      "goBackButton": "Go Back",
+      "title": "Confirm Chairside Signature & SHA-256 Seal",
+      "description": "This action finalizes the in-clinic signature for the patient or legal guardian.",
+      "point1": "Generates a permanent SHA-256 cryptographic seal linking both practitioner and patient/guardian signatures.",
+      "point2": "Logs this in-clinic chairside verification with exact timestamp and immutable audit metadata.",
+      "point3": "Publishes the sealed consent to the Patient Portal, where the patient can inspect or revoke it anytime.",
+      "confirmButton": "Yes, Seal Chairside Consent"
+    },
     "consentPendingStatus": "PENDING SIGNATURE",
     "consentRevokedStatus": "REVOKED",
     "consentExpiredStatus": "EXPIRED",
