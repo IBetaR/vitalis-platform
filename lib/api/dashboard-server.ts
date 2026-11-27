@@ -355,6 +355,7 @@ export async function getDashboardData(
   }
 
   for (const row of txRes.data || []) {
+    if (String(row.status || "").toUpperCase() === "CANCELLED") continue
     const bucket = ensureCurrencyBucket(row.currency)
     const amount = Number(row.amount || 0)
     const payStatus = String(row.payment_status || "").toUpperCase()

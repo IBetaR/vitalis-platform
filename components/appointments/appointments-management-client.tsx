@@ -343,7 +343,11 @@ export function AppointmentsManagementClient({
         currency: values.currency,
         isPaid: effectiveIsPaid,
         paymentStatus: effectiveIsPaid ? "PAID" : "PENDING",
-        transactionStatus: effectiveIsPaid ? "PAID" : "PENDING",
+        transactionStatus: isCancelled
+          ? "CANCELLED"
+          : effectiveIsPaid
+            ? "PAID"
+            : "PENDING",
         paidAt: nextPaidAt,
       }
 
@@ -399,7 +403,9 @@ export function AppointmentsManagementClient({
                 isPaid: isCancelled ? false : a.isPaid,
                 paidAt: isCancelled ? null : a.paidAt,
                 paymentStatus: isCancelled ? "PENDING" : a.paymentStatus,
-                transactionStatus: isCancelled ? "PENDING" : a.transactionStatus,
+                transactionStatus: isCancelled
+                  ? "CANCELLED"
+                  : a.transactionStatus,
                 canConfirmOrCancel: !isCancelled,
               }
             : a

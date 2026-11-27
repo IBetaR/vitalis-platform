@@ -170,7 +170,7 @@ async function syncAppointmentFinancialTransaction(
     isCancelled || !Number.isFinite(price) || price <= 0 ? 0 : price
   const effectiveIsPaid = isCancelled ? false : isPaid
   const paymentStatus = effectiveIsPaid ? "PAID" : "PENDING"
-  const txStatus = "CONFIRMED"
+  const txStatus = isCancelled ? "CANCELLED" : "CONFIRMED"
 
   const { data: existingTx } = await supabase
     .from("financial_transactions")
@@ -815,6 +815,7 @@ export async function softDeleteAppointmentAction(
     .from("financial_transactions")
     .update({
       amount: 0,
+      status: "CANCELLED",
       payment_status: "PENDING",
       paid_at: null,
     })

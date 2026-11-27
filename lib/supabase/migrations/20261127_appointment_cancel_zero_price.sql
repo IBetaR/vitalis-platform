@@ -62,6 +62,7 @@ begin
   if upper(coalesce(new.status, '')) = 'CANCELLED' or new.deleted_at is not null then
     update public.financial_transactions
        set amount = 0,
+           status = 'CANCELLED',
            payment_status = 'PENDING',
            paid_at = null
      where reference_id = new.id;
@@ -87,12 +88,17 @@ update public.appointments
 
 update public.financial_transactions ft
    set amount = 0,
+       status = 'CANCELLED',
        payment_status = 'PENDING',
        paid_at = null
   from public.appointments a
  where ft.reference_id = a.id
    and (upper(coalesce(a.status, '')) = 'CANCELLED' or a.deleted_at is not null)
-   and (coalesce(ft.amount, 0) <> 0 or ft.paid_at is not null);
+   and (
+     coalesce(ft.amount, 0) <> 0
+     or upper(coalesce(ft.status::text, '')) <> 'CANCELLED'
+     or ft.paid_at is not null
+   );
 
 notify pgrst, 'reload schema';
 

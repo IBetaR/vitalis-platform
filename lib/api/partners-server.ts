@@ -42,7 +42,8 @@ export async function getPartnerOrganizationsServer(): Promise<
       .from("financial_transactions")
       .select("amount, invoice_id, payment_status, billed_to_partner_id")
       .in("billed_to_partner_id", partnerIds)
-      .eq("payment_status", "PENDING"),
+      .eq("payment_status", "PENDING")
+      .neq("status", "CANCELLED"),
   ])
 
   if (patientsRes.error) {
