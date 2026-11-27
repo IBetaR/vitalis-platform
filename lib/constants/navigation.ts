@@ -265,11 +265,16 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: [
           "SYSTEM_ADMIN",
           "CLINICAL_DIRECTOR",
+          "FINANCE_ADMIN",
+          "AUDITOR",
           "PSYCHOLOGIST",
           "PHYSICIAN",
           "DENTIST",
           "ORTHODONTIST",
           "ODONTOLOGIST",
+          "CLINICAL_ASSISTANT",
+          "CLIENT_VIEWER",
+          "PATIENT",
         ],
       },
     ],
@@ -290,12 +295,13 @@ export function canViewNavItem(
     .trim()
     .toUpperCase()
 
-  // PATIENT and CLIENT_VIEWER access only their scoped portal, appointments, and own invoices
+  // PATIENT and CLIENT_VIEWER access only their scoped portal, appointments, own invoices, and account settings
   if (normalizedRole === "PATIENT" || normalizedRole === "CLIENT_VIEWER") {
     return (
       item.titleKey === "dashboard" ||
       item.titleKey === "appointments" ||
-      item.titleKey === "invoices"
+      item.titleKey === "invoices" ||
+      item.titleKey === "settings"
     )
   }
 

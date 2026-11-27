@@ -1,7 +1,8 @@
 "use client"
 
+import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { LogOut, Shield } from "lucide-react"
+import { LogOut, Settings, Shield } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import type { User } from "@/lib/types/user"
 import {
@@ -51,6 +52,12 @@ export function UserMenu({ user }: { user: User }) {
         <DropdownMenuItem disabled className="gap-2">
           <Shield className="h-4 w-4" />
           <span className="text-xs font-semibold">{user?.role}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="cursor-pointer gap-2">
+          <Link href="/dashboard/settings">
+            <Settings className="h-4 w-4" />
+            <span>{t("settings")}</span>
+          </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

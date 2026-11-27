@@ -1590,6 +1590,20 @@
     "passwordUpdatedDescription": "Tus credenciales se actualizaron de forma segura. Ya puedes continuar a tu panel.",
     "continueToDashboard": "Continuar al panel"
   },
+  "Settings": {
+    "title": "Configuración de Cuenta y Seguridad",
+    "subtitle": "Administra la identidad de tu cuenta y actualiza tus credenciales de acceso.",
+    "accountCard": {
+      "title": "Identidad de la Cuenta",
+      "description": "Tu perfil verificado y los detalles de acceso según tu rol.",
+      "fullName": "Nombre Completo",
+      "email": "Correo Electrónico",
+      "activeStatus": "Activo"
+    },
+    "securityCard": {
+      "title": "Contraseña y Credenciales"
+    }
+  },
   "AuthPanel": {
     "badge": "Entorno Clínico Cifrado",
     "headline": "Salud Integral, Versatilidad y Gobernanza Clínica",

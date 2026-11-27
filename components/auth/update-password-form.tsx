@@ -24,7 +24,13 @@ import {
 } from "@/lib/schemas/auth"
 import { cn } from "@/lib/utils"
 
-export function UpdatePasswordForm() {
+interface UpdatePasswordFormProps {
+  mode?: "recovery" | "settings"
+}
+
+export function UpdatePasswordForm({
+  mode = "recovery",
+}: UpdatePasswordFormProps) {
   const t = useTranslations("Auth")
   const router = useRouter()
   const [serverError, setServerError] = useState<string | null>(null)
@@ -33,6 +39,7 @@ export function UpdatePasswordForm() {
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<UpdatePasswordInput>({
     resolver: zodResolver(updatePasswordSchema),
@@ -44,9 +51,13 @@ export function UpdatePasswordForm() {
 
   async function onSubmit(data: UpdatePasswordInput) {
     setServerError(null)
+    setIsUpdated(false)
     try {
       await updatePassword(data.password)
       setIsUpdated(true)
+      if (mode === "settings") {
+        reset()
+      }
       router.refresh()
     } catch (err) {
       setServerError(
@@ -55,7 +66,7 @@ export function UpdatePasswordForm() {
     }
   }
 
-  if (isUpdated) {
+  if (isUpdated && mode === "recovery") {
     return (
       <div className="space-y-6 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-teal-500/10 text-teal-700 dark:text-teal-300">
@@ -88,6 +99,15 @@ export function UpdatePasswordForm() {
       {serverError && (
         <Alert variant="destructive">
           <AlertDescription>{serverError}</AlertDescription>
+        </Alert>
+      )}
+
+      {isUpdated && mode === "settings" && (
+        <Alert className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+          <CheckCircle2 className="h-4 w-4" aria-hidden />
+          <AlertDescription className="text-xs font-medium">
+            {t("passwordUpdatedDescription")}
+          </AlertDescription>
         </Alert>
       )}
 

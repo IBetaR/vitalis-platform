@@ -1590,6 +1590,20 @@
     "passwordUpdatedDescription": "Your credentials have been updated securely. You can now continue to your dashboard.",
     "continueToDashboard": "Continue to dashboard"
   },
+  "Settings": {
+    "title": "Account & Security Settings",
+    "subtitle": "Manage your account identity and update your login credentials.",
+    "accountCard": {
+      "title": "Account Identity",
+      "description": "Your verified profile and role-governed access details.",
+      "fullName": "Full Name",
+      "email": "Email Address",
+      "activeStatus": "Active"
+    },
+    "securityCard": {
+      "title": "Password & Credentials"
+    }
+  },
   "AuthPanel": {
     "badge": "Encrypted Clinical Workspace",
     "headline": "Comprehensive Health, Ethics & Clinical Governance",

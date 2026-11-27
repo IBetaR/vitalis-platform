@@ -687,7 +687,12 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
           )
           .map((item) => item.titleKey)
 
-        expect(visibleKeys).toEqual(["dashboard", "appointments", "invoices"])
+        expect(visibleKeys).toEqual([
+          "dashboard",
+          "appointments",
+          "invoices",
+          "settings",
+        ])
       }
     })
 
