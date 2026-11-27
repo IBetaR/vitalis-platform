@@ -202,7 +202,7 @@ create policy "notification_deliveries_admin_read"
       from public.profiles p
       where p.id = auth.uid()
         and p.is_active = true
-        and upper(p.role) in ('SYSTEM_ADMIN', 'AUDITOR')
+        and upper(p.role::text) in ('SYSTEM_ADMIN', 'AUDITOR')
     )
   );
 
@@ -241,7 +241,7 @@ create policy "integration_webhook_events_admin_read"
       from public.profiles p
       where p.id = auth.uid()
         and p.is_active = true
-        and upper(p.role) in ('SYSTEM_ADMIN', 'AUDITOR', 'FINANCE_ADMIN')
+        and upper(p.role::text) in ('SYSTEM_ADMIN', 'AUDITOR', 'FINANCE_ADMIN')
     )
   );
 
@@ -274,7 +274,8 @@ set search_path = public
 as $$
 declare
   v_recipient_active boolean;
-  v_prefs record;
+  v_prefs public.notification_preferences%rowtype;
+  v_has_prefs boolean := false;
   v_notification_id uuid;
   v_delivery jsonb;
   v_channel text;
@@ -300,9 +301,10 @@ begin
     into v_prefs
   from public.notification_preferences np
   where np.user_id = p_recipient_user_id;
+  v_has_prefs := found;
 
   -- Respect muted categories / in-app opt-out unless CRITICAL or mandatory ACTION_REQUIRED
-  if v_prefs is not null and p_severity <> 'CRITICAL' then
+  if v_has_prefs and p_severity <> 'CRITICAL' then
     if v_prefs.in_app_enabled = false
        and not (p_severity = 'ACTION_REQUIRED' and p_category in ('CONSENT', 'QUOTE')) then
       return null;
@@ -396,7 +398,7 @@ begin
             'body_key', p_body_key,
             'params', coalesce(p_params, '{}'::jsonb),
             'action_url', p_action_url,
-            'locale', coalesce(v_prefs.preferred_locale, 'es')
+            'locale', case when v_has_prefs then coalesce(v_prefs.preferred_locale, 'es') else 'es' end
           ),
           'QUEUED',
           v_next_retry
@@ -409,6 +411,11 @@ begin
   return v_notification_id;
 end;
 $$;
+
+grant select, update on public.notifications to authenticated;
+grant select, insert, update on public.notification_preferences to authenticated;
+grant select on public.notification_deliveries to authenticated;
+grant select on public.integration_webhook_events to authenticated;
 
 grant execute on function public.dispatch_notification_rpc(
   uuid, uuid, uuid, text, text, text, text, text, jsonb, text, text, uuid, text, text, jsonb
@@ -423,5 +430,8 @@ exception
   when undefined_object then null;
 end;
 $$;
+
+-- Reload PostgREST schema cache so the new tables & RPC are immediately visible
+notify pgrst, 'reload schema';
 
 commit;
