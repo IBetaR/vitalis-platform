@@ -17,6 +17,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { VitalisIcon } from "@/components/ui/vitalis-icon"
 import { updatePassword } from "@/lib/api/auth"
 import {
   updatePasswordSchema,
@@ -69,8 +70,8 @@ export function UpdatePasswordForm({
   if (isUpdated && mode === "recovery") {
     return (
       <div className="space-y-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-teal-500/10 text-teal-700 dark:text-teal-300">
-          <CheckCircle2 className="h-6 w-6" aria-hidden />
+        <div className="mx-auto flex justify-center">
+          <VitalisIcon name="governance" size="xl" />
         </div>
         <div className="space-y-2">
           <h3 className="text-lg font-semibold tracking-tight">

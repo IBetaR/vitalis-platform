@@ -114,6 +114,21 @@ export const VITALIS_ICONS = {
     label: "Clinical Team & Users",
     accent: "rose",
   },
+  recovery: {
+    src: "/icons/module-recovery.svg",
+    label: "Credential Recovery",
+    accent: "teal",
+  },
+  securityLock: {
+    src: "/icons/module-security-lock.svg",
+    label: "Role-Based Access & Encryption",
+    accent: "indigo",
+  },
+  mailVerified: {
+    src: "/icons/module-mail-verified.svg",
+    label: "Verified Recovery Email",
+    accent: "sky",
+  },
 } as const
 
 export type VitalisIconName = keyof typeof VITALIS_ICONS

@@ -2,20 +2,19 @@
 
 /**
  * @file clinical-payment-dialog.tsx
- * @description Dedicated dialog for managing clinical record pricing, currency,
- * payment method details, optional external transaction reference, and
- * irreversible payment settlement on the ledger using shadcn/ui components.
+ * @description Mobile-first, fully responsive dialog for managing clinical record
+ * pricing, 6-currency selection, payment method details, external transaction
+ * reference, and irreversible ledger settlement with shadcn/ui primitives and
+ * VitalisIcon module iconography.
  */
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import {
-  DollarSign,
-  Building2,
   AlertTriangle,
-  Info,
-  CreditCard,
+  CheckCircle2,
   Loader2,
+  ShieldAlert,
 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
@@ -30,11 +29,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -48,7 +50,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import { VitalisIcon } from "@/components/ui/vitalis-icon"
 import { recordClinicalPaymentAction } from "@/app/actions/financial"
+import { cn } from "@/lib/utils"
 import type {
   ClinicalRecordItem,
   CurrencyCode,
@@ -106,19 +111,6 @@ export function ClinicalPaymentDialog({
   const t = useTranslations("ClinicalRecordForm")
   const router = useRouter()
 
-  const safeT = (
-    key: string,
-    fallback: string,
-    values?: Record<string, string | number>
-  ) => {
-    try {
-      const msg = values ? t(key as never, values as never) : t(key as never)
-      return typeof msg === "string" && msg.length > 0 ? msg : fallback
-    } catch {
-      return fallback
-    }
-  }
-
   const wasInitiallyPaid = Boolean(record.is_paid)
   const effectivePartnerId = record.partner_id ?? null
 
@@ -159,24 +151,15 @@ export function ClinicalPaymentDialog({
   const getReferenceLabel = (method: PaymentMethodType): string => {
     switch (method) {
       case "BINANCE":
-        return safeT("refLabelBinance", "Binance Order / Prepay / TxID")
+        return t("refLabelBinance")
       case "BANK_TRANSFER":
-        return safeT(
-          "refLabelBankTransfer",
-          "Bank Transfer / Operation Reference"
-        )
+        return t("refLabelBankTransfer")
       case "INSURANCE":
-        return safeT(
-          "refLabelInsurance",
-          "Insurance Claim / Authorization Code"
-        )
+        return t("refLabelInsurance")
       case "CORPORATE_AGREEMENT":
-        return safeT(
-          "refLabelCorporate",
-          "Corporate Voucher / Purchase Order Ref"
-        )
+        return t("refLabelCorporate")
       default:
-        return safeT("refLabelDefault", "Transaction Reference")
+        return t("refLabelDefault")
     }
   }
 
@@ -186,55 +169,25 @@ export function ClinicalPaymentDialog({
     paid: boolean
   ): string => {
     const statusNote = paid
-      ? safeT(
-          "paymentInfoPaidNote",
-          "Will be recorded as PAID in the financial ledger."
-        )
-      : safeT(
-          "paymentInfoPendingNote",
-          "Will remain PENDING until payment settlement is confirmed."
-        )
+      ? t("paymentInfoPaidNote")
+      : t("paymentInfoPendingNote")
 
     switch (method) {
       case "BINANCE":
-        return `${safeT(
-          "paymentInfoBinance",
-          `Binance Pay / Crypto (${curr}): Best suited for USDT, USDC, or USD settlements. Stores order/TxID for verification and reconciliation.`,
-          { currency: curr }
-        )} ${statusNote}`
+        return `${t("paymentInfoBinance", { currency: curr })} ${statusNote}`
       case "BANK_TRANSFER":
-        return `${safeT(
-          "paymentInfoBankTransfer",
-          `Bank Transfer (${curr}): Direct wire, mobile payment (Pago Móvil), or bank transfer settlement in ${curr}.`,
-          { currency: curr }
-        )} ${statusNote}`
+        return `${t("paymentInfoBankTransfer", { currency: curr })} ${statusNote}`
       case "INSURANCE":
-        return `${safeT(
-          "paymentInfoInsurance",
-          `Health Insurance (${curr}): Coverage/reimbursement workflow in ${curr}; verify policy approval or copay balance before final settlement.`,
-          { currency: curr }
-        )} ${statusNote}`
+        return `${t("paymentInfoInsurance", { currency: curr })} ${statusNote}`
       case "CORPORATE_AGREEMENT":
         return `${
           effectivePartnerId
-            ? safeT(
-                "paymentInfoCorporateLinked",
-                `Corporate Agreement (${curr}): Routed to the linked partner organization for consolidated invoicing and billing in ${curr}.`,
-                { currency: curr }
-              )
-            : safeT(
-                "paymentInfoCorporateUnlinked",
-                `Corporate Agreement (${curr}): Intended for B2B / partner-billed sessions in ${curr}. Link a partner organization if corporate invoicing applies.`,
-                { currency: curr }
-              )
+            ? t("paymentInfoCorporateLinked", { currency: curr })
+            : t("paymentInfoCorporateUnlinked", { currency: curr })
         } ${statusNote}`
       case "CASH":
       default:
-        return `${safeT(
-          "paymentInfoCash",
-          `Cash (${curr}): Direct in-person settlement recorded in ${curr} on the financial transaction ledger.`,
-          { currency: curr }
-        )} ${statusNote}`
+        return `${t("paymentInfoCash", { currency: curr })} ${statusNote}`
     }
   }
 
@@ -291,6 +244,8 @@ export function ClinicalPaymentDialog({
     CORPORATE_AGREEMENT: t("paymentCorporateAgreement"),
   }
 
+  const formattedAmount = `${currency} ${parseNumericPrice(price).toFixed(2)}`
+  const formId = `clinical-payment-form-${record.id}`
   const priceInputId = `payment-price-${record.id}`
   const currencySelectId = `payment-currency-${record.id}`
   const methodSelectId = `payment-method-${record.id}`
@@ -305,49 +260,75 @@ export function ClinicalPaymentDialog({
           if (!open && !loading) onClose()
         }}
       >
-        <DialogContent className="max-w-lg gap-0 overflow-hidden p-0 sm:rounded-2xl">
-          <DialogHeader className="border-b px-5 py-4 text-left">
-            <DialogTitle className="flex items-center gap-2 text-sm font-bold text-foreground sm:text-base">
-              <CreditCard
-                className="h-5 w-5 text-teal-600 dark:text-teal-400"
-                aria-hidden
-              />
-              <span>
-                {safeT(
-                  "paymentDialogTitle",
-                  `Payment & Billing · ${record.specialty}`,
-                  { specialty: record.specialty }
-                )}
-              </span>
-            </DialogTitle>
+        <DialogContent
+          size="xl"
+          className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:rounded-2xl"
+        >
+          {/* Pinned Header */}
+          <DialogHeader className="shrink-0 border-b border-border/70 bg-muted/20 px-4 py-4 pr-12 text-left sm:px-6 sm:py-5">
+            <div className="flex items-start gap-3">
+              <VitalisIcon name="ledger" size="md" className="mt-0.5" />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <DialogTitle className="text-base leading-snug font-bold text-foreground sm:text-lg">
+                    {t("paymentDialogTitle", { specialty: record.specialty })}
+                  </DialogTitle>
+                  <Badge
+                    variant="outline"
+                    className={
+                      isPaid
+                        ? "border-emerald-500/35 bg-emerald-500/12 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                        : "border-amber-500/40 bg-amber-500/12 text-[11px] font-semibold text-amber-800 dark:text-amber-300"
+                    }
+                  >
+                    {isPaid
+                      ? t("paymentStatusPaidBadge")
+                      : t("paymentStatusPendingBadge")}
+                  </Badge>
+                </div>
+                <DialogDescription className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                  {t("paymentDialogDescription")}
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
+          {/* Scrollable Form Body */}
           <form
+            id={formId}
             onSubmit={handleSaveClick}
-            className="space-y-4 p-5 text-xs sm:text-sm"
+            className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 text-sm sm:px-6 sm:py-5"
           >
             {effectivePartnerId && (
-              <Alert className="rounded-xl border-blue-500/20 bg-blue-500/10 py-2.5 text-blue-600 dark:text-blue-400">
-                <Building2 className="h-4 w-4 shrink-0" aria-hidden />
-                <AlertDescription className="text-xs font-medium">
-                  {t("corporateBillingNotice")}
-                </AlertDescription>
+              <Alert className="flex items-start gap-3 rounded-xl border-sky-500/25 bg-sky-500/8 py-3 text-sky-800 dark:text-sky-300">
+                <VitalisIcon name="partners" size="sm" className="mt-0.5" />
+                <div className="min-w-0">
+                  <AlertTitle className="text-xs font-semibold sm:text-sm">
+                    {t("partnerBillingTitle")}
+                  </AlertTitle>
+                  <AlertDescription className="text-xs leading-relaxed text-sky-700/90 sm:text-sm dark:text-sky-300/90">
+                    {t("corporateBillingNotice")}
+                  </AlertDescription>
+                </div>
               </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
+            {/* Amount & Currency */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+              <div className="space-y-1.5 sm:col-span-7">
                 <Label
                   htmlFor={priceInputId}
-                  className="font-medium text-foreground"
+                  className="text-sm font-medium text-foreground"
                 >
-                  {t("priceLabel")}
+                  {t("paymentAmountLabel")}
                 </Label>
-                <div className="relative">
-                  <DollarSign
-                    className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground"
+                <div className="relative flex items-center">
+                  <span
                     aria-hidden
-                  />
+                    className="pointer-events-none absolute left-3 rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold text-muted-foreground"
+                  >
+                    {currency}
+                  </span>
                   <Input
                     id={priceInputId}
                     type="number"
@@ -357,17 +338,17 @@ export function ClinicalPaymentDialog({
                     onChange={(e) =>
                       setPrice(parseNumericPrice(e.target.value))
                     }
-                    className="h-10 rounded-xl bg-background pr-4 pl-9 text-sm tabular-nums"
+                    className="h-10 rounded-xl bg-background pr-4 pl-16 text-sm font-medium tabular-nums sm:h-11 sm:text-base"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-5">
                 <Label
                   htmlFor={currencySelectId}
-                  className="font-medium text-foreground"
+                  className="text-sm font-medium text-foreground"
                 >
-                  {safeT("currencyLabel", "Currency")}
+                  {t("currencyLabel")}
                 </Label>
                 <Select
                   value={currency}
@@ -375,14 +356,18 @@ export function ClinicalPaymentDialog({
                 >
                   <SelectTrigger
                     id={currencySelectId}
-                    className="h-10 rounded-xl bg-background text-sm"
+                    className="h-10 w-full rounded-xl bg-background font-mono text-sm sm:h-11"
                   >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper">
                     <SelectGroup>
                       {CURRENCY_OPTIONS.map((code) => (
-                        <SelectItem key={code} value={code}>
+                        <SelectItem
+                          key={code}
+                          value={code}
+                          className="font-mono"
+                        >
                           {code}
                         </SelectItem>
                       ))}
@@ -392,10 +377,11 @@ export function ClinicalPaymentDialog({
               </div>
             </div>
 
+            {/* Payment Method */}
             <div className="space-y-1.5">
               <Label
                 htmlFor={methodSelectId}
-                className="font-medium text-foreground"
+                className="text-sm font-medium text-foreground"
               >
                 {t("paymentMethodLabel")}
               </Label>
@@ -407,7 +393,7 @@ export function ClinicalPaymentDialog({
               >
                 <SelectTrigger
                   id={methodSelectId}
-                  className="h-10 rounded-xl bg-background text-sm"
+                  className="h-10 w-full rounded-xl bg-background text-sm sm:h-11"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -423,11 +409,12 @@ export function ClinicalPaymentDialog({
               </Select>
             </div>
 
+            {/* External Reference (non-cash methods) */}
             {requiresExternalRef && (
               <div className="space-y-1.5">
                 <Label
                   htmlFor={referenceInputId}
-                  className="font-medium text-foreground"
+                  className="text-sm font-medium text-foreground"
                 >
                   {getReferenceLabel(paymentMethod)}
                 </Label>
@@ -436,70 +423,95 @@ export function ClinicalPaymentDialog({
                   type="text"
                   value={paymentReference}
                   onChange={(e) => setPaymentReference(e.target.value)}
-                  placeholder={safeT(
-                    "paymentReferencePlaceholder",
-                    "e.g. TX-984312 or Binance order ID"
-                  )}
-                  className="h-10 rounded-xl bg-background text-sm"
+                  placeholder={t("paymentReferencePlaceholder")}
+                  className="h-10 rounded-xl bg-background text-sm sm:h-11"
                 />
-                <p className="text-[11px] text-muted-foreground">
-                  {safeT(
-                    "paymentReferenceHelp",
-                    "Saved for manual audit lookup and future external API / gateway verification."
-                  )}
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t("paymentReferenceHelp")}
                 </p>
               </div>
             )}
 
-            <div className="flex items-start gap-2.5 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground">
-              <Info
-                className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400"
-                aria-hidden
-              />
-              <div className="space-y-0.5">
-                <div className="font-semibold text-foreground tabular-nums">
-                  {paymentMethod} · {currency}{" "}
-                  {parseNumericPrice(price).toFixed(2)}
+            {/* Ledger Settlement Preview Card */}
+            <div className="space-y-2.5 rounded-xl border border-border/80 bg-muted/35 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <VitalisIcon name="benefits" size="sm" />
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    {t("paymentSummaryTitle")}
+                  </span>
                 </div>
-                <p>{getPaymentMethodInfo(paymentMethod, currency, isPaid)}</p>
+                <span className="font-mono text-sm font-bold text-foreground tabular-nums sm:text-base">
+                  {formattedAmount}
+                </span>
+              </div>
+
+              <Separator />
+
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-foreground sm:text-sm">
+                  {methodLabelMap[paymentMethod]}
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                  {getPaymentMethodInfo(paymentMethod, currency, isPaid)}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 pt-1">
+            {/* Mark as Paid Checkbox Card */}
+            <div
+              className={cn(
+                "flex items-start gap-3 rounded-xl border p-3.5 transition-colors sm:p-4",
+                isPaid
+                  ? "border-emerald-500/35 bg-emerald-500/6"
+                  : "border-border/80 bg-muted/20"
+              )}
+            >
               <Checkbox
                 id={isPaidCheckboxId}
                 checked={isPaid}
                 onCheckedChange={(checked) => setIsPaid(checked === true)}
+                className="mt-0.5 h-4.5 w-4.5 shrink-0"
               />
-              <Label
-                htmlFor={isPaidCheckboxId}
-                className="cursor-pointer font-medium text-foreground"
-              >
-                {t("markAsPaidLabel")}
-              </Label>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 border-t pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                className="rounded-xl px-4 py-2 text-xs font-semibold"
-              >
-                {t("cancel")}
-              </Button>
-              <Button
-                type="submit"
-                disabled={loading}
-                className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2 text-xs font-semibold text-white shadow hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
-              >
-                {loading && (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                )}
-                <span>{t("saveChanges")}</span>
-              </Button>
+              <div className="space-y-0.5">
+                <Label
+                  htmlFor={isPaidCheckboxId}
+                  className="cursor-pointer text-sm leading-snug font-semibold text-foreground"
+                >
+                  {t("markAsPaidLabel")}
+                </Label>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t("paymentMarkAsPaidHint")}
+                </p>
+              </div>
             </div>
           </form>
+
+          {/* Pinned Footer */}
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2.5 border-t border-border/70 bg-muted/15 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-end sm:px-6 sm:py-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={onClose}
+              className="h-11 w-full rounded-xl text-sm font-medium sm:h-10 sm:w-auto sm:px-5"
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              disabled={loading}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-teal-700 text-sm font-semibold text-white shadow hover:bg-teal-800 sm:h-10 sm:w-auto sm:px-6 dark:bg-teal-600 dark:hover:bg-teal-500"
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" aria-hidden />
+              )}
+              <span>{t("saveChanges")}</span>
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -510,19 +522,17 @@ export function ClinicalPaymentDialog({
           if (!loading) setConfirmIrreversibleOpen(open)
         }}
       >
-        <AlertDialogContent className="max-w-md rounded-2xl p-5 sm:p-6">
-          <AlertDialogHeader className="text-left">
+        <AlertDialogContent size="lg" className="gap-5 rounded-2xl">
+          <AlertDialogHeader className="place-items-start gap-2 text-left">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="h-5 w-5" aria-hidden />
-              </div>
-              <div className="space-y-1">
-                <AlertDialogTitle className="text-sm font-bold text-foreground sm:text-base">
+              <VitalisIcon name="ledger" size="md" className="mt-0.5" />
+              <div className="min-w-0 space-y-1">
+                <AlertDialogTitle className="text-base leading-snug font-bold text-foreground sm:text-lg">
                   {t("paidAlertTitle")}
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
                   {t.rich("paidAlertDescription", {
-                    amount: `${currency} ${parseNumericPrice(price).toFixed(2)}`,
+                    amount: formattedAmount,
                     bold: (chunks) => (
                       <span className="font-semibold text-foreground">
                         {chunks}
@@ -539,27 +549,55 @@ export function ClinicalPaymentDialog({
             </div>
           </AlertDialogHeader>
 
-          <div className="space-y-2.5">
-            <div className="rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground">
+          <div className="space-y-3">
+            {/* Action Impact Checklist */}
+            <div className="space-y-2.5 rounded-xl border border-amber-500/35 bg-amber-500/8 p-3.5 text-xs sm:p-4 sm:text-sm">
+              <p className="font-semibold text-amber-900 dark:text-amber-300">
+                {t("paidAlertImpactHeading")}
+              </p>
+              <ul className="space-y-2 text-foreground/90">
+                {[
+                  t("paidAlertPoint1"),
+                  t("paidAlertPoint2"),
+                  t("paidAlertPoint3"),
+                ].map((point, index) => (
+                  <li
+                    key={index}
+                    className="flex items-start gap-2.5 leading-relaxed"
+                  >
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                      aria-hidden
+                    />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-border/70 bg-muted/35 p-3.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
               {getPaymentMethodInfo(paymentMethod, currency, true)}
             </div>
 
             {effectivePartnerId && (
-              <Alert className="rounded-xl border-blue-500/20 bg-blue-500/10 py-2.5 text-blue-700 dark:text-blue-300">
-                <AlertTitle className="sr-only">
-                  {safeT("partnerBillingTitle", "Partner Billing")}
-                </AlertTitle>
-                <AlertDescription className="text-xs">
-                  {t("paidAlertPartnerNotice")}
-                </AlertDescription>
+              <Alert className="flex items-start gap-2.5 rounded-xl border-sky-500/25 bg-sky-500/8 py-3 text-sky-800 dark:text-sky-300">
+                <VitalisIcon name="partners" size="sm" className="mt-0.5" />
+                <div className="min-w-0">
+                  <AlertTitle className="text-xs font-semibold sm:text-sm">
+                    {t("partnerBillingTitle")}
+                  </AlertTitle>
+                  <AlertDescription className="text-xs leading-relaxed sm:text-sm">
+                    {t("paidAlertPartnerNotice")}
+                  </AlertDescription>
+                </div>
               </Alert>
             )}
           </div>
 
-          <AlertDialogFooter className="gap-2.5 pt-2 sm:justify-end">
+          <AlertDialogFooter className="flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:justify-end">
             <AlertDialogCancel
               disabled={loading}
-              className="mt-0 rounded-xl px-4 py-2 text-xs font-semibold"
+              className="mt-0 h-11 w-full rounded-xl text-sm font-medium sm:h-10 sm:w-auto sm:px-5"
             >
               {t("cancel")}
             </AlertDialogCancel>
@@ -569,10 +607,12 @@ export function ClinicalPaymentDialog({
                 e.preventDefault()
                 void commitPaymentUpdate()
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white shadow hover:bg-amber-700"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-600 text-sm font-semibold text-white shadow hover:bg-amber-700 sm:h-10 sm:w-auto sm:px-5"
             >
-              {loading && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <ShieldAlert className="h-4 w-4" aria-hidden />
               )}
               <span>{t("paidAlertConfirm")}</span>
             </AlertDialogAction>

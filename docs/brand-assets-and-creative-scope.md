@@ -55,6 +55,9 @@ All module icons share a unified visual grammar: **`44×44` rounded-square tile 
 | `public/icons/module-credentials.svg` | Practitioner Licenses & Verified Credentials | `#0D9488` (Teal) |
 | `public/icons/module-analytics.svg` | Clinical & Financial Analytics Telemetry | `#7C3AED` (Violet) |
 | `public/icons/module-team.svg` | Multidisciplinary Clinical Team & Users Admin | `#E11D48` (Rose) |
+| `public/icons/module-recovery.svg` | Account Credential Recovery & Key Management | `#0D9488` (Teal) |
+| `public/icons/module-security-lock.svg` | Role-Based Access Control (RBAC) & Encryption Lock | `#4F46E5` (Indigo) |
+| `public/icons/module-mail-verified.svg` | Verified Credential Recovery Email Delivery | `#0284C7` (Sky) |
 
 > **Reusable React Component:** Use `<VitalisIcon name="..." size="xs | sm | nav | md | lg | xl" />` from `components/ui/vitalis-icon.tsx` across both Server and Client Components for typed, mobile-first responsive rendering (e.g., `size="nav"` renders `28px` touch-friendly icons in mobile drawers and `24px` crisp icons in desktop sidebars).
 

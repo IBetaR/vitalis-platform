@@ -326,6 +326,16 @@
     "paymentInsurance": "Health Insurance",
     "paymentCorporateAgreement": "Corporate Agreement",
     "paymentDialogTitle": "Payment & Billing · {specialty}",
+    "paymentDialogDescription": "Configure fee amount, settlement currency, payment channel, and ledger settlement status for this clinical record.",
+    "paymentAmountLabel": "Amount",
+    "paymentStatusPaidBadge": "PAID",
+    "paymentStatusPendingBadge": "PENDING",
+    "paymentSummaryTitle": "Ledger Settlement Preview",
+    "paymentMarkAsPaidHint": "Records an immutable paid entry in the practitioner's multi-currency financial ledger.",
+    "paidAlertImpactHeading": "What happens when you settle this payment:",
+    "paidAlertPoint1": "Creates a confirmed PAID transaction in the financial ledger and updates practitioner balances.",
+    "paidAlertPoint2": "Generates traceable accounting entries and audit evidence that cannot be undone.",
+    "paidAlertPoint3": "Synchronizes payment status across clinical records, invoices, and partner billing.",
     "currencyLabel": "Currency",
     "refLabelBinance": "Binance Order / Prepay / TxID",
     "refLabelBankTransfer": "Bank Transfer / Operation Reference",
@@ -1857,6 +1867,24 @@
       "forbiddenSubAnalyses": "Forbidden: only the assigned specialist or executive clinical staff may update analyses",
       "forbiddenPatientIdentity": "Forbidden: insufficient access to patient identity",
       "saveFailed": "Failed to save dental record"
+    }
+  },
+  "DentalQuotes": {
+    "errors": {
+      "unauthorized": "Unauthorized",
+      "forbiddenView": "Forbidden: Insufficient permissions to view dental treatment quotes.",
+      "forbiddenCreate": "Forbidden: You must be assigned to this patient or have dental/executive access to create quotes.",
+      "createFailed": "Failed to create dental treatment quote.",
+      "quoteItemNotFound": "Quote line item not found.",
+      "quoteItemAlreadySettled": "This quote line item has already been settled.",
+      "forbiddenSettle": "Forbidden: Insufficient permissions to settle dental quote items.",
+      "settleFailed": "Failed to settle transaction.",
+      "quoteNotFound": "Quote not found.",
+      "forbiddenPatientOwnOnly": "Forbidden: You can only approve or decline your own quotes.",
+      "onlyProposedAllowed": "Only proposed budgets can be approved or declined.",
+      "patientActionOnlyApproveOrDecline": "Patients can only approve or decline a proposed quote.",
+      "forbiddenUpdateStatus": "Forbidden: Insufficient permissions to update quote status.",
+      "updateStatusFailed": "Failed to update quote status."
     }
   },
   "PractitionerLicenses": {

@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Loader2, ArrowLeft, MailCheck, ShieldCheck } from "lucide-react"
+import { Loader2, ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 
@@ -12,6 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { VitalisIcon } from "@/components/ui/vitalis-icon"
 import { requestPasswordReset } from "@/lib/api/auth"
 import { cn } from "@/lib/utils"
 
@@ -54,8 +55,8 @@ export function ForgotPasswordForm() {
   if (isSubmitted) {
     return (
       <div className="space-y-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-teal-500/10 text-teal-700 dark:text-teal-300">
-          <MailCheck className="h-6 w-6" />
+        <div className="mx-auto flex justify-center">
+          <VitalisIcon name="mailVerified" size="xl" />
         </div>
         <div className="space-y-2">
           <h3 className="text-lg font-semibold tracking-tight">
@@ -86,8 +87,8 @@ export function ForgotPasswordForm() {
       )}
 
       <div className="flex items-start gap-3 rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
-        <p>
+        <VitalisIcon name="governance" size="md" className="mt-0.5" />
+        <p className="leading-relaxed">
           {t("whitelistNotice") ||
             "Access to Vitalis Platform is governed by strict RLS and role-based access control managed by clinical administration."}
         </p>

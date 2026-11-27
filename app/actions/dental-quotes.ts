@@ -7,6 +7,8 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { getTranslations } from "next-intl/server"
+import enMessages from "@/messages/en.json"
 import {
   createDentalQuoteSchema,
   updateDentalQuoteStatusSchema,
@@ -25,6 +27,23 @@ import { calculateBillingWithAdjustments } from "@/lib/financial/billing-adjustm
 import type { DentalTreatmentQuote } from "@/lib/types/dental"
 import type { DentalActionResult } from "@/app/actions/dental-records"
 
+type DentalQuoteErrorKey = keyof typeof enMessages.DentalQuotes.errors
+
+async function getDentalQuotesTranslator(): Promise<
+  (key: `errors.${DentalQuoteErrorKey}`) => string
+> {
+  try {
+    const t = await getTranslations("DentalQuotes")
+    return (key) => t(key)
+  } catch {
+    // Fallback to EN messages when executed in unit tests outside Next.js request scope
+    return (key) => {
+      const errorKey = key.replace("errors.", "") as DentalQuoteErrorKey
+      return enMessages.DentalQuotes.errors[errorKey]
+    }
+  }
+}
+
 function round2(value: number): number {
   return Math.round(value * 100) / 100
 }
@@ -37,6 +56,8 @@ function round2(value: number): number {
 export async function listDentalQuotesByPatientAction(
   patientId: string
 ): Promise<DentalActionResult<DentalTreatmentQuote[]>> {
+  const t = await getDentalQuotesTranslator()
+
   let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
   let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
 
@@ -65,14 +86,16 @@ export async function listDentalQuotesByPatientAction(
     if (!scope.canView) {
       return {
         success: false,
-        error:
-          "Forbidden: Insufficient permissions to view dental treatment quotes.",
+        error: t("errors.forbiddenView"),
       }
     }
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unauthorized",
+      error:
+        err instanceof Error && err.message !== "Unauthorized"
+          ? err.message
+          : t("errors.unauthorized"),
     }
   }
 
@@ -124,6 +147,8 @@ export async function listDentalQuotesByPatientAction(
 export async function createDentalTreatmentQuoteAction(
   input: unknown
 ): Promise<DentalActionResult<DentalTreatmentQuote>> {
+  const t = await getDentalQuotesTranslator()
+
   const parsed = createDentalQuoteSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -157,15 +182,19 @@ export async function createDentalTreatmentQuoteAction(
       if (!assignment) {
         return {
           success: false,
-          error:
-            "Forbidden: You must be assigned to this patient or have dental/executive access to create quotes.",
+          error: t("errors.forbiddenCreate"),
         }
       }
     }
   } catch (err) {
+    const message = err instanceof Error ? err.message : ""
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unauthorized",
+      error: message.startsWith("Forbidden")
+        ? t("errors.forbiddenCreate")
+        : message && message !== "Unauthorized"
+          ? message
+          : t("errors.unauthorized"),
     }
   }
 
@@ -269,7 +298,7 @@ export async function createDentalTreatmentQuoteAction(
   if (qError || !quoteRow) {
     return {
       success: false,
-      error: qError?.message ?? "Failed to create dental treatment quote",
+      error: qError?.message ?? t("errors.createFailed"),
     }
   }
 
@@ -312,6 +341,8 @@ export async function settleQuoteItemAction(
   quoteItemId: string,
   patientId: string
 ): Promise<DentalActionResult<{ transactionId: string }>> {
+  const t = await getDentalQuotesTranslator()
+
   let supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
   let actor: Awaited<ReturnType<typeof requireActiveActor>>["actor"]
 
@@ -322,7 +353,10 @@ export async function settleQuoteItemAction(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unauthorized",
+      error:
+        err instanceof Error && err.message !== "Unauthorized"
+          ? err.message
+          : t("errors.unauthorized"),
     }
   }
 
@@ -333,7 +367,7 @@ export async function settleQuoteItemAction(
     .single()
 
   if (itemError || !item) {
-    return { success: false, error: "Quote line item not found" }
+    return { success: false, error: t("errors.quoteItemNotFound") }
   }
 
   const quote = item.dental_treatment_quotes as {
@@ -348,7 +382,7 @@ export async function settleQuoteItemAction(
   if (item.status === "INVOICED" || item.settled_transaction_id) {
     return {
       success: false,
-      error: "This quote line item has already been settled.",
+      error: t("errors.quoteItemAlreadySettled"),
     }
   }
 
@@ -373,8 +407,7 @@ export async function settleQuoteItemAction(
   if (!billingScope.canCreate && !billingScope.canUpdate) {
     return {
       success: false,
-      error:
-        "Forbidden: Insufficient permissions to settle dental quote items.",
+      error: t("errors.forbiddenSettle"),
     }
   }
 
@@ -420,7 +453,7 @@ export async function settleQuoteItemAction(
   if (txError || !txRow) {
     return {
       success: false,
-      error: txError?.message ?? "Failed to settle transaction",
+      error: txError?.message ?? t("errors.settleFailed"),
     }
   }
 
@@ -466,6 +499,8 @@ export async function settleQuoteItemAction(
 export async function updateDentalQuoteStatusAction(
   input: unknown
 ): Promise<DentalActionResult<{ id: string; status: string }>> {
+  const t = await getDentalQuotesTranslator()
+
   const parsed = updateDentalQuoteStatusSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -485,7 +520,10 @@ export async function updateDentalQuoteStatusAction(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unauthorized",
+      error:
+        err instanceof Error && err.message !== "Unauthorized"
+          ? err.message
+          : t("errors.unauthorized"),
     }
   }
 
@@ -496,7 +534,10 @@ export async function updateDentalQuoteStatusAction(
     .maybeSingle()
 
   if (fetchError || !quote) {
-    return { success: false, error: fetchError?.message ?? "Quote not found." }
+    return {
+      success: false,
+      error: fetchError?.message ?? t("errors.quoteNotFound"),
+    }
   }
 
   const role = String(actor.role ?? "")
@@ -516,19 +557,19 @@ export async function updateDentalQuoteStatusAction(
     if (!ownPatient) {
       return {
         success: false,
-        error: "Forbidden: You can only approve or decline your own quotes.",
+        error: t("errors.forbiddenPatientOwnOnly"),
       }
     }
     if (quote.status !== "PROPOSED") {
       return {
         success: false,
-        error: "Only proposed budgets can be approved or declined.",
+        error: t("errors.onlyProposedAllowed"),
       }
     }
     if (values.status !== "APPROVED" && values.status !== "CANCELLED") {
       return {
         success: false,
-        error: "Patients can only approve or decline a proposed quote.",
+        error: t("errors.patientActionOnlyApproveOrDecline"),
       }
     }
   } else {
@@ -552,7 +593,7 @@ export async function updateDentalQuoteStatusAction(
     if (!scope.canUpdate) {
       return {
         success: false,
-        error: "Forbidden: Insufficient permissions to update quote status.",
+        error: t("errors.forbiddenUpdateStatus"),
       }
     }
   }
@@ -570,7 +611,7 @@ export async function updateDentalQuoteStatusAction(
   if (updateErr || !updated) {
     return {
       success: false,
-      error: updateErr?.message ?? "Failed to update quote status.",
+      error: updateErr?.message ?? t("errors.updateStatusFailed"),
     }
   }
 

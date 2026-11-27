@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server"
 
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form"
 import { AuthRecoverySidePanel } from "@/components/auth/auth-recovery-side-panel"
+import { BrandLogo } from "@/components/layout/brand-logo"
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Auth")
@@ -36,6 +37,10 @@ export default async function ForgotPasswordPage() {
       {/* Form Container */}
       <div className="flex flex-col items-center justify-center p-6 lg:p-10 xl:p-12">
         <div className="w-full max-w-sm space-y-6">
+          <div className="lg:hidden">
+            <BrandLogo size="md" showSubtitle />
+          </div>
+
           <div className="space-y-2 text-left lg:text-center">
             <h1 className="text-2xl font-bold tracking-tight">{heading}</h1>
             <p className="text-xs text-muted-foreground">{subheading}</p>

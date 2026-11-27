@@ -326,6 +326,16 @@
     "paymentInsurance": "Seguro Médico",
     "paymentCorporateAgreement": "Convenio Corporativo",
     "paymentDialogTitle": "Pago y Facturación · {specialty}",
+    "paymentDialogDescription": "Configura el monto, la moneda, el medio de pago y el estado de liquidación contable para este registro clínico.",
+    "paymentAmountLabel": "Monto",
+    "paymentStatusPaidBadge": "PAGADO",
+    "paymentStatusPendingBadge": "PENDIENTE",
+    "paymentSummaryTitle": "Vista Previa de Liquidación",
+    "paymentMarkAsPaidHint": "Registra un asiento pagado inmutable en el libro financiero multimoneda del especialista.",
+    "paidAlertImpactHeading": "Qué sucede al liquidar este pago:",
+    "paidAlertPoint1": "Registra una transacción PAGADA confirmada en el libro financiero y actualiza los saldos del especialista.",
+    "paidAlertPoint2": "Genera asientos contables trazables y evidencia de auditoría que no pueden deshacerse.",
+    "paidAlertPoint3": "Sincroniza el estado de pago en historiales clínicos, facturas y facturación por convenio.",
     "currencyLabel": "Moneda",
     "refLabelBinance": "Orden / Prepago / TxID de Binance",
     "refLabelBankTransfer": "Referencia de Transferencia Bancaria / Operación",
@@ -1857,6 +1867,24 @@
       "forbiddenSubAnalyses": "Acceso denegado: solo el especialista asignado o el personal clínico ejecutivo pueden actualizar los análisis",
       "forbiddenPatientIdentity": "Acceso denegado: permisos insuficientes para ver la identidad del paciente",
       "saveFailed": "No se pudo guardar el expediente odontológico"
+    }
+  },
+  "DentalQuotes": {
+    "errors": {
+      "unauthorized": "No autorizado",
+      "forbiddenView": "Acceso denegado: permisos insuficientes para ver los presupuestos odontológicos.",
+      "forbiddenCreate": "Acceso denegado: debes estar asignado a este paciente o contar con permisos odontológicos/ejecutivos para crear presupuestos.",
+      "createFailed": "No se pudo crear el presupuesto odontológico.",
+      "quoteItemNotFound": "No se encontró el ítem del presupuesto.",
+      "quoteItemAlreadySettled": "Este ítem del presupuesto ya fue liquidado.",
+      "forbiddenSettle": "Acceso denegado: permisos insuficientes para liquidar ítems de presupuestos odontológicos.",
+      "settleFailed": "No se pudo liquidar la transacción.",
+      "quoteNotFound": "No se encontró el presupuesto.",
+      "forbiddenPatientOwnOnly": "Acceso denegado: solo puedes aprobar o rechazar tus propios presupuestos.",
+      "onlyProposedAllowed": "Solo se pueden aprobar o rechazar presupuestos en estado propuesto.",
+      "patientActionOnlyApproveOrDecline": "Los pacientes solo pueden aprobar o rechazar un presupuesto propuesto.",
+      "forbiddenUpdateStatus": "Acceso denegado: permisos insuficientes para actualizar el estado del presupuesto.",
+      "updateStatusFailed": "No se pudo actualizar el estado del presupuesto."
     }
   },
   "PractitionerLicenses": {

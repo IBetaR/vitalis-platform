@@ -4,23 +4,23 @@
  * vertical spacing, subtle grid aesthetic, and localized brand & governance highlights.
  */
 
-import { Users, ShieldCheck, FileCheck, type LucideIcon } from "lucide-react"
 import { getTranslations } from "next-intl/server"
 
 import { BrandLogo } from "@/components/layout/brand-logo"
+import { VitalisIcon, type VitalisIconName } from "@/components/ui/vitalis-icon"
 import { cn } from "@/lib/utils"
 import { APP_VERSION } from "@/lib/config/version"
 import { ClientRegionBadge } from "../dashboard/client-region-badge"
 
 interface Highlight {
   key: "patientManagement" | "calendarSync" | "clinicalReports"
-  icon: LucideIcon
+  iconName: VitalisIconName
 }
 
 const HIGHLIGHTS: Highlight[] = [
-  { key: "patientManagement", icon: Users },
-  { key: "calendarSync", icon: ShieldCheck },
-  { key: "clinicalReports", icon: FileCheck },
+  { key: "patientManagement", iconName: "patients" },
+  { key: "calendarSync", iconName: "governance" },
+  { key: "clinicalReports", iconName: "records" },
 ]
 
 const DELAY_CLASSES = [
@@ -68,33 +68,30 @@ export async function AuthSidePanel() {
         </div>
 
         <ul className="mt-8 max-w-md space-y-4 lg:max-w-lg xl:mt-10 xl:max-w-xl">
-          {HIGHLIGHTS.map((h, index) => {
-            const Icon = h.icon
-            return (
-              <li
-                key={h.key}
-                className={cn(
-                  "auth-highlight-item flex items-start gap-3",
-                  DELAY_CLASSES[index]
-                )}
+          {HIGHLIGHTS.map((h, index) => (
+            <li
+              key={h.key}
+              className={cn(
+                "auth-highlight-item flex items-start gap-3.5",
+                DELAY_CLASSES[index]
+              )}
+            >
+              <div
+                className="auth-icon-breathe mt-0.5 shrink-0"
+                style={{ animationDelay: `${index * 400}ms` }}
               >
-                <div
-                  className="auth-icon-breathe mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300"
-                  style={{ animationDelay: `${index * 400}ms` }}
-                >
-                  <Icon className="h-4 w-4" aria-hidden />
+                <VitalisIcon name={h.iconName} size="lg" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="text-sm leading-tight font-medium">
+                  {t(`highlights.${h.key}.title`)}
                 </div>
-                <div className="space-y-0.5">
-                  <div className="text-sm leading-tight font-medium">
-                    {t(`highlights.${h.key}.title`)}
-                  </div>
-                  <div className="text-xs leading-snug text-muted-foreground">
-                    {t(`highlights.${h.key}.description`)}
-                  </div>
+                <div className="text-xs leading-snug text-muted-foreground">
+                  {t(`highlights.${h.key}.description`)}
                 </div>
-              </li>
-            )
-          })}
+              </div>
+            </li>
+          ))}
         </ul>
       </div>
 
