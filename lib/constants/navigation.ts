@@ -14,6 +14,7 @@ import type { VitalisIconName } from "@/components/ui/vitalis-icon"
 
 export type NavTitleKey =
   | "dashboard"
+  | "notifications"
   | "consulting"
   | "patients"
   | "appointments"
@@ -73,6 +74,27 @@ export const NAV_SECTIONS: NavSection[] = [
         titleKey: "dashboard",
         href: "/dashboard",
         iconName: "dashboard",
+        activeClass:
+          "border-teal-500/30 bg-teal-500/12 text-teal-800 dark:text-teal-200",
+        roles: [
+          "SYSTEM_ADMIN",
+          "CLINICAL_DIRECTOR",
+          "FINANCE_ADMIN",
+          "PSYCHOLOGIST",
+          "PHYSICIAN",
+          "DENTIST",
+          "ORTHODONTIST",
+          "ODONTOLOGIST",
+          "CLINICAL_ASSISTANT",
+          "AUDITOR",
+          "CLIENT_VIEWER",
+          "PATIENT",
+        ],
+      },
+      {
+        titleKey: "notifications",
+        href: "/dashboard/notifications",
+        iconName: "notifications",
         activeClass:
           "border-teal-500/30 bg-teal-500/12 text-teal-800 dark:text-teal-200",
         roles: [
@@ -152,7 +174,7 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         titleKey: "questionnaires",
         href: "/dashboard/questionnaires",
-        iconName: "activity",
+        iconName: "questionnaires",
         activeClass:
           "border-amber-500/30 bg-amber-500/12 text-amber-800 dark:text-amber-200",
         roles: [
@@ -314,10 +336,11 @@ export function canViewNavItem(
     .trim()
     .toUpperCase()
 
-  // PATIENT and CLIENT_VIEWER access only their scoped portal, appointments, own invoices, and account settings
+  // PATIENT and CLIENT_VIEWER access only their scoped portal, notifications, appointments, own invoices, and account settings
   if (normalizedRole === "PATIENT" || normalizedRole === "CLIENT_VIEWER") {
     return (
       item.titleKey === "dashboard" ||
+      item.titleKey === "notifications" ||
       item.titleKey === "appointments" ||
       item.titleKey === "invoices" ||
       item.titleKey === "settings"

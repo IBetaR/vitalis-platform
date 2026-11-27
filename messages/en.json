@@ -61,7 +61,8 @@
     "sectionsNavAria": "Patient portal sections",
     "actions": {
       "openAppointmentsPage": "Full Schedule",
-      "openInvoicesPage": "All Invoices"
+      "openInvoicesPage": "All Invoices",
+      "openNotificationsPage": "Notifications"
     },
     "kpis": {
       "appointmentsLabel": "Appointments",
@@ -1315,6 +1316,7 @@
   },
   "Navigation": {
     "dashboard": "Dashboard",
+    "notifications": "Notifications",
     "consulting": "Consulting",
     "patients": "Patients",
     "appointments": "Appointments",

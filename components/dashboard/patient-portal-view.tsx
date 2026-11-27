@@ -46,6 +46,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { VitalisIcon } from "@/components/ui/vitalis-icon"
 import type { PatientPortalData } from "@/lib/api/patient-portal-server"
 import type { User } from "@/lib/types/user"
 
@@ -297,6 +298,18 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
               <Link href="/dashboard/invoices">
                 <FileText className="h-3.5 w-3.5" aria-hidden />
                 <span>{t("actions.openInvoicesPage")}</span>
+                <ArrowUpRight className="h-3 w-3 opacity-70" aria-hidden />
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-lg border-primary/30 bg-background/80 text-xs font-medium text-primary hover:bg-primary/10"
+            >
+              <Link href="/dashboard/notifications">
+                <VitalisIcon name="notifications" size="xs" />
+                <span>{t("actions.openNotificationsPage")}</span>
                 <ArrowUpRight className="h-3 w-3 opacity-70" aria-hidden />
               </Link>
             </Button>

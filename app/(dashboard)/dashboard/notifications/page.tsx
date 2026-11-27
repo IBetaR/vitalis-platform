@@ -40,7 +40,7 @@ export default async function DashboardNotificationsPage() {
   return (
     <div className="mx-auto max-w-8xl space-y-6">
       <div className="flex items-center gap-3.5">
-        <VitalisIcon name="activity" size="lg" className="h-10 w-10 shrink-0" />
+        <VitalisIcon name="notifications" size="lg" className="h-10 w-10 shrink-0" />
         <div className="space-y-0.5">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {t("pageTitle")}

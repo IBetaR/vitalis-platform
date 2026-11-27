@@ -61,7 +61,8 @@
     "sectionsNavAria": "Secciones del portal del paciente",
     "actions": {
       "openAppointmentsPage": "Agenda Completa",
-      "openInvoicesPage": "Todas las Facturas"
+      "openInvoicesPage": "Todas las Facturas",
+      "openNotificationsPage": "Notificaciones"
     },
     "kpis": {
       "appointmentsLabel": "Turnos",
@@ -1315,6 +1316,7 @@
   },
   "Navigation": {
     "dashboard": "Panel Principal",
+    "notifications": "Notificaciones",
     "consulting": "Consulta Clínica",
     "patients": "Pacientes",
     "appointments": "Citas",

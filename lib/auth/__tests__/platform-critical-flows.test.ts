@@ -673,7 +673,7 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
   })
 
   describe("7. Patient Portal Navigation & Scoped Invoices Ledger", () => {
-    it("exposes only dashboard, appointments, and invoices in sidebar navigation for PATIENT and CLIENT_VIEWER", () => {
+    it("exposes only dashboard, notifications, appointments, invoices, and settings in sidebar navigation for PATIENT and CLIENT_VIEWER", () => {
       const allNavItems = NAV_SECTIONS.flatMap((section) => section.items)
 
       for (const role of ["PATIENT", "CLIENT_VIEWER"] as const) {
@@ -689,6 +689,7 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
 
         expect(visibleKeys).toEqual([
           "dashboard",
+          "notifications",
           "appointments",
           "invoices",
           "settings",
