@@ -1007,6 +1007,7 @@
     "netCollectibleLabel": "Net Collectible",
     "nonMonetaryDonationBadge": "Non-Monetary ($0)",
     "insufficientStockBadge": "Exceeds stock ({available} left)",
+    "stockCountInline": "stock {count}",
     "sessionSavedWithStockWarning": "Session saved, but stock was insufficient for: {items}.",
     "colDescription": "Description",
     "colQty": "Qty",
