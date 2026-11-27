@@ -129,6 +129,26 @@ export const VITALIS_ICONS = {
     label: "Verified Recovery Email",
     accent: "sky",
   },
+  notifications: {
+    src: "/icons/module-notifications.svg",
+    label: "Zero-PHI Real-Time Notifications",
+    accent: "teal",
+  },
+  questionnaires: {
+    src: "/icons/module-questionnaires.svg",
+    label: "Questionnaires, CSAT & FAQ Triage",
+    accent: "amber",
+  },
+  loyalty: {
+    src: "/icons/module-loyalty.svg",
+    label: "Patient Care Tiers & Vouchers",
+    accent: "emerald",
+  },
+  saasPlans: {
+    src: "/icons/module-saas-plans.svg",
+    label: "Multi-Professional SaaS Plans",
+    accent: "indigo",
+  },
 } as const
 
 export type VitalisIconName = keyof typeof VITALIS_ICONS

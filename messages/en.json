@@ -396,10 +396,18 @@
   "SiteHeader": {
     "signIn": "Sign In",
     "getStarted": "Clinical Access",
-    "exploreFeatures": "Capabilities"
+    "exploreFeatures": "Capabilities",
+    "nav": {
+      "ariaLabel": "Primary navigation",
+      "capabilities": "Capabilities",
+      "specialties": "Specialties",
+      "security": "Security & Privacy",
+      "financials": "Financials",
+      "plans": "SaaS Plans"
+    }
   },
   "SiteFooter": {
-    "tagline": "Multi-specialty clinical management, psychology, and comprehensive health platform built with privacy by design and institutional governance.",
+    "tagline": "Multi-professional clinical SaaS platform for independent specialists, multi-specialty clinics, and institutional health networks—built with privacy by design.",
     "developedBy": "Developed by"
   },
   "Dashboard": {
@@ -1322,128 +1330,221 @@
     "settings": "Settings"
   },
   "Landing": {
-    "badge": "Clinical Governance, Ethics, Privacy by Design & Financial Traceability",
-    "headline": "Multi-specialty clinical management, dynamic clinic inventory, and governed billing for teams, institutions, and patients",
-    "subheadline": "Coordinate odontological, orthodontic, psychological, and medical care with interactive charting, specialty-scoped stock & 3D scanner costing, SHA-256 informed consents, multi-currency settlements, and a self-service patient portal.",
-    "ctaPrimary": "Enter Platform",
-    "ctaSecondary": "Explore Capabilities",
+    "badge": "Multi-Professional Clinical SaaS · Privacy by Design & Zero-PHI Governance",
+    "headline": "One governed clinical SaaS for independent specialists, multi-specialty clinics, and health networks",
+    "subheadline": "Run odontology, orthodontics, psychology, and medical practices in isolated workspaces—complete with interactive charting, specialty inventory & 3D scanner costing, SHA-256 consents, Zero-PHI notifications, automated post-visit CSAT loyalty vouchers, and 6-currency ledgers.",
+    "ctaPrimary": "Explore Role Workspaces",
+    "ctaSecondary": "View SaaS Plans",
     "trust": {
-      "multiSpecialty": "Multi-Specialty Care Teams",
-      "inventoryCosting": "Live Stock & 3D Scanner Costing",
-      "consentsSha256": "SHA-256 Digital E-Consents",
-      "securityRls": "Row-Level Security & AES-256"
+      "multiSpecialty": "Multi-Professional SaaS Isolation",
+      "zeroPhiNotifications": "Zero-PHI Real-Time Alerts & CSAT",
+      "consentsSha256": "SHA-256 Consents & AES-256 Notes",
+      "securityRls": "PostgreSQL RLS & 12-Role RBAC"
+    },
+    "security": {
+      "badge": "Clinical Privacy, Encryption & Zero-PHI Architecture",
+      "sectionTitle": "Built for Strict Clinical Confidentiality and Verifiable Governance",
+      "sectionSubtitle": "Health professionals and patients share one platform without ever leaking clinical data across disciplines, notification channels, or billing offices.",
+      "isolation": {
+        "title": "PostgreSQL RLS & 12-Role RBAC",
+        "description": "Every database query is enforced by Row-Level Security. Dentists, psychologists, finance admins, and patients only see records within their explicit care assignment and discipline.",
+        "tag": "Database-Level Isolation"
+      },
+      "encryption": {
+        "title": "AES-256-GCM Clinical Encryption",
+        "description": "Sensitive psychotherapy notes, clinical diagnostics, and private histories are encrypted at the field level before persistence, protecting confidentiality even at rest.",
+        "tag": "Field-Level AES-256"
+      },
+      "zeroPhi": {
+        "title": "Zero-PHI Notification Allowlists",
+        "description": "Real-time bells and external outbox payloads (Email, Web Push, WhatsApp) pass strict allowlist validation—zero diagnoses, notes, or clinical data ever leave the vault.",
+        "tag": "Zero-PHI Dispatch Engine"
+      },
+      "auditConsents": {
+        "title": "SHA-256 Consents & Immutable Audit",
+        "description": "Two-party informed consents are sealed with cryptographic SHA-256 hashes, legal guardian verification, revocation trails, verified practitioner licenses, and IP-tracked audit logs.",
+        "tag": "Cryptographic Traceability"
+      },
+      "guarantees": {
+        "eyebrow": "Defense-in-Depth Compliance",
+        "title": "How Vitalis protects every professional and patient session",
+        "g1": "Clinical notes remain strictly decoupled from financial ledgers and billing clerks",
+        "g2": "Server-verified Supabase SSR authentication with PKCE OAuth and active-profile guards",
+        "g3": "Verified practitioner licenses (F.P.V., dental, medical) linked to every signed report",
+        "g4": "Every consent, invoice, stock delta, and cancellation is logged in an immutable audit trail"
+      }
+    },
+    "saasPlans": {
+      "badge": "Multi-Professional SaaS Deployment Models",
+      "sectionTitle": "Tailored SaaS Workspaces for Every Clinical Stage",
+      "sectionSubtitle": "Start as an independent specialist or onboard a multi-specialty clinic and corporate health network—all powered by the same audited, privacy-first engine.",
+      "solo": {
+        "badge": "Independent",
+        "title": "Solo Practitioner",
+        "audience": "For independent odontologists, orthodontists, psychologists, or physicians seeking a turnkey digital practice.",
+        "deploymentMode": "1 Specialist · Full Clinical & Portal Suite",
+        "deploymentHint": "Launch in minutes with specialty-scoped tools and zero IT overhead.",
+        "f1": "Specialty workspace (FDI odontogram & orthodontics, or AES-256 psychology vault)",
+        "f2": "Overlap-protected scheduling with automatic 0.00 cancelled balance sync",
+        "f3": "Self-service Patient Portal with SHA-256 digital informed consents",
+        "f4": "Zero-PHI real-time notifications & post-visit Thank-You CSAT invitations",
+        "f5": "Multi-currency invoicing (USD, USDT, USDC, ARS, VES, COP) & loyalty vouchers",
+        "cta": "Preview Specialist Workspace"
+      },
+      "clinic": {
+        "badge": "Most Popular",
+        "title": "Multi-Specialty Clinic & Team",
+        "audience": "For group practices, dental/orthodontic centers, and multidisciplinary clinics sharing rooms, staff, and patients.",
+        "deploymentMode": "Unlimited Specialties · Strict Cross-Discipline RLS",
+        "deploymentHint": "Isolated dental, psychology, and finance views inside one unified clinic.",
+        "f1": "Multi-practitioner scheduling, chair linkage & role-scoped team permissions",
+        "f2": "Specialty-scoped inventory, consumables, delta stock & 3D scanner amortization",
+        "f3": "Universal Questionnaire & FAQ Triage Center with automated Care Tier vouchers",
+        "f4": "Decoupled FINANCE_ADMIN ledger, practitioner settlements & referral discounts",
+        "f5": "Clinical Director & Executive dashboards with live analytics and audit logs",
+        "cta": "Explore Clinic Architecture"
+      },
+      "institutional": {
+        "badge": "Enterprise & B2B",
+        "title": "Health Networks & Corporate Partners",
+        "audience": "For hospitals, corporate wellness agreements, insurers, and multi-site institutions requiring audited B2B governance.",
+        "deploymentMode": "Multi-Site · B2B Agreements & Batch Invoicing",
+        "deploymentHint": "Dedicated institutional oversight, affiliation codes, and compliance exports.",
+        "f1": "Corporate partner directory, affiliation codes & automatic partner/patient copay splits",
+        "f2": "Atomic monthly B2B batch invoicing & $0 pro-bono / social-care donation tracking",
+        "f3": "Dedicated AUDITOR and CLIENT_VIEWER roles with strict read-only governance",
+        "f4": "Verified credential registry across all sites & extensible Zero-PHI notification webhooks",
+        "f5": "Custom multi-currency settlements, SLA onboarding & institutional compliance reporting",
+        "cta": "Request Institutional Access"
+      }
     },
     "financial": {
-      "badge": "Decoupled Financial & Ledger Governance",
-      "sectionTitle": "Multi-Currency Billing, Discounts, Vouchers & Ledger Settlement",
-      "sectionSubtitle": "Keep clinical documentation separated from financial operations with 6-currency settlements, referral/family/courtesy vouchers, $0 pro-bono donation invoices, and role-governed B2B partner billing.",
+      "badge": "Decoupled Financial, Inventory & Loyalty Governance",
+      "sectionTitle": "Multi-Currency Billing, Loyalty Vouchers, Dynamic Stock & Clean Ledgers",
+      "sectionSubtitle": "Keep clinical records separate from financial operations with 6-currency settlements, automatic loyalty reward vouchers, $0 pro-bono donations, 0.00 cancelled appointment guards, and B2B partner batch invoicing.",
       "multiCurrency": {
         "title": "6-Currency Pricing & Ledgers",
         "description": "Configure session fees, treatment budgets, and invoices across USD, USDT, USDC, ARS, VES, and COP with full currency traceability.",
         "tag": "6 Currencies Supported"
       },
       "referenceTracking": {
-        "title": "Discounts, Vouchers & Pro-Bono",
-        "description": "Apply referral, family group, friends, courtesy vouchers, or $0 non-monetary donation waivers—automatically itemized with codes on final invoices.",
-        "tag": "Full Invoice Detail"
+        "title": "Loyalty Vouchers, Discounts & Pro-Bono",
+        "description": "Reward completed post-visit questionnaires with automatic Care Tier vouchers, plus referral/family discounts and $0 non-monetary donation invoices.",
+        "tag": "Auto-Vouchers & Itemized"
       },
       "partnerBilling": {
-        "title": "Clinic Costs & Partner Billing",
-        "description": "Track material & 3D scanner consumption per session, split partner coverage vs. patient copay, and consolidate institutional B2B invoicing.",
-        "tag": "B2B & Practice Ops"
+        "title": "Inventory Costing & 0.00 Cancel Guard",
+        "description": "Track consumables and 3D scanner amortization per visit while cancelled appointments automatically zero out to 0.00 so balances stay accurate.",
+        "tag": "Zero-Leakage Ops"
       },
       "ledgerSettlement": {
-        "title": "Controlled Ledger & References",
-        "description": "Settle Cash, Bank Transfer, Binance Pay, Insurance, or Corporate Agreements with external tx references, FINANCE_ADMIN RBAC, and idempotent ledgers.",
+        "title": "Controlled Ledger & B2B Settlement",
+        "description": "Settle Cash, Bank Transfer, Binance Pay, Insurance, or Corporate Agreements with external references, FINANCE_ADMIN RBAC, and atomic B2B batch invoicing.",
         "tag": "Audit & API Ready"
       },
       "flow": {
         "title": "How Clinical-to-Financial Settlement Flows",
-        "subtitle": "Clinical notes stay focused on care while inventory, discounts, and multi-currency ledgers stay synchronized automatically.",
+        "subtitle": "Clinical notes stay focused on care while inventory, loyalty vouchers, cancelled balances, and multi-currency ledgers synchronize automatically.",
         "step1Title": "1. Clinical Session, Stock & Budget",
-        "step1Desc": "Document odontogram procedures or psychology sessions, auto-deduct specialty consumables, and apply partner coverage or vouchers.",
-        "step2Title": "2. Payment Method & External Reference",
-        "step2Desc": "Select Cash, Bank Transfer, Binance Pay, Insurance, Corporate Agreement, or Pro-Bono Donation and attach external references when applicable.",
-        "step3Title": "3. Auto-Invoice & Portal Delivery",
-        "step3Desc": "Confirm settlement to update practitioner ledgers and publish the itemized fiscal or $0 non-monetary invoice directly to the Patient Portal."
+        "step1Desc": "Document odontogram procedures or psychology sessions, auto-deduct specialty consumables, and apply partner coverage or earned loyalty vouchers.",
+        "step2Title": "2. Payment Method & Cancellation Guard",
+        "step2Desc": "Settle via Cash, Bank Transfer, Binance Pay, Insurance, Corporate Agreement, or Pro-Bono Donation—while any cancelled visit locks cleanly at 0.00.",
+        "step3Title": "3. Auto-Invoice, CSAT & Care Rewards",
+        "step3Desc": "Confirm settlement to publish the itemized invoice to the Patient Portal and trigger a Zero-PHI thank-you questionnaire that unlocks future vouchers."
       }
     },
     "features": {
-      "sectionTitle": "Clinical, Inventory, Financial & Governance Capabilities",
-      "sectionSubtitle": "Built for multi-specialty clinics, odontologists, orthodontists, psychologists, finance & partner admins, and patients requiring transparency and privacy.",
+      "badge": "All-in-One Clinical SaaS Suite",
+      "sectionTitle": "Clinical, Engagement, Inventory & Governance Capabilities",
+      "sectionSubtitle": "Purpose-built modules for solo professionals, multi-specialty clinics, finance/partner teams, and patients demanding clarity and privacy.",
       "patientManagement": {
-        "title": "Self-Service Patient Portal",
-        "description": "Patients confirm or cancel appointments, approve treatment budgets, sign SHA-256 consents, and inspect itemized invoices from their own scoped portal."
+        "badge": "Portal",
+        "title": "Self-Service Patient & Guardian Portal",
+        "description": "Patients confirm or cancel appointments, approve treatment budgets, sign SHA-256 consents, track Care Tiers, and inspect itemized invoices."
       },
       "calendarSync": {
-        "title": "Overlap-Protected Scheduling",
-        "description": "Coordinate in-person and remote appointments with cross-practitioner overlap guards, real-time status tracking, and practice chair linkage."
+        "badge": "Scheduling",
+        "title": "Overlap-Free Agenda & 0.00 Cancel Sync",
+        "description": "Coordinate in-person and remote sessions with overlap guards, confirmation alerts, and automatic 0.00 financial exclusion when cancelled."
       },
       "dentalOdontogram": {
-        "title": "Dental & Orthodontic Suite",
-        "description": "Interactive FDI odontogram, orthodontic analyses, session-to-appointment billing sync, and transparent patient treatment budgets."
+        "badge": "Dental",
+        "title": "Odontology & Orthodontics Suite",
+        "description": "Interactive FDI odontogram, longitudinal session comparator, orthodontic cephalometrics (Ricketts, McNamara, VTO), and live budget sync."
       },
       "clinicInventory": {
+        "badge": "Operations",
         "title": "Clinic Inventory & 3D Scanner Costing",
-        "description": "Specialty-scoped consumables, brackets, composites, and amortized 3D scanner/software fees with automatic delta stock control and supplier price history."
+        "description": "Specialty-scoped consumables, brackets, composites, and amortized 3D scanner/software fees with delta stock control and supplier price history."
+      },
+      "adultPsychotherapy": {
+        "badge": "Psychology",
+        "title": "Psychology & Neurodevelopment Vault",
+        "description": "Isolated mental health workspace with AES-256-GCM encrypted notes, traceable F.P.V. clinical reports, and discipline-exclusive protocols."
       },
       "digitalConsents": {
+        "badge": "Legal",
         "title": "Two-Party SHA-256 E-Consents",
         "description": "Legally auditable informed consents with patient or legal guardian signing, revocation trails, and cryptographic SHA-256 integrity seals."
       },
-      "adultPsychotherapy": {
-        "title": "Psychology, Neurodevelopment & Reports",
-        "description": "Versatile, isolated mental health workspace with AES-256 encrypted notes, structured F.P.V. clinical reports, and psychometric consumables."
+      "zeroPhiNotifications": {
+        "badge": "Zero-PHI",
+        "title": "Real-Time Zero-PHI Notifications",
+        "description": "Live in-app notification bell and transactional outbox (Email, Web Push, Calendar, WhatsApp ready) governed by strict Zero-PHI payload allowlists."
       },
-      "corporateHr": {
-        "title": "B2B Partners, Discounts & Pro-Bono",
-        "description": "Corporate affiliations, insurance copay splits, referral/family/friends discounts, courtesy vouchers, and $0 non-monetary care documentation."
-      },
-      "securityPrivacy": {
-        "title": "Security, Encryption, RLS & Auditing",
-        "description": "AES-256-GCM field encryption, PostgreSQL Row-Level Security (RLS), verified practitioner licenses, granular RBAC, and IP-tracked audit logs."
+      "questionnairesLoyalty": {
+        "badge": "Retention",
+        "title": "Post-Visit CSAT, FAQ Triage & Loyalty",
+        "description": "Automatic post-appointment thank-you questionnaires and guided FAQ triage that rank engagement into SILVER, GOLD, and PRIORITY_CARE vouchers."
       }
     },
     "highlights": {
-      "sectionTitle": "Specialized Clinical & Practice Fronts",
-      "sectionSubtitle": "Strict specialty isolation, dynamic clinic operations, traceable legal documentation, and flexible multi-currency governance.",
+      "badge": "Multi-Specialty Depth",
+      "sectionTitle": "Specialized Workspaces Across Clinical & Operational Fronts",
+      "sectionSubtitle": "Every profession gets native clinical workflows inside strict specialty isolation—without forcing clinics to stitch together disconnected apps.",
       "clinical": {
         "title": "Odontology, Orthodontics & Digital Dentistry",
-        "description": "End-to-end dental charting, proposed treatment budgets, and automatic consumable & 3D scanner allocation.",
-        "p1": "Interactive FDI odontogram synchronized with appointment fees and clinic stock",
-        "p2": "Proposed treatment quotes with partner coverage splits and online patient approval"
+        "description": "End-to-end dental charting, cephalometric workups, proposed treatment budgets, and automatic consumable & 3D scanner allocation.",
+        "p1": "Interactive FDI odontogram and longitudinal comparator synced to session fees",
+        "p2": "Proposed treatment budgets with B2B partner coverage splits and online approval",
+        "p3": "Automatic deduction of composites, brackets, and amortized 3D scanner costs"
       },
       "psychotherapy": {
         "title": "Psychology, Neurodevelopment & Clinical Reports",
-        "description": "Privacy-first mental health and educational care isolated strictly by specialty and active care team assignment.",
-        "p1": "AES-256 encrypted clinical notes, longitudinal follow-ups, and traceable F.P.V. reports",
-        "p2": "Specialty-scoped psychometric protocols, telehealth tools, and confidential family guidance"
+        "description": "Privacy-first mental health and educational care isolated strictly by specialty and active practitioner assignment.",
+        "p1": "AES-256-GCM encrypted clinical notes, longitudinal follow-ups, and signed F.P.V. reports",
+        "p2": "Specialty-scoped psychometric protocols, telepsychology, and confidential family guidance",
+        "p3": "Zero cross-discipline visibility enforced at the PostgreSQL Row-Level Security layer"
       },
       "organizational": {
-        "title": "Practices, Inventory & Billing Benefits",
-        "description": "Manage multi-clinic locations, linked specialists, real-time stock movements, and transparent pricing adjustments.",
-        "p1": "Dynamic suggested pricing driven by supplier updates, stock thresholds, and scanner amortization",
-        "p2": "Referral, family/friends codes, courtesy vouchers, and $0 pro-bono donations reflected on every invoice"
+        "title": "Clinic Operations, Inventory & Multi-Currency Billing",
+        "description": "Manage multi-site practices, linked specialists, real-time stock deltas, and clean financial ledgers across 6 currencies.",
+        "p1": "Dynamic suggested pricing driven by supplier updates, stock alerts, and scanner usage",
+        "p2": "Cancelled appointments automatically set to 0.00 so pending balances never drift",
+        "p3": "Consolidated B2B partner invoicing, external payment references, and $0 pro-bono records"
       },
       "social": {
-        "title": "Patient Portal, E-Consents & B2B Partners",
-        "description": "Empower patients and corporate partners with transparent self-service, digital legal seals, and governed multi-currency billing.",
-        "p1": "Two-party SHA-256 informed consents with patient or legal guardian verification and audit trails",
-        "p2": "Partner affiliation codes, consolidated institutional invoices, and 6-currency ledger reconciliation"
+        "title": "Patient Engagement, Questionnaires & Loyalty Care Tiers",
+        "description": "Turn completed visits into lasting clinical trust through transparent self-service, guided feedback, and automatic care rewards.",
+        "p1": "Automatic Zero-PHI Thank-You alert inviting patients to complete post-visit CSAT surveys",
+        "p2": "Guided FAQ triage and intake questionnaires routed straight to your clinical inbox",
+        "p3": "Loyalty engine ranking completed feedback into SILVER, GOLD & PRIORITY_CARE vouchers"
       }
     },
     "services": {
-      "title": "How Vitalis Platform Scales",
-      "subtitle": "A governed end-to-end lifecycle for clinics, specialists, finance/partner teams, and patients.",
-      "step1Title": "Intake, Practices & Credentials",
-      "step1Desc": "Link practices and verified specialists, register patients or B2B partners, and auto-connect patient portal accounts.",
-      "step2Title": "Overlap-Free Scheduling & Care",
-      "step2Desc": "Book appointments across specialties, chart odontograms or encrypted psychology sessions, and deduct consumables automatically.",
-      "step3Title": "Consents, Budgets & Adjustments",
-      "step3Desc": "Seal SHA-256 informed consents, approve treatment quotes, and apply partner coverage, vouchers, or pro-bono waivers.",
-      "step4Title": "Multi-Currency Invoices & Audit",
-      "step4Desc": "Settle across 6 currencies with auto-generated itemized invoices, RLS data isolation, and immutable security audit logs.",
-      "ctaAccess": "Access Clinical Portal"
+      "badge": "End-to-End SaaS Lifecycle",
+      "title": "From Practice Onboarding to Loyal Returning Patients",
+      "subtitle": "A governed clinical and retention loop designed for solo specialists, multidisciplinary teams, and health institutions.",
+      "step1Title": "Onboard Practice & Isolated Roles",
+      "step1Desc": "Activate solo or multi-specialty workspaces, verify practitioner credentials, register B2B partners, and auto-link patient portal accounts.",
+      "step2Title": "Schedule, Chart & Sync Inventory",
+      "step2Desc": "Book overlap-free appointments, chart odontograms or AES-256 psychology sessions, and deduct consumables automatically—with 0.00 cancel guards.",
+      "step3Title": "Seal SHA-256 Consents & Settle",
+      "step3Desc": "Capture legally sealed informed consents, approve treatment budgets, and settle across 6 currencies with itemized portal invoices.",
+      "step4Title": "Thank-You CSAT & Auto-Vouchers",
+      "step4Desc": "Completed visits trigger Zero-PHI thank-you questionnaires that reward engaged patients with Care Tiers, priority perks, and automatic discount vouchers.",
+      "ctaAccess": "Explore Role Workspaces",
+      "ctaSignIn": "Sign In to Clinic"
     }
   },
   "LanguageSwitcher": {

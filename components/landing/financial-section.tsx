@@ -1,13 +1,15 @@
 /**
  * @file financial-section.tsx
- * @description Dedicated section highlighting multi-currency billing, discounts/vouchers/pro-bono
- * donations, B2B partner settlement, and governed ledger invoicing.
+ * @description Dedicated section highlighting multi-currency billing, loyalty
+ * vouchers & pro-bono donations, dynamic inventory & 0.00 cancelled balance
+ * protection, and governed ledger invoicing.
  */
 
 import { getTranslations } from "next-intl/server"
 import { ShieldCheck, ArrowUpRight } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
+import { VitalisIcon, type VitalisIconName } from "@/components/ui/vitalis-icon"
 import { cn } from "@/lib/utils"
 
 interface FinancialSectionProps {
@@ -16,7 +18,7 @@ interface FinancialSectionProps {
 
 interface FinancialPillarDef {
   key: string
-  iconSrc: string
+  iconName: VitalisIconName
   accentClass: string
   tagColorClass: string
 }
@@ -31,27 +33,27 @@ interface CurrencyBadgeItem {
 const FINANCIAL_PILLARS: FinancialPillarDef[] = [
   {
     key: "multiCurrency",
-    iconSrc: "/icons/module-ledger.svg",
+    iconName: "ledger",
     accentClass: "border-t-2 border-t-indigo-500/70",
     tagColorClass: "text-indigo-700 dark:text-indigo-300",
   },
   {
     key: "referenceTracking",
-    iconSrc: "/icons/module-benefits.svg",
-    accentClass: "border-t-2 border-t-violet-500/70",
-    tagColorClass: "text-violet-700 dark:text-violet-300",
-  },
-  {
-    key: "partnerBilling",
-    iconSrc: "/icons/module-inventory.svg",
+    iconName: "loyalty",
     accentClass: "border-t-2 border-t-emerald-500/70",
     tagColorClass: "text-emerald-700 dark:text-emerald-300",
   },
   {
+    key: "partnerBilling",
+    iconName: "inventory",
+    accentClass: "border-t-2 border-t-violet-500/70",
+    tagColorClass: "text-violet-700 dark:text-violet-300",
+  },
+  {
     key: "ledgerSettlement",
-    iconSrc: "/icons/module-governance.svg",
-    accentClass: "border-t-2 border-t-teal-500/70",
-    tagColorClass: "text-teal-700 dark:text-teal-300",
+    iconName: "governance",
+    accentClass: "border-t-2 border-t-primary/70",
+    tagColorClass: "text-primary",
   },
 ]
 
@@ -70,7 +72,7 @@ function CurrencyIcon({ code }: { code: SupportedCurrencyCode }) {
       return (
         <svg
           viewBox="0 0 24 24"
-          className="h-3.5 w-3.5 shrink-0"
+          className="size-3.5 shrink-0"
           aria-hidden="true"
         >
           <circle cx="12" cy="12" r="11" fill="#26A17B" />
@@ -85,7 +87,7 @@ function CurrencyIcon({ code }: { code: SupportedCurrencyCode }) {
       return (
         <svg
           viewBox="0 0 24 24"
-          className="h-3.5 w-3.5 shrink-0"
+          className="size-3.5 shrink-0"
           aria-hidden="true"
         >
           <circle cx="12" cy="12" r="11" fill="#2775CA" />
@@ -186,14 +188,14 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
     <div
       id="financials"
       aria-labelledby="financial-heading"
-      className={cn("scroll-mt-16 space-y-6 lg:space-y-8", className)}
+      className={cn("scroll-mt-20 space-y-6 lg:space-y-8", className)}
     >
-      <div className="mx-auto max-w-3xl space-y-2 text-center">
+      <div className="mx-auto max-w-3xl space-y-2.5 text-center">
         <Badge
           variant="outline"
           className="gap-1.5 border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300"
         >
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+          <ShieldCheck className="size-3.5" aria-hidden />
           <span>{t("badge")}</span>
         </Badge>
         <h2
@@ -208,7 +210,7 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
       </div>
 
       {/* 4 Financial Pillars */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
         {FINANCIAL_PILLARS.map((item) => (
           <Card
             key={item.key}
@@ -219,14 +221,7 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
           >
             <CardContent className="flex h-full flex-col justify-between p-5">
               <div className="space-y-3">
-                <img
-                  src={item.iconSrc}
-                  alt=""
-                  width={40}
-                  height={40}
-                  aria-hidden="true"
-                  className="h-10 w-10 shrink-0"
-                />
+                <VitalisIcon name={item.iconName} size="lg" />
                 <h3 className="text-base font-bold text-foreground">
                   {t(`${item.key}.title`)}
                 </h3>
@@ -241,7 +236,7 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
                 )}
               >
                 <span>{t(`${item.key}.tag`)}</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                <ArrowUpRight className="size-3.5" aria-hidden />
               </div>
             </CardContent>
           </Card>
@@ -268,7 +263,7 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-lg bg-background px-2.5 py-1 font-mono text-[11px] font-semibold ring-1",
                     curr.kind === "crypto"
-                      ? "text-teal-700 ring-teal-500/30 dark:text-teal-300"
+                      ? "text-primary ring-primary/30"
                       : "text-muted-foreground ring-border"
                   )}
                 >
@@ -284,7 +279,10 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
               <Card key={s.step} className={cn("shadow-none", s.accent)}>
                 <CardContent className="space-y-1.5 p-4">
                   <span
-                    className={cn("font-mono text-xs font-extrabold", s.stepColor)}
+                    className={cn(
+                      "font-mono text-xs font-extrabold",
+                      s.stepColor
+                    )}
                   >
                     {s.step}
                   </span>

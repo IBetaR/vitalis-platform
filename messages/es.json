@@ -396,10 +396,18 @@
   "SiteHeader": {
     "signIn": "Iniciar Sesión",
     "getStarted": "Acceso Clínico",
-    "exploreFeatures": "Capacidades"
+    "exploreFeatures": "Capacidades",
+    "nav": {
+      "ariaLabel": "Navegación principal",
+      "capabilities": "Capacidades",
+      "specialties": "Especialidades",
+      "security": "Seguridad y Privacidad",
+      "financials": "Finanzas",
+      "plans": "Planes SaaS"
+    }
   },
   "SiteFooter": {
-    "tagline": "Plataforma de gestión clínica multi-especialidad, psicología y salud integral construida con privacidad por diseño y gobernanza institucional.",
+    "tagline": "Plataforma SaaS clínica multiprofesional para especialistas independientes, clínicas multiespecialidad y redes institucionales de salud—construida con privacidad por diseño.",
     "developedBy": "Desarrollado por"
   },
   "Dashboard": {
@@ -1322,128 +1330,221 @@
     "settings": "Configuración"
   },
   "Landing": {
-    "badge": "Gobernanza Clínica, Ética, Privacidad por Diseño y Trazabilidad Financiera",
-    "headline": "Gestión clínica multiespecialidad, inventario dinámico de consultorios y facturación gobernada para equipos, instituciones y pacientes",
-    "subheadline": "Coordina atención odontológica, ortodóncica, psicológica y médica con historias clínicas interactivas, control de insumos y escáner 3D por especialidad, consentimientos SHA-256, cobros multimoneda y portal de autogestión para pacientes.",
-    "ctaPrimary": "Ingresar a la Plataforma",
-    "ctaSecondary": "Explorar Capacidades",
+    "badge": "SaaS Clínico Multiprofesional · Privacidad por Diseño y Gobernanza Zero-PHI",
+    "headline": "Una plataforma SaaS clínica gobernada para especialistas independientes, clínicas multiespecialidad y redes de salud",
+    "subheadline": "Gestiona odontología, ortodoncia, psicología y medicina en espacios aislados—con historias clínicas interactivas, control de insumos y escáner 3D, consentimientos SHA-256, notificaciones Zero-PHI, encuestas post-consulta con vouchers de fidelidad automáticos y libros en 6 monedas.",
+    "ctaPrimary": "Explorar Perfiles de Trabajo",
+    "ctaSecondary": "Ver Planes SaaS",
     "trust": {
-      "multiSpecialty": "Equipos Multiespecialidad",
-      "inventoryCosting": "Stock e Insumos + Escáner 3D",
-      "consentsSha256": "Consentimientos SHA-256",
-      "securityRls": "Row-Level Security y AES-256"
+      "multiSpecialty": "Aislamiento SaaS Multiprofesional",
+      "zeroPhiNotifications": "Alertas Zero-PHI en Tiempo Real y CSAT",
+      "consentsSha256": "Consentimientos SHA-256 y Notas AES-256",
+      "securityRls": "Row-Level Security y RBAC de 12 Roles"
+    },
+    "security": {
+      "badge": "Arquitectura de Privacidad Clínica, Cifrado y Zero-PHI",
+      "sectionTitle": "Diseñada para Confidencialidad Clínica Estricta y Gobernanza Verificable",
+      "sectionSubtitle": "Profesionales de la salud y pacientes comparten una sola plataforma sin exponer jamás datos clínicos entre especialidades, canales de notificación u oficinas de facturación.",
+      "isolation": {
+        "title": "PostgreSQL RLS y RBAC de 12 Roles",
+        "description": "Cada consulta se valida mediante Row-Level Security en base de datos. Odontólogos, psicólogos, finanzas y pacientes solo acceden a registros dentro de su asignación clínica explícita.",
+        "tag": "Aislamiento en Base de Datos"
+      },
+      "encryption": {
+        "title": "Cifrado Clínico AES-256-GCM",
+        "description": "Las notas de psicoterapia, diagnósticos clínicos e historiales sensibles se cifran por campo antes de persistirse, protegiendo la confidencialidad incluso en reposo.",
+        "tag": "AES-256 por Campo"
+      },
+      "zeroPhi": {
+        "title": "Notificaciones con Lista Blanca Zero-PHI",
+        "description": "La campana en tiempo real y el outbox externo (Email, Web Push, WhatsApp) validan cargas estrictas sin PHI: jamás salen diagnósticos ni historias por canales externos.",
+        "tag": "Motor de Despacho Zero-PHI"
+      },
+      "auditConsents": {
+        "title": "Consentimientos SHA-256 y Auditoría Inmutable",
+        "description": "Los consentimientos informados bilaterales se sellan criptográficamente con SHA-256, soporte para tutor legal, trazabilidad de revocación, matrículas verificadas y logs con IP.",
+        "tag": "Trazabilidad Criptográfica"
+      },
+      "guarantees": {
+        "eyebrow": "Cumplimiento con Defensa en Profundidad",
+        "title": "Cómo Vitalis protege a cada profesional y paciente en cada sesión",
+        "g1": "Las notas clínicas permanecen desacopladas del libro financiero y del equipo administrativo",
+        "g2": "Autenticación SSR verificada en servidor con OAuth PKCE y validación de perfiles activos",
+        "g3": "Matrículas profesionales verificadas (F.P.V., odontológicas y médicas) vinculadas a cada informe",
+        "g4": "Cada firma, factura, movimiento de stock y cancelación queda registrada en auditoría inmutable"
+      }
+    },
+    "saasPlans": {
+      "badge": "Modelos de Despliegue SaaS Multiprofesional",
+      "sectionTitle": "Espacios SaaS Adaptados a Cada Etapa Clínica",
+      "sectionSubtitle": "Comienza como profesional independiente o incorpora una clínica multiespecialidad y red corporativa de salud sobre el mismo motor auditado y privado.",
+      "solo": {
+        "badge": "Independiente",
+        "title": "Profesional Independiente",
+        "audience": "Para odontólogos, ortodoncistas, psicólogos o médicos independientes que buscan un consultorio digital llave en mano.",
+        "deploymentMode": "1 Especialista · Suite Clínica y Portal Completos",
+        "deploymentHint": "Opera en minutos con herramientas propias de tu especialidad y sin carga de TI.",
+        "f1": "Espacio por disciplina (odontograma FDI y ortodoncia, o bóveda AES-256 de psicología)",
+        "f2": "Agenda sin solapamientos con sincronización automática de cancelaciones en 0,00",
+        "f3": "Portal de Autogestión del Paciente con consentimientos digitales SHA-256",
+        "f4": "Notificaciones Zero-PHI en tiempo real e invitaciones automáticas CSAT post-consulta",
+        "f5": "Facturación en 6 monedas (USD, USDT, USDC, ARS, VES, COP) y vouchers de fidelidad",
+        "cta": "Ver Espacio de Especialista"
+      },
+      "clinic": {
+        "badge": "Más Elegido",
+        "title": "Clínica Multiespecialidad y Equipo",
+        "audience": "Para consultorios grupales, centros odontológicos y equipos interdisciplinarios que comparten sedes, personal y pacientes.",
+        "deploymentMode": "Especialidades Ilimitadas · RLS Estricto por Disciplina",
+        "deploymentHint": "Vistas aisladas de odontología, psicología y finanzas dentro de una misma clínica.",
+        "f1": "Agenda multipersonal, asignación de consultorios y permisos granulares por rol",
+        "f2": "Inventario por especialidad, insumos, control delta de stock y amortización de escáner 3D",
+        "f3": "Centro Universal de Cuestionarios y Triaje FAQ con niveles de fidelidad y vouchers automáticos",
+        "f4": "Libro mayor FINANCE_ADMIN desacoplado, liquidaciones y descuentos de referidos/familia",
+        "f5": "Paneles de Dirección Clínica y Administración con analítica en vivo y logs de auditoría",
+        "cta": "Explorar Arquitectura de Clínica"
+      },
+      "institutional": {
+        "badge": "Institucional y B2B",
+        "title": "Redes de Salud y Convenios Corporativos",
+        "audience": "Para hospitales, programas de bienestar corporativo, aseguradoras e instituciones multisede que exigen gobernanza B2B auditada.",
+        "deploymentMode": "Multisede · Convenios B2B y Facturación en Lote",
+        "deploymentHint": "Supervisión institucional dedicada, códigos de afiliación y reportes de cumplimiento.",
+        "f1": "Directorio de convenios corporativos, códigos de afiliación y división automática de coseguros",
+        "f2": "Facturación mensual B2B en lote atómica y trazabilidad de donaciones pro-bono ($0)",
+        "f3": "Roles dedicados AUDITOR y CLIENT_VIEWER con acceso estricto de solo lectura",
+        "f4": "Registro de credenciales verificadas multisede y webhooks extensibles de notificaciones Zero-PHI",
+        "f5": "Liquidaciones multimoneda a medida, acompañamiento de despliegue y reportes de auditoría",
+        "cta": "Solicitar Acceso Institucional"
+      }
     },
     "financial": {
-      "badge": "Gobernanza Financiera y de Libro Mayor Desacoplada",
-      "sectionTitle": "Facturación Multimoneda, Descuentos, Vouchers y Libro Mayor",
-      "sectionSubtitle": "Mantén la documentación clínica separada de la operación financiera con cobros en 6 monedas, descuentos por referidos/familia/vouchers, facturas de donación sin cobro ($0) y convenios corporativos B2B.",
+      "badge": "Gobernanza Financiera, de Inventario y Fidelidad Desacoplada",
+      "sectionTitle": "Facturación Multimoneda, Vouchers de Fidelidad, Stock Dinámico y Libros Limpios",
+      "sectionSubtitle": "Mantén la historia clínica separada de la operación financiera con cobros en 6 monedas, vouchers automáticos por encuestas completadas, donaciones pro-bono ($0), protección de cancelaciones en 0,00 y facturación B2B en lote.",
       "multiCurrency": {
         "title": "Aranceles y Libros en 6 Monedas",
         "description": "Configura honorarios, presupuestos y facturas en USD, USDT, USDC, ARS, VES y COP con trazabilidad completa por moneda.",
         "tag": "6 Monedas Soportadas"
       },
       "referenceTracking": {
-        "title": "Descuentos, Vouchers y Donaciones",
-        "description": "Aplica descuentos para referidos, grupos familiares, amigos, vouchers de cortesía o atención pro-bono ($0)—detallados con sus códigos en la factura final.",
-        "tag": "Detalle en Factura"
+        "title": "Vouchers de Fidelidad, Descuentos y Pro-Bono",
+        "description": "Premia encuestas post-consulta con vouchers automáticos por nivel de cuidado, además de descuentos familiares/referidos y comprobantes pro-bono ($0).",
+        "tag": "Auto-Vouchers y Detalle"
       },
       "partnerBilling": {
-        "title": "Costos de Consultorio y Convenios",
-        "description": "Controla consumo de insumos y escáner 3D por sesión, calcula cobertura de convenios vs. coseguro del paciente y consolida facturación B2B.",
-        "tag": "B2B y Operación Clínica"
+        "title": "Costeo de Insumos y Protección 0,00",
+        "description": "Controla consumo de materiales y escáner 3D por consulta mientras los turnos cancelados pasan automáticamente a 0,00 sin distorsionar saldos pendientes.",
+        "tag": "Operación Sin Fugas"
       },
       "ledgerSettlement": {
-        "title": "Liquidación Controlada y Referencias",
-        "description": "Liquida Efectivo, Transferencia, Binance Pay, Seguro o Convenio Corporativo con referencias externas, RBAC / FINANCE_ADMIN y libro mayor idempotente.",
+        "title": "Libro Mayor Controlado y Convenios B2B",
+        "description": "Liquida Efectivo, Transferencia, Binance Pay, Seguro o Convenio Corporativo con referencias externas, RBAC FINANCE_ADMIN y facturación B2B atómica.",
         "tag": "Auditoría y API"
       },
       "flow": {
         "title": "Cómo Fluye la Liquidación Clínico-Financiera",
-        "subtitle": "Las notas clínicas se centran en el paciente mientras el stock, los beneficios y el libro mayor multimoneda se sincronizan automáticamente.",
+        "subtitle": "Las notas clínicas se centran en el paciente mientras el stock, los vouchers de fidelidad, las cancelaciones en 0,00 y el libro multimoneda se sincronizan solos.",
         "step1Title": "1. Sesión Clínica, Stock y Presupuesto",
-        "step1Desc": "Registra procedimientos en el odontograma o sesiones de psicología, descuenta insumos de tu especialidad y aplica convenios o vouchers.",
-        "step2Title": "2. Medio de Pago y Referencia Externa",
-        "step2Desc": "Elige Efectivo, Transferencia, Binance Pay, Seguro, Convenio Corporativo o Donación Pro-Bono y adjunta la referencia externa cuando corresponda.",
-        "step3Title": "3. Factura Automática y Portal",
-        "step3Desc": "Confirma la liquidación para actualizar saldos del libro mayor y publicar la factura detallada (o comprobante sin cobro $0) en el Portal del Paciente."
+        "step1Desc": "Registra procedimientos en el odontograma o sesiones de psicología, descuenta insumos propios y aplica convenios o vouchers de fidelidad acumulados.",
+        "step2Title": "2. Medio de Pago y Resguardo de Cancelación",
+        "step2Desc": "Liquida en Efectivo, Transferencia, Binance Pay, Seguro, Convenio o Donación Pro-Bono, mientras cualquier turno cancelado queda en 0,00 automáticamente.",
+        "step3Title": "3. Factura Automática, CSAT y Recompensas",
+        "step3Desc": "Confirma la liquidación para publicar la factura en el Portal del Paciente y disparar un agradecimiento Zero-PHI con encuesta que desbloquea próximos vouchers."
       }
     },
     "features": {
-      "sectionTitle": "Capacidades Clínicas, de Inventario, Financieras y de Gobernanza",
-      "sectionSubtitle": "Diseñada para consultorios multiespecialidad, odontólogos, ortodoncistas, psicólogos, administración financiera/convenios y pacientes que valoran transparencia y privacidad.",
+      "badge": "Suite SaaS Clínica Integral",
+      "sectionTitle": "Capacidades Clínicas, de Fidelización, Inventario y Gobernanza",
+      "sectionSubtitle": "Módulos diseñados para profesionales independientes, clínicas multiespecialidad, equipos financieros y pacientes que valoran transparencia y privacidad.",
       "patientManagement": {
-        "title": "Portal de Autogestión para Pacientes",
-        "description": "Los pacientes confirman o cancelan turnos, aprueban presupuestos de tratamiento, firman consentimientos SHA-256 y consultan sus facturas detalladas."
+        "badge": "Portal",
+        "title": "Portal de Autogestión para Pacientes y Tutores",
+        "description": "Los pacientes confirman o cancelan turnos, aprueban presupuestos, firman consentimientos SHA-256, siguen su nivel de cuidado y consultan facturas detalladas."
       },
       "calendarSync": {
-        "title": "Agenda Protegida contra Solapamientos",
-        "description": "Coordina turnos presenciales y remotos con bloqueo automático de superposiciones entre especialistas, estados en tiempo real y vínculo por consultorio."
+        "badge": "Agenda",
+        "title": "Agenda sin Solapamientos y Cancelación en 0,00",
+        "description": "Coordina turnos presenciales y remotos con bloqueo de superposiciones, alertas de confirmación y exclusión automática en 0,00 al cancelar."
       },
       "dentalOdontogram": {
+        "badge": "Dental",
         "title": "Suite de Odontología y Ortodoncia",
-        "description": "Odontograma FDI interactivo, análisis ortodóncicos, sincronización automática de sesiones con turnos y presupuestos detallados por tratamiento."
+        "description": "Odontograma FDI interactivo, comparador longitudinal de sesiones, cefalometría ortodóncica (Ricketts, McNamara, VTO) y presupuestos sincronizados."
       },
       "clinicInventory": {
+        "badge": "Operación",
         "title": "Inventario Clínico y Costeo de Escáner 3D",
-        "description": "Insumos por especialidad, brackets, resinas y amortización de escáner/software con descuento automático de stock e historial de costos de proveedores."
-      },
-      "digitalConsents": {
-        "title": "Consentimientos Digitales SHA-256",
-        "description": "Consentimientos informados bilaterales con firma de paciente o tutor legal, trazabilidad de revocación y sello criptográfico de integridad SHA-256."
+        "description": "Insumos por especialidad, brackets, resinas y amortización de escáner/software con control delta de stock e historial de costos de proveedores."
       },
       "adultPsychotherapy": {
-        "title": "Psicología, Neurodesarrollo e Informes",
-        "description": "Espacio de salud mental aislado y versátil con notas cifradas AES-256, informes clínicos F.P.V. trazables e insumos psicométricos propios."
+        "badge": "Psicología",
+        "title": "Bóveda de Psicología y Neurodesarrollo",
+        "description": "Espacio de salud mental aislado con notas cifradas AES-256-GCM, informes clínicos F.P.V. trazables y protocolos exclusivos de la disciplina."
       },
-      "corporateHr": {
-        "title": "Convenios B2B, Descuentos y Pro-Bono",
-        "description": "Afiliaciones corporativas, cálculo de coseguros, códigos de referidos/familia/amigos, vouchers de cortesía y registro de donaciones sin cobro ($0)."
+      "digitalConsents": {
+        "badge": "Legal",
+        "title": "Consentimientos Digitales SHA-256",
+        "description": "Consentimientos informados bilaterales con firma de paciente o tutor legal, historial de revocación y sello criptográfico de integridad SHA-256."
       },
-      "securityPrivacy": {
-        "title": "Seguridad, Cifrado, RLS y Auditoría",
-        "description": "Cifrado AES-256-GCM por campo, Row-Level Security (RLS) en PostgreSQL, matrículas verificadas, RBAC granular y auditoría con registro de IP."
+      "zeroPhiNotifications": {
+        "badge": "Zero-PHI",
+        "title": "Notificaciones Zero-PHI en Tiempo Real",
+        "description": "Campana en vivo y outbox transaccional (listo para Email, Web Push, Calendario y WhatsApp) gobernado por listas blancas estrictas sin datos clínicos."
+      },
+      "questionnairesLoyalty": {
+        "badge": "Fidelidad",
+        "title": "CSAT Post-Consulta, Triaje FAQ y Recompensas",
+        "description": "Encuestas automáticas de agradecimiento y centro de ayuda guiado que rankean la participación en niveles SILVER, GOLD y PRIORITY_CARE con vouchers."
       }
     },
     "highlights": {
-      "sectionTitle": "Frentes Especializados de Práctica y Consultorio",
-      "sectionSubtitle": "Aislamiento estricto por especialidad, operación clínica dinámica, documentación legal trazable y gobernanza multimoneda.",
+      "badge": "Profundidad Multiespecialidad",
+      "sectionTitle": "Espacios Especializados en Cada Frente Clínico y Operativo",
+      "sectionSubtitle": "Cada profesión trabaja con flujos nativos bajo aislamiento estricto por especialidad—sin obligar a la clínica a unir herramientas desconectadas.",
       "clinical": {
         "title": "Odontología, Ortodoncia y Odontología Digital",
-        "description": "Registro dental integral, presupuestos de tratamiento y asignación automática de materiales y escáner 3D.",
-        "p1": "Odontograma FDI interactivo sincronizado con honorarios de turnos y stock del consultorio",
-        "p2": "Presupuestos con cobertura de convenios y aprobación en línea desde el portal del paciente"
+        "description": "Registro dental integral, estudios cefalométricos, presupuestos de tratamiento y asignación automática de materiales y escáner 3D.",
+        "p1": "Odontograma FDI interactivo y comparador de sesiones sincronizados con honorarios",
+        "p2": "Presupuestos con cobertura de convenios B2B y aprobación en línea desde el portal",
+        "p3": "Descuento automático de resinas, brackets y costos amortizados de escáner 3D"
       },
       "psychotherapy": {
         "title": "Psicología, Neurodesarrollo e Informes Clínicos",
-        "description": "Atención psicológica y educativa con privacidad absoluta, aislada por especialidad y equipo tratante.",
-        "p1": "Notas clínicas cifradas con AES-256, evolución longitudinal e informes F.P.V. trazables",
-        "p2": "Insumos psicométricos exclusivos de la disciplina, telepsicología y orientación familiar confidencial"
+        "description": "Atención psicológica y educativa con privacidad absoluta, aislada estrictamente por especialidad y equipo tratante.",
+        "p1": "Notas clínicas cifradas con AES-256-GCM, evolución longitudinal e informes F.P.V. firmados",
+        "p2": "Protocolos psicométricos propios de la disciplina, telepsicología y orientación familiar",
+        "p3": "Cero visibilidad cruzada entre especialidades garantizada a nivel PostgreSQL RLS"
       },
       "organizational": {
-        "title": "Consultorios, Inventario y Beneficios de Facturación",
-        "description": "Administra sedes clínicas, especialistas vinculados, movimientos de stock en tiempo real y ajustes de precios.",
-        "p1": "Precios sugeridos dinámicos según cambios de proveedor, alertas de stock mínimo y licencias de software",
-        "p2": "Códigos de referidos, familia/amigos, vouchers de cortesía y donaciones pro-bono ($0) reflejados en factura"
+        "title": "Operación de Consultorios, Inventario y Cobros Multimoneda",
+        "description": "Administra sedes, especialistas vinculados, movimientos delta de stock y libros financieros limpios en 6 monedas.",
+        "p1": "Precios sugeridos dinámicos según cambios de proveedor, alertas de stock y uso de escáner",
+        "p2": "Los turnos cancelados pasan automáticamente a 0,00 para mantener saldos exactos",
+        "p3": "Facturación consolidada B2B, referencias externas de pago y registros pro-bono ($0)"
       },
       "social": {
-        "title": "Portal del Paciente, Consentimientos y Socios B2B",
-        "description": "Brinda transparencia a pacientes y organizaciones con autogestión segura, sellos digitales y cobros multimoneda.",
-        "p1": "Consentimientos informados bilaterales sellados con SHA-256 para pacientes y representantes legales",
-        "p2": "Códigos de afiliación de socios, facturación institucional consolidada y conciliación en 6 monedas"
+        "title": "Experiencia del Paciente, Cuestionarios y Niveles de Cuidado",
+        "description": "Convierte cada consulta completada en confianza duradera mediante autogestión transparente, feedback guiado y beneficios automáticos.",
+        "p1": "Aviso automático Zero-PHI de agradecimiento invitando a completar la encuesta CSAT",
+        "p2": "Triaje FAQ guiado y cuestionarios de admisión enrutados directo a tu bandeja clínica",
+        "p3": "Motor de fidelidad que otorga niveles SILVER, GOLD y PRIORITY_CARE con vouchers automáticos"
       }
     },
     "services": {
-      "title": "Cómo Escala Vitalis Platform",
-      "subtitle": "Un ciclo de vida gobernado de principio a fin para consultorios, especialistas, finanzas/convenios y pacientes.",
-      "step1Title": "Admisión, Consultorios y Credenciales",
-      "step1Desc": "Vincula consultorios y especialistas verificados, registra pacientes o convenios B2B y enlaza automáticamente sus cuentas de portal.",
-      "step2Title": "Agenda sin Solapamientos y Atención",
-      "step2Desc": "Programa turnos multiespecialidad, registra odontogramas o sesiones cifradas de psicología y descuenta insumos automáticamente.",
-      "step3Title": "Consentimientos, Presupuestos y Ajustes",
-      "step3Desc": "Sella consentimientos informados SHA-256, aprueba presupuestos y aplica coberturas, vouchers o donaciones pro-bono.",
-      "step4Title": "Facturas Multimoneda y Auditoría",
-      "step4Desc": "Liquida en 6 monedas con facturación detallada automática, aislamiento RLS y registros de auditoría inmutables.",
-      "ctaAccess": "Acceder al Portal Clínico"
+      "badge": "Ciclo de Vida SaaS Completo",
+      "title": "Del Alta del Consultorio a Pacientes Fieles que Regresan",
+      "subtitle": "Un ciclo clínico, financiero y de retención gobernado para especialistas independientes, equipos multidisciplinarios e instituciones.",
+      "step1Title": "Alta de Consultorio y Roles Aislados",
+      "step1Desc": "Activa espacios individuales o multiespecialidad, verifica matrículas, registra convenios B2B y vincula cuentas del portal del paciente.",
+      "step2Title": "Agenda, Atención y Control de Stock",
+      "step2Desc": "Programa turnos sin solapamientos, registra odontogramas o sesiones cifradas AES-256 y descuenta insumos—con resguardo 0,00 al cancelar.",
+      "step3Title": "Consentimientos SHA-256 y Cobro",
+      "step3Desc": "Sella consentimientos informados legales, aprueba presupuestos y liquida en 6 monedas con facturas detalladas en el portal.",
+      "step4Title": "Agradecimiento CSAT y Auto-Vouchers",
+      "step4Desc": "Las consultas completadas disparan encuestas Zero-PHI que premian la participación con niveles de cuidado, prioridad y vouchers de descuento.",
+      "ctaAccess": "Explorar Perfiles de Trabajo",
+      "ctaSignIn": "Ingresar a la Clínica"
     }
   },
   "LanguageSwitcher": {

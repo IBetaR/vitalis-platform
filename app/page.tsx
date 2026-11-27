@@ -1,7 +1,8 @@
 /**
  * @file page.tsx
- * @description Public landing page for Vitalis Platform with full-viewport desktop
- * sections, subtle clinical grid atmosphere, and cohesive module accent hierarchy.
+ * @description Public multi-professional SaaS landing page for Vitalis Platform
+ * showcasing clinical suites, Zero-PHI notifications, privacy & encryption
+ * architecture, multi-currency financial governance, SaaS plans, and retention.
  */
 
 import { SiteHeader } from "@/components/layout/site-header"
@@ -9,7 +10,9 @@ import { SiteFooter } from "@/components/layout/site-footer"
 import { HeroSection } from "@/components/landing/hero-section"
 import { FeaturesSection } from "@/components/landing/features-section"
 import { HealthServicesHighlightSection } from "@/components/landing/health-services-highlight-section"
+import { SecurityGovernanceSection } from "@/components/landing/security-governance-section"
 import { FinancialSection } from "@/components/landing/financial-section"
+import { SaasPlansSection } from "@/components/landing/saas-plans-section"
 import { ServicesSection } from "@/components/landing/services-section"
 
 export default function LandingPage() {
@@ -18,8 +21,8 @@ export default function LandingPage() {
       <SiteHeader />
 
       <main className="flex-1">
-        {/* Section 1: Hero */}
-        <section className="relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden border-b border-border/50 bg-linear-to-b from-teal-500/6 via-background to-background">
+        {/* Section 1: SaaS Multi-Professional Hero */}
+        <section className="relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden border-b border-border/50 bg-linear-to-b from-primary/8 via-background to-background">
           {/* Subtle Vitalis 40px architectural hairline grid */}
           <div
             aria-hidden
@@ -30,35 +33,49 @@ export default function LandingPage() {
               backgroundSize: "40px 40px",
             }}
           />
-          <div className="relative z-10 mx-auto w-full max-w-360 px-4 py-12 sm:px-6 lg:px-10 lg:py-8">
+          <div className="relative z-10 mx-auto w-full max-w-360 px-4 py-14 sm:px-6 lg:px-10 lg:py-16">
             <HeroSection />
           </div>
         </section>
 
-        {/* Section 2: Core Capabilities */}
-        <section className="flex min-h-[calc(100svh-4rem)] items-center border-b border-border/50 bg-background">
-          <div className="mx-auto w-full max-w-360 px-4 py-12 sm:px-6 lg:px-10 lg:py-8">
+        {/* Section 2: Core SaaS Capabilities */}
+        <section className="border-b border-border/50 bg-background py-16 lg:py-24">
+          <div className="mx-auto w-full max-w-360 px-4 sm:px-6 lg:px-10">
             <FeaturesSection />
           </div>
         </section>
 
-        {/* Section 3: Clinical & Consulting Fronts */}
-        <section className="flex min-h-[calc(100svh-4rem)] items-center border-b border-border/50 bg-muted/30">
-          <div className="mx-auto w-full max-w-360 px-4 py-12 sm:px-6 lg:px-10 lg:py-8">
+        {/* Section 3: Multi-Professional Specialty Fronts */}
+        <section className="border-b border-border/50 bg-muted/30 py-16 lg:py-24">
+          <div className="mx-auto w-full max-w-360 px-4 sm:px-6 lg:px-10">
             <HealthServicesHighlightSection />
           </div>
         </section>
 
-        {/* Section 4: Financial & Ledger Governance */}
-        <section className="flex min-h-[calc(100svh-4rem)] items-center border-b border-border/50 bg-background">
-          <div className="mx-auto w-full max-w-360 px-4 py-12 sm:px-6 lg:px-10 lg:py-8">
+        {/* Section 4: Privacy, Encryption & Zero-PHI Governance */}
+        <section className="border-b border-border/50 bg-background py-16 lg:py-24">
+          <div className="mx-auto w-full max-w-360 px-4 sm:px-6 lg:px-10">
+            <SecurityGovernanceSection />
+          </div>
+        </section>
+
+        {/* Section 5: Multi-Currency Billing, Inventory & Loyalty Vouchers */}
+        <section className="border-b border-border/50 bg-muted/30 py-16 lg:py-24">
+          <div className="mx-auto w-full max-w-360 px-4 sm:px-6 lg:px-10">
             <FinancialSection />
           </div>
         </section>
 
-        {/* Section 5: Governance & Scaling Workflow */}
-        <section className="flex min-h-[calc(100svh-4rem)] items-center bg-muted/30">
-          <div className="mx-auto w-full max-w-360 px-4 py-12 sm:px-6 lg:px-10 lg:py-8">
+        {/* Section 6: Multi-Professional SaaS Plans */}
+        <section className="border-b border-border/50 bg-background py-16 lg:py-24">
+          <div className="mx-auto w-full max-w-360 px-4 sm:px-6 lg:px-10">
+            <SaasPlansSection />
+          </div>
+        </section>
+
+        {/* Section 7: End-to-End Lifecycle & Retention Loop */}
+        <section className="bg-muted/30 py-16 lg:py-24">
+          <div className="mx-auto w-full max-w-360 px-4 sm:px-6 lg:px-10">
             <ServicesSection />
           </div>
         </section>

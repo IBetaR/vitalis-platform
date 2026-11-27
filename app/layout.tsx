@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { Geist_Mono, Instrument_Sans } from "next/font/google"
+import { Geist_Mono, Instrument_Sans, Oxanium } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -52,25 +52,32 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090B" },
+    { media: "(prefers-color-scheme: light)", color: "#FAFCFC" },
+    { media: "(prefers-color-scheme: dark)", color: "#0D1117" },
   ],
 }
 
-const geistMonoHeading = Geist_Mono({
+/**
+ * Geometric clinical-tech display face for headings, section titles, and KPI callouts.
+ */
+const oxaniumHeading = Oxanium({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-heading",
   display: "swap",
   fallback: [
-    "ui-monospace",
-    "SFMono-Regular",
-    "Menlo",
-    "Monaco",
-    "Consolas",
-    "monospace",
+    "system-ui",
+    "-apple-system",
+    "BlinkMacSystemFont",
+    "Segoe UI",
+    "sans-serif",
   ],
 })
 
+/**
+ * High-legibility humanist sans-serif for clinical notes, patient consent disclosures,
+ * odontogram forms, and long-shift EHR readability.
+ */
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
@@ -85,6 +92,10 @@ const instrumentSans = Instrument_Sans({
   ],
 })
 
+/**
+ * Precision monospace for SHA-256 verification hashes, FDI tooth numbers,
+ * voucher codes, credentials, and tabular multi-currency ledger figures.
+ */
 const fontMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
@@ -112,14 +123,13 @@ export default async function RootLayout({
       lang={locale}
       suppressHydrationWarning
       className={cn(
-        "antialiased",
-        fontMono.variable,
-        "font-sans",
+        "antialiased font-sans",
         instrumentSans.variable,
-        geistMonoHeading.variable
+        oxaniumHeading.variable,
+        fontMono.variable
       )}
     >
-      <body>
+      <body className="min-h-svh bg-background text-foreground selection:bg-primary/20">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <ThemeProvider>
             <RouteHistoryTracker />

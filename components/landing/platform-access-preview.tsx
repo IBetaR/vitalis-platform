@@ -11,13 +11,14 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
+import { VitalisIcon, type VitalisIconName } from "@/components/ui/vitalis-icon"
 import { cn } from "@/lib/utils"
 
 type AestheticRole = "patient" | "specialist" | "admin"
 
 interface RoleVisualConfig {
   id: AestheticRole
-  iconSrc: string
+  iconName: VitalisIconName
   ringClass: string
   badgeClass: string
 }
@@ -25,14 +26,14 @@ interface RoleVisualConfig {
 const ROLE_VISUALS: RoleVisualConfig[] = [
   {
     id: "patient",
-    iconSrc: "/icons/module-portal.svg",
+    iconName: "portal",
     ringClass: "border-sky-500/70 bg-sky-500/5 ring-2 ring-sky-500/20",
     badgeClass:
       "border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300",
   },
   {
     id: "specialist",
-    iconSrc: "/icons/module-odontology.svg",
+    iconName: "odontology",
     ringClass:
       "border-emerald-500/70 bg-emerald-500/5 ring-2 ring-emerald-500/20",
     badgeClass:
@@ -40,10 +41,9 @@ const ROLE_VISUALS: RoleVisualConfig[] = [
   },
   {
     id: "admin",
-    iconSrc: "/icons/module-governance.svg",
-    ringClass: "border-teal-500/70 bg-teal-500/5 ring-2 ring-teal-500/20",
-    badgeClass:
-      "border-teal-500/30 bg-teal-500/15 text-teal-700 dark:text-teal-300",
+    iconName: "governance",
+    ringClass: "border-primary/70 bg-primary/5 ring-2 ring-primary/20",
+    badgeClass: "border-primary/30 bg-primary/15 text-primary",
   },
 ]
 
@@ -113,22 +113,19 @@ export function PlatformAccessPreview({ className }: { className?: string }) {
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <img
-                    src={role.iconSrc}
-                    alt=""
-                    width={40}
-                    height={40}
-                    aria-hidden="true"
+                  <VitalisIcon
+                    name={role.iconName}
+                    size="lg"
                     className={cn(
-                      "h-10 w-10 shrink-0 transition-opacity",
+                      "transition-opacity",
                       isSelected ? "opacity-100" : "opacity-75"
                     )}
                   />
                   <span
                     className={cn(
-                      "h-2.5 w-2.5 rounded-full transition-opacity",
+                      "size-2.5 rounded-full transition-opacity",
                       isSelected
-                        ? "bg-teal-500 opacity-100"
+                        ? "bg-primary opacity-100"
                         : "bg-muted-foreground/30 opacity-40"
                     )}
                   />
@@ -148,7 +145,7 @@ export function PlatformAccessPreview({ className }: { className?: string }) {
                 {highlights.map((item) => (
                   <li key={item} className="flex items-start gap-1.5">
                     <CheckCircle2
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                      className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
                       aria-hidden
                     />
                     <span>{item}</span>
@@ -167,7 +164,7 @@ export function PlatformAccessPreview({ className }: { className?: string }) {
             href="/"
             className="inline-flex items-center gap-1 font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+            <ArrowLeft className="size-3.5" aria-hidden />
             <span>{t("backToHome")}</span>
           </Link>
           <span className="hidden text-border sm:inline">|</span>
@@ -182,11 +179,11 @@ export function PlatformAccessPreview({ className }: { className?: string }) {
           href="/login"
           className={cn(
             buttonVariants({ size: "sm" }),
-            "w-full gap-1.5 bg-teal-600 text-white hover:bg-teal-700 sm:w-auto"
+            "w-full gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto"
           )}
         >
           <span>{t("continueButton", { role: activeRoleLabel })}</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          <ArrowRight className="size-3.5" aria-hidden />
         </Link>
       </div>
     </section>

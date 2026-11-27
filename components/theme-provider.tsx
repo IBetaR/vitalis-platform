@@ -2,6 +2,8 @@
 
 import * as React from "react"
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes"
+import { Tooltip } from "radix-ui"
+import { Toaster } from "@/components/ui/sonner"
 
 function ThemeProvider({
   children,
@@ -16,8 +18,11 @@ function ThemeProvider({
       scriptProps={{ type: "application/json" }}
       {...props}
     >
-      <ThemeHotkey />
-      {children}
+      <Tooltip.Provider delayDuration={180}>
+        <ThemeHotkey />
+        {children}
+        <Toaster richColors position="bottom-right" />
+      </Tooltip.Provider>
     </NextThemesProvider>
   )
 }

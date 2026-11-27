@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" role="img" aria-label="Zero-PHI Real-Time Notifications">
+  <rect x="1" y="1" width="42" height="42" rx="10" fill="#0D9488" fill-opacity="0.12" stroke="#0D9488" stroke-opacity="0.25" stroke-width="1" />
+  <path d="M16.5 27.5h11l-1.5-2.2V20a4 4 0 0 0-8 0v5.3l-1.5 2.2Z" fill="#0D9488" fill-opacity="0.18" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M20 30a2.2 2.2 0 0 0 4 0" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M13.5 17.5a8.5 8.5 0 0 1 2.2-3.5M30.5 17.5a8.5 8.5 0 0 0-2.2-3.5" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="29.5" cy="14.5" r="2.2" fill="#0D9488" />
+</svg>

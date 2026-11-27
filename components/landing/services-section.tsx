@@ -1,19 +1,21 @@
 /**
  * @file services-section.tsx
- * @description Four-step clinical workflow overview illustrating intake, scheduling,
- * traceable reporting/inventory/billing, and privacy governance across Vitalis Platform.
+ * @description Four-step SaaS onboarding, clinical execution, SHA-256 settlement,
+ * and post-visit automated Thank-You CSAT + loyalty voucher retention loop.
  */
 
 import Link from "next/link"
 import { getTranslations } from "next-intl/server"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, Workflow } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { VitalisIcon, type VitalisIconName } from "@/components/ui/vitalis-icon"
 import { cn } from "@/lib/utils"
 
 interface WorkflowStep {
-  iconSrc: string
+  iconName: VitalisIconName
   accentClass: string
   badgeClass: string
   title: string
@@ -25,30 +27,30 @@ export async function ServicesSection() {
 
   const steps: WorkflowStep[] = [
     {
-      iconSrc: "/icons/module-portal.svg",
+      iconName: "saasPlans",
       accentClass: "border-t-2 border-t-sky-500/70",
       badgeClass: "bg-sky-600 text-white",
       title: t("step1Title"),
       desc: t("step1Desc"),
     },
     {
-      iconSrc: "/icons/module-appointments.svg",
+      iconName: "appointments",
       accentClass: "border-t-2 border-t-emerald-500/70",
       badgeClass: "bg-emerald-600 text-white",
       title: t("step2Title"),
       desc: t("step2Desc"),
     },
     {
-      iconSrc: "/icons/module-consents.svg",
+      iconName: "consents",
       accentClass: "border-t-2 border-t-violet-500/70",
       badgeClass: "bg-violet-600 text-white",
       title: t("step3Title"),
       desc: t("step3Desc"),
     },
     {
-      iconSrc: "/icons/module-governance.svg",
-      accentClass: "border-t-2 border-t-teal-500/70",
-      badgeClass: "bg-teal-600 text-white",
+      iconName: "loyalty",
+      accentClass: "border-t-2 border-t-primary/70",
+      badgeClass: "bg-primary text-primary-foreground",
       title: t("step4Title"),
       desc: t("step4Desc"),
     },
@@ -58,9 +60,16 @@ export async function ServicesSection() {
     <div
       id="workflow"
       aria-labelledby="workflow-heading"
-      className="scroll-mt-16 space-y-6 lg:space-y-8"
+      className="scroll-mt-20 space-y-6 lg:space-y-8"
     >
-      <div className="mx-auto max-w-3xl space-y-2 text-center">
+      <div className="mx-auto max-w-3xl space-y-2.5 text-center">
+        <Badge
+          variant="outline"
+          className="gap-1.5 border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
+        >
+          <Workflow className="size-3.5" aria-hidden />
+          <span>{t("badge")}</span>
+        </Badge>
         <h2
           id="workflow-heading"
           className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl"
@@ -77,7 +86,7 @@ export async function ServicesSection() {
           <Card
             key={idx}
             className={cn(
-              "bg-card/80 shadow-2xs backdrop-blur-xs transition-all hover:shadow-xs",
+              "bg-card/85 shadow-2xs backdrop-blur-xs transition-all hover:shadow-xs",
               s.accentClass
             )}
           >
@@ -85,20 +94,13 @@ export async function ServicesSection() {
               <div className="flex items-center justify-between gap-2">
                 <div
                   className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-lg font-mono text-xs font-bold",
+                    "flex size-8 items-center justify-center rounded-lg font-mono text-xs font-bold",
                     s.badgeClass
                   )}
                 >
                   0{idx + 1}
                 </div>
-                <img
-                  src={s.iconSrc}
-                  alt=""
-                  width={36}
-                  height={36}
-                  aria-hidden="true"
-                  className="h-9 w-9 shrink-0"
-                />
+                <VitalisIcon name={s.iconName} size="md" />
               </div>
               <h3 className="text-base font-semibold text-foreground lg:text-lg">
                 {s.title}
@@ -113,14 +115,23 @@ export async function ServicesSection() {
 
       <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
         <Link
-          href="/login"
+          href="/profile-selector"
           className={cn(
             buttonVariants({ size: "lg" }),
-            "h-11 gap-2 bg-teal-600 px-8 text-sm font-medium text-white hover:bg-teal-700 sm:h-12 sm:text-base"
+            "h-11 gap-2 bg-primary px-8 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:h-12 sm:text-base"
           )}
         >
           <span>{t("ctaAccess")}</span>
-          <ArrowRight className="h-4 w-4" aria-hidden />
+          <ArrowRight className="size-4" aria-hidden />
+        </Link>
+        <Link
+          href="/login"
+          className={cn(
+            buttonVariants({ size: "lg", variant: "outline" }),
+            "h-11 bg-background/80 px-7 text-sm font-medium sm:h-12 sm:text-base"
+          )}
+        >
+          {t("ctaSignIn")}
         </Link>
       </div>
     </div>
