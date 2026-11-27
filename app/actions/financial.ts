@@ -14,6 +14,10 @@ import {
 } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
 import {
+  dispatchDomainEvent,
+  resolvePatientPortalUserId,
+} from "@/lib/notifications/dispatch"
+import {
   AUDIT_ACTIONS,
   logAuditEvent,
   requireActiveActor,
@@ -432,7 +436,7 @@ export async function recordClinicalPaymentAction(
     throw new Error("Missing practitioner ID for clinical record.")
   }
 
-  const { writeClient, ipAddress } = await authorizeLedgerWrite({
+  const { writeClient, ipAddress, userId } = await authorizeLedgerWrite({
     targetPractitionerId: practitionerId,
     targetRecordId: input.recordId,
   })
@@ -501,6 +505,25 @@ export async function recordClinicalPaymentAction(
       },
       ipAddress
     )
+
+    const paidPatientUserId = await resolvePatientPortalUserId(
+      supabase,
+      input.patientId
+    )
+    await dispatchDomainEvent({
+      supabase,
+      eventType: "PAYMENT_SETTLED",
+      recipientUserIds: [paidPatientUserId, practitionerId],
+      actorUserId: userId,
+      params: {
+        amountLabel: `${ledgerResult.currency} ${normalizedPrice.toFixed(2)}`,
+        paymentMethod: input.paymentMethod,
+      },
+      actionUrl: "/dashboard/invoices",
+      referenceTable: "clinical_records",
+      referenceId: input.recordId,
+      dedupeKey: `payment:settled:${input.recordId}:${ledgerResult.currency}:${normalizedPrice.toFixed(2)}`,
+    })
   }
 
   return {
@@ -1009,6 +1032,31 @@ export async function generateTransactionInvoiceAction(
     ipAddress
   )
 
+  const invoicePatientUserId =
+    typeof patientRow?.user_id === "string" && patientRow.user_id.length > 0
+      ? patientRow.user_id
+      : await resolvePatientPortalUserId(supabase, patientId)
+
+  const isProBonoInvoice = taxCalc.totalAmount === 0
+  await dispatchDomainEvent({
+    supabase,
+    eventType: isProBonoInvoice ? "PRO_BONO_INVOICE_ISSUED" : "INVOICE_GENERATED",
+    recipientUserIds: [invoicePatientUserId, tx.practitioner_id],
+    actorUserId: userId,
+    params: isProBonoInvoice
+      ? {
+          invoiceNumber: createdInvoice.invoice_number,
+        }
+      : {
+          invoiceNumber: createdInvoice.invoice_number,
+          amountLabel: `${tx.currency} ${taxCalc.totalAmount.toFixed(2)}`,
+        },
+    actionUrl: "/dashboard/invoices",
+    referenceTable: "invoices",
+    referenceId: createdInvoice.id,
+    dedupeKey: `invoice:generated:${createdInvoice.id}`,
+  })
+
   return {
     success: true,
     reused: false,
@@ -1052,7 +1100,7 @@ export async function generatePartnerInvoiceAction(
   partnerId: string,
   dueDate: string
 ) {
-  const { ipAddress } = await authorizeLedgerWrite({
+  const { userId, writeClient, ipAddress } = await authorizeLedgerWrite({
     requirePrivilegedRole: true,
     targetRecordId: partnerId,
   })
@@ -1086,6 +1134,29 @@ export async function generatePartnerInvoiceAction(
     },
     ipAddress
   )
+
+  const { data: partnerTxs } = await writeClient
+    .from("financial_transactions")
+    .select("practitioner_id")
+    .eq("billed_to_partner_id", partnerId)
+    .limit(100)
+  const partnerPractitionerIds = (partnerTxs ?? []).map(
+    (row: { practitioner_id?: string | null }) => row.practitioner_id
+  )
+  await dispatchDomainEvent({
+    supabase,
+    eventType: "INVOICE_GENERATED",
+    recipientUserIds: partnerPractitionerIds,
+    actorUserId: userId,
+    params: {
+      invoiceNumber: String(invoiceNumber ?? partnerId.slice(0, 8)),
+      amountLabel: `Due ${dueDate}`,
+    },
+    actionUrl: "/dashboard/clients",
+    referenceTable: "partner_invoices",
+    referenceId: partnerId,
+    dedupeKey: `partner:invoice:${partnerId}:${String(invoiceNumber ?? dueDate)}`,
+  })
 
   return { success: true, invoiceNumber }
 }

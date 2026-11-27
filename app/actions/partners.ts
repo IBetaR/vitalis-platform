@@ -6,6 +6,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { dispatchDomainEvent } from "@/lib/notifications/dispatch"
 import { requireActiveActor } from "@/lib/auth/server-guard"
 import {
   resolveCrudScope,
@@ -111,6 +112,29 @@ export async function generateBatchInvoiceAction(
   if (error) {
     throw new Error(`Batch invoice generation failed: ${error.message}`)
   }
+
+  const { data: partnerTxs } = await supabase
+    .from("financial_transactions")
+    .select("practitioner_id")
+    .eq("billed_to_partner_id", partnerId)
+    .limit(100)
+  const partnerPractitionerIds = (partnerTxs ?? []).map(
+    (row: { practitioner_id?: string | null }) => row.practitioner_id
+  )
+  await dispatchDomainEvent({
+    supabase,
+    eventType: "INVOICE_GENERATED",
+    recipientUserIds: partnerPractitionerIds,
+    actorUserId: actor.id,
+    params: {
+      invoiceNumber: String(invoiceNumber ?? partnerId.slice(0, 8)),
+      amountLabel: `Due ${dueDate}`,
+    },
+    actionUrl: "/dashboard/clients",
+    referenceTable: "partner_invoices",
+    referenceId: partnerId,
+    dedupeKey: `partner:invoice:${partnerId}:${String(invoiceNumber ?? dueDate)}`,
+  })
 
   revalidatePath("/dashboard/clients")
   return { success: true, invoiceNumber }

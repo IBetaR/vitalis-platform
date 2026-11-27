@@ -9,6 +9,10 @@
 import { revalidatePath } from "next/cache"
 import { getTranslations } from "next-intl/server"
 import {
+  dispatchDomainEvent,
+  resolvePatientPortalUserId,
+} from "@/lib/notifications/dispatch"
+import {
   AUDIT_ACTIONS,
   logAuditEvent,
   requireActiveActor,
@@ -410,6 +414,26 @@ export async function createAppointmentAction(
   const paymentStatus: PaymentStatus = isPaid ? "PAID" : "PENDING"
   const partnerId = created.partner_id ?? null
 
+  const createdPatientUserId = await resolvePatientPortalUserId(
+    supabase,
+    created.patient_id
+  )
+  await dispatchDomainEvent({
+    supabase,
+    eventType: "APPOINTMENT_CREATED",
+    recipientUserIds: [createdPatientUserId, created.practitioner_id],
+    actorUserId: actor.id,
+    params: {
+      actorName: actor.full_name,
+      dateLabel: String(created.scheduled_at).slice(0, 16).replace("T", " "),
+      serviceType: String(created.service_type),
+    },
+    actionUrl: "/dashboard/appointments",
+    referenceTable: "appointments",
+    referenceId: created.id,
+    dedupeKey: `appointment:created:${created.id}`,
+  })
+
   revalidatePath("/dashboard")
   revalidatePath("/dashboard/appointments")
   revalidatePath(`/dashboard/patients/${created.patient_id}`)
@@ -468,7 +492,7 @@ export async function updateAppointmentAction(
   const { data: existing, error: fetchError } = await supabase
     .from("appointments")
     .select(
-      "id, patient_id, practitioner_id, service_type, price, currency, is_paid, paid_at, partner_id"
+      "id, patient_id, practitioner_id, service_type, status, scheduled_at, price, currency, is_paid, paid_at, partner_id"
     )
     .eq("id", parsed.data.id)
     .is("deleted_at", null)
@@ -596,6 +620,56 @@ export async function updateAppointmentAction(
     })
   }
 
+  const previousStatus = String(existing.status ?? "").toUpperCase()
+  const resolvedNextStatus =
+    typeof patch.status === "string"
+      ? patch.status.toUpperCase()
+      : previousStatus
+  const statusChanged = resolvedNextStatus !== previousStatus
+
+  const previousTimeMs = existing.scheduled_at
+    ? Date.parse(String(existing.scheduled_at))
+    : Number.NaN
+  const nextScheduledIso =
+    typeof patch.scheduled_at === "string" ? patch.scheduled_at : null
+  const nextTimeMs = nextScheduledIso ? Date.parse(nextScheduledIso) : Number.NaN
+  const dateChanged =
+    !Number.isNaN(nextTimeMs) &&
+    (Number.isNaN(previousTimeMs) || nextTimeMs !== previousTimeMs)
+
+  const eventType =
+    statusChanged && resolvedNextStatus === "CANCELLED"
+      ? "APPOINTMENT_CANCELLED"
+      : dateChanged
+        ? "APPOINTMENT_RESCHEDULED"
+        : statusChanged && resolvedNextStatus === "CONFIRMED"
+          ? "APPOINTMENT_CONFIRMED"
+          : null
+
+  if (eventType) {
+    const updatedPatientUserId = isPatientOwner
+      ? null
+      : await resolvePatientPortalUserId(supabase, existing.patient_id)
+    const effectiveDateIso =
+      nextScheduledIso ?? String(existing.scheduled_at ?? "")
+    await dispatchDomainEvent({
+      supabase,
+      eventType,
+      recipientUserIds: isPatientOwner
+        ? [existing.practitioner_id]
+        : [updatedPatientUserId, existing.practitioner_id],
+      actorUserId: actor.id,
+      params: {
+        actorName: actor.full_name,
+        dateLabel: effectiveDateIso.slice(0, 16).replace("T", " "),
+      },
+      actionUrl: "/dashboard/appointments",
+      referenceTable: "appointments",
+      referenceId: existing.id,
+      dedupeKey: `appointment:update:${existing.id}:${eventType}:${effectiveDateIso}`,
+    })
+  }
+
   revalidatePath("/dashboard")
   revalidatePath("/dashboard/appointments")
   revalidatePath(`/dashboard/patients/${existing.patient_id}`)
@@ -669,7 +743,7 @@ export async function softDeleteAppointmentAction(
 
   const { data: existing, error: fetchError } = await supabase
     .from("appointments")
-    .select("id, patient_id, practitioner_id")
+    .select("id, patient_id, practitioner_id, scheduled_at")
     .eq("id", appointmentId)
     .is("deleted_at", null)
     .single()
@@ -727,6 +801,27 @@ export async function softDeleteAppointmentAction(
     },
     actor.ip_address
   )
+
+  const deletedPatientUserId = await resolvePatientPortalUserId(
+    supabase,
+    existing.patient_id
+  )
+  await dispatchDomainEvent({
+    supabase,
+    eventType: "APPOINTMENT_CANCELLED",
+    recipientUserIds: [deletedPatientUserId, existing.practitioner_id],
+    actorUserId: actor.id,
+    params: {
+      actorName: actor.full_name,
+      dateLabel: String(existing.scheduled_at ?? "")
+        .slice(0, 16)
+        .replace("T", " "),
+    },
+    actionUrl: "/dashboard/appointments",
+    referenceTable: "appointments",
+    referenceId: existing.id,
+    dedupeKey: `appointment:deleted:${existing.id}`,
+  })
 
   revalidatePath("/dashboard")
   revalidatePath("/dashboard/appointments")

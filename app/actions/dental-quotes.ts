@@ -24,6 +24,10 @@ import {
   hasExecutiveClinicalAccess,
 } from "@/lib/auth/permissions"
 import { calculateBillingWithAdjustments } from "@/lib/financial/billing-adjustments"
+import {
+  dispatchDomainEvent,
+  resolvePatientPortalUserId,
+} from "@/lib/notifications/dispatch"
 import type { DentalTreatmentQuote } from "@/lib/types/dental"
 import type { DentalActionResult } from "@/app/actions/dental-records"
 
@@ -320,6 +324,25 @@ export async function createDentalTreatmentQuoteAction(
     return { success: false, error: itemsError.message }
   }
 
+  const patientUserId = await resolvePatientPortalUserId(
+    supabase,
+    values.patientId
+  )
+  await dispatchDomainEvent({
+    supabase,
+    eventType: "QUOTE_PROPOSED",
+    recipientUserIds: [patientUserId],
+    actorUserId: actor.id,
+    params: {
+      quoteNumber,
+      amountLabel: `${values.currency} ${adjTotals.netBillableTotal.toFixed(2)}`,
+    },
+    actionUrl: "/dashboard#portal-quotes",
+    referenceTable: "dental_treatment_quotes",
+    referenceId: quoteRow.id,
+    dedupeKey: `quote:proposed:${quoteRow.id}`,
+  })
+
   revalidatePath(`/dashboard/patients/${values.patientId}`)
   return {
     success: true,
@@ -485,6 +508,25 @@ export async function settleQuoteItemAction(
       .eq("id", quote.id)
   }
 
+  const settledPatientUserId = await resolvePatientPortalUserId(
+    supabase,
+    quote.patient_id
+  )
+  await dispatchDomainEvent({
+    supabase,
+    eventType: "QUOTE_ITEM_SETTLED",
+    recipientUserIds: [settledPatientUserId, quote.practitioner_id],
+    actorUserId: actor.id,
+    params: {
+      itemCode: item.procedure_code,
+      amountLabel: `${quote.currency} ${amountToSettle.toFixed(2)}`,
+    },
+    actionUrl: "/dashboard/invoices",
+    referenceTable: "financial_transactions",
+    referenceId: txRow.id,
+    dedupeKey: `quote-item:settled:${item.id}`,
+  })
+
   revalidatePath(`/dashboard/patients/${quote.patient_id}`)
   revalidatePath("/dashboard/invoices")
   revalidatePath("/dashboard")
@@ -631,6 +673,31 @@ export async function updateDentalQuoteStatusAction(
     },
     actor.ip_address
   )
+
+  if (updated.status === "APPROVED" || updated.status === "CANCELLED") {
+    const quotePatientUserId = isPatientRole
+      ? null
+      : await resolvePatientPortalUserId(supabase, quote.patient_id)
+    await dispatchDomainEvent({
+      supabase,
+      eventType:
+        updated.status === "APPROVED" ? "QUOTE_APPROVED" : "QUOTE_DECLINED",
+      recipientUserIds: isPatientRole
+        ? [quote.practitioner_id]
+        : [quotePatientUserId],
+      actorUserId: actor.id,
+      params: {
+        quoteNumber: updated.id.slice(0, 8).toUpperCase(),
+        actorName: actor.full_name,
+      },
+      actionUrl: isPatientRole
+        ? `/dashboard/patients/${quote.patient_id}`
+        : "/dashboard#portal-quotes",
+      referenceTable: "dental_treatment_quotes",
+      referenceId: updated.id,
+      dedupeKey: `quote:status:${updated.id}:${updated.status}`,
+    })
+  }
 
   revalidatePath("/dashboard")
   revalidatePath(`/dashboard/patients/${quote.patient_id}`)

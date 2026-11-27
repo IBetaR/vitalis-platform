@@ -299,15 +299,17 @@ sequenceDiagram
 
 ## 7. In-Platform UI & Component Integration Plan
 
-Vitalis Platform already has `notificationsSlot` in `components/layout/app-header.tsx` and the unified `<VitalisIcon />` design system (`components/ui/vitalis-icon.tsx`).
+Vitalis Platform already has `notificationsSlot` in `components/layout/app-header.tsx`, the unified `<VitalisIcon />` design system (`components/ui/vitalis-icon.tsx`), and official **shadcn/ui AI Elements** primitives (`components/ui/message-scroller.tsx`, `message.tsx`, `bubble.tsx`, `marker.tsx`, `trace.tsx`, `item.tsx`) that power both real-time notifications today and encrypted clinician↔patient chat threads in Phase 2.
 
-1. **Header Notification Bell (`components/notifications/notification-bell.tsx`):**
+1. **Header Notification Bell (`components/notifications/notification-bell-client.tsx`):**
    - Server Component wrapper (`components/notifications/notification-bell-server.tsx`) loads the initial unread count and top 15 notifications on SSR and passes them into `AppHeader` (`notificationsSlot={<NotificationBellServer user={user} />}`) — zero layout shift.
-   - Client Popover (`shadcn/ui` `Popover` + `ScrollArea` + `Badge` + `Tabs`) subscribes to a single user-scoped Supabase Realtime channel (`notifications:recipient_user_id=eq.${user.id}`) and refreshes on `visibilitychange` (handles mobile Safari/Chrome backgrounded tabs).
+   - Client Popover (`shadcn/ui` `Popover` + **Chat / `MessageScroller`** + **`Message` & `Bubble`** + **Checkpoint `Marker`**) subscribes to a single user-scoped Supabase Realtime channel (`notifications:recipient_user_id=eq.${user.id}`) and refreshes on `visibilitychange` (handles mobile Safari/Chrome backgrounded tabs).
+   - Chronological **Checkpoint** separators (`NotificationCheckpoint` built on `Marker variant="separator"` + `Button size="xs"`) group notifications by day (`Today`, `Yesterday`, date) and provide an inline unread catch-up checkpoint.
    - Category icons reuse `<VitalisIcon />` (`appointments`, `consents`, `benefits`, `ledger`, `inventory`, `credentials`, `governance`, `activity`).
-   - Quick tabs: **All**, **Action Required**, **Clinical**, **Billing**, **System**, plus **Mark all as read** and deep-link navigation to `action_url`.
-2. **Full Notifications Center (`/dashboard/notifications`):**
-   - Cursor-paginated inbox (`25/page`), category & severity filters, unread-only toggle, archive action, and admin-only **Delivery Health & DLQ Inspector** tab (`SYSTEM_ADMIN` / `AUDITOR`).
+2. **Full Notifications Center (`/dashboard/notifications` — `components/notifications/notifications-center-view.tsx`):**
+   - **Action Queue (`Trace` / `TraceCollapsible`):** Collapsible queue separating pending `ACTION_REQUIRED` / `CRITICAL` alerts from completed actions.
+   - **Confirmation Prompts (`Item` + `Button`):** Unread `ACTION_REQUIRED` / `CRITICAL` notifications render structured human-in-the-loop action prompts with primary deep-link, mark-read, and archive controls.
+   - **Live Feed (`MessageScroller` + `Message` + `Bubble` + `NotificationCheckpoint`):** Anchored scroll viewport with jump-to-latest button, category chips, unread-only filter, and live Realtime status `Marker`.
 3. **Preferences & Integrations in `/dashboard/settings`:**
    - Add a **Notifications & Channels** card next to Account Identity & Security Credentials: per-category toggles, locale preference, quiet hours, PWA Web Push opt-in, and (in Phases 3–4) Google Calendar OAuth & WhatsApp opt-in controls.
 4. **Encrypted Direct Messaging (`/dashboard/messages`, Phase 2):**

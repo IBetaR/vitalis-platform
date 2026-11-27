@@ -2134,5 +2134,170 @@
       "PROMOTIONAL": "Promotional",
       "PARTNER_BENEFIT": "Partner Benefit"
     }
+  },
+  "Notifications": {
+    "pageTitle": "Notifications",
+    "pageSubtitle": "Real-time clinical, operational, and billing alerts with zero exposed medical data.",
+    "bellAriaLabel": "Notifications ({count} unread)",
+    "bellTitle": "Notifications",
+    "unreadCountLabel": "{count} unread",
+    "allCaughtUp": "You are all caught up",
+    "markAllRead": "Mark all read",
+    "emptyBell": "No notifications to show here.",
+    "viewAllButton": "Open Notifications Center",
+    "migrationPendingNotice": "Notification database tables are not applied yet. Run the latest Supabase migration to persist and stream alerts.",
+    "centerTitle": "Inbox & Activity Feed",
+    "unreadShort": "unread",
+    "preferencesLink": "Preferences",
+    "emptyCenter": "No notifications match the selected filters.",
+    "openAction": "Open",
+    "markRead": "Mark read",
+    "archiveAction": "Archive notification",
+    "checkpointToday": "Today",
+    "checkpointYesterday": "Yesterday",
+    "checkpointUnread": "{count} unread above",
+    "checkpointRealtime": "Live realtime stream active",
+    "queuePending": "Action queue ({count} pending)",
+    "queueResolved": "Completed actions ({count})",
+    "scrollToLatest": "Jump to latest",
+    "confirmationRequired": "Action required to continue",
+    "filters": {
+      "all": "All",
+      "unread": "Unread",
+      "actionRequired": "Action Required",
+      "unreadOnly": "Unread only"
+    },
+    "severity": {
+      "INFO": "Info",
+      "ACTION_REQUIRED": "Action Required",
+      "WARNING": "Warning",
+      "CRITICAL": "Critical"
+    },
+    "categories": {
+      "ALL": "All",
+      "APPOINTMENT": "Appointments",
+      "CONSENT": "Consents",
+      "QUOTE": "Quotes",
+      "PAYMENT": "Payments",
+      "INVENTORY": "Inventory",
+      "VALIDATION": "Validations",
+      "ISSUE": "Security & Alerts",
+      "MESSAGE": "Messages"
+    },
+    "preferences": {
+      "title": "Notification Channels & Quiet Hours",
+      "description": "Manage your in-app alert delivery, preferred language, and quiet hours. External providers (Email, Web Push, WhatsApp) honor these rules automatically when enabled.",
+      "internalFirstBadge": "Internal-First Active",
+      "inAppLabel": "In-App Notifications",
+      "inAppHint": "Real-time header bell and notifications center alerts.",
+      "emailLabel": "Email Delivery (Outbox Ready)",
+      "emailHint": "Receive zero-PHI summaries with deep links when email transport is enabled.",
+      "localeLabel": "Background Notification Language",
+      "digestLabel": "Email Digest Frequency",
+      "digestImmediate": "Immediate per event",
+      "digestDaily": "Daily summary digest",
+      "digestOff": "Off (in-app only)",
+      "quietHoursLabel": "Enable Quiet Hours (defers non-critical external alerts)",
+      "mutedCategoriesLabel": "Mute Non-Critical Categories",
+      "mutedCategoriesHint": "Critical security alerts and required consent or quote actions always bypass mute rules.",
+      "saveButton": "Save Preferences",
+      "savingButton": "Saving...",
+      "savedSuccess": "Notification preferences saved.",
+      "saveError": "Could not save notification preferences."
+    },
+    "events": {
+      "appointmentCreated": {
+        "title": "New appointment scheduled",
+        "body": "{actorName} scheduled a {serviceType} appointment for {dateLabel}."
+      },
+      "appointmentConfirmed": {
+        "title": "Appointment confirmed",
+        "body": "{actorName} confirmed the appointment scheduled for {dateLabel}."
+      },
+      "appointmentCancelled": {
+        "title": "Appointment cancelled",
+        "body": "{actorName} cancelled the appointment scheduled for {dateLabel}."
+      },
+      "appointmentRescheduled": {
+        "title": "Appointment rescheduled",
+        "body": "{actorName} rescheduled the appointment to {dateLabel}."
+      },
+      "consentIssued": {
+        "title": "Consent form ready for review",
+        "body": "{practitionerName} issued a digital consent form awaiting your signature in the portal."
+      },
+      "consentSigned": {
+        "title": "Consent form signed",
+        "body": "{signerName} signed the digital consent ({verificationMethod})."
+      },
+      "consentDeclined": {
+        "title": "Consent form declined",
+        "body": "{signerName} declined the issued digital consent form."
+      },
+      "consentRevoked": {
+        "title": "Consent form revoked",
+        "body": "{signerName} revoked a previously signed consent form."
+      },
+      "quoteProposed": {
+        "title": "Treatment quote ready for review",
+        "body": "Quote {quoteNumber} ({amountLabel}) is ready for review and approval."
+      },
+      "quoteApproved": {
+        "title": "Treatment quote approved",
+        "body": "{actorName} approved treatment quote {quoteNumber}."
+      },
+      "quoteDeclined": {
+        "title": "Treatment quote declined",
+        "body": "{actorName} declined treatment quote {quoteNumber}."
+      },
+      "quoteItemSettled": {
+        "title": "Quote item settled",
+        "body": "Treatment item {itemCode} ({amountLabel}) has been settled."
+      },
+      "paymentSettled": {
+        "title": "Payment recorded",
+        "body": "A payment of {amountLabel} via {paymentMethod} was successfully recorded."
+      },
+      "invoiceGenerated": {
+        "title": "Invoice issued",
+        "body": "Invoice {invoiceNumber} for {amountLabel} is now available in your portal."
+      },
+      "proBonoInvoiceIssued": {
+        "title": "Pro-bono receipt issued",
+        "body": "Pro-bono clinical receipt {invoiceNumber} has been issued."
+      },
+      "paymentMismatch": {
+        "title": "Payment reconciliation alert",
+        "body": "Provider {provider} reported a mismatch for reference {referenceCode}."
+      },
+      "inventoryLowStock": {
+        "title": "Low clinical stock alert",
+        "body": "Item {sku} dropped to {remaining} units (threshold: {threshold})."
+      },
+      "inventoryInsufficient": {
+        "title": "Insufficient clinical stock warning",
+        "body": "Stock verification flagged shortages for: {itemsSummary}."
+      },
+      "licenseSubmitted": {
+        "title": "Practitioner credential submitted",
+        "body": "{practitionerName} submitted credential {credentialCode} for verification."
+      },
+      "licenseVerified": {
+        "title": "Professional license verified",
+        "body": "Your professional credential {credentialCode} has been verified."
+      },
+      "licenseRejected": {
+        "title": "Professional license requires attention",
+        "body": "Your credential {credentialCode} was rejected during verification. Please review your profile."
+      },
+      "patientPortalLinked": {
+        "title": "Patient portal activated",
+        "body": "Your account is now linked to {portalName}."
+      },
+      "securityAlert": {
+        "title": "Security alert",
+        "body": "Security monitor ({source}) raised alert {summaryCode}."
+      }
+    }
   }
 }

@@ -9,6 +9,7 @@
 
 import { revalidatePath } from "next/cache"
 import { getTranslations } from "next-intl/server"
+import { dispatchDomainEvent } from "@/lib/notifications/dispatch"
 import {
   AUDIT_ACTIONS,
   isSystemAdminActor,
@@ -387,6 +388,22 @@ export async function verifyPractitionerLicenseStatusAction(
     },
     actor.ip_address
   )
+
+  if (status === "VERIFIED" || status === "REJECTED") {
+    await dispatchDomainEvent({
+      supabase,
+      eventType: status === "VERIFIED" ? "LICENSE_VERIFIED" : "LICENSE_REJECTED",
+      recipientUserIds: [practitionerId],
+      actorUserId: actor.id,
+      params: {
+        credentialCode: licenseId.slice(0, 8).toUpperCase(),
+      },
+      actionUrl: `/dashboard/users/${practitionerId}`,
+      referenceTable: "practitioner_licenses",
+      referenceId: licenseId,
+      dedupeKey: `license:status:${licenseId}:${status}`,
+    })
+  }
 
   revalidatePath(`/dashboard/users/${practitionerId}`)
   revalidatePath("/dashboard/team")

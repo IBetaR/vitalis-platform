@@ -2134,5 +2134,170 @@
       "PROMOTIONAL": "Promocional",
       "PARTNER_BENEFIT": "Beneficio de Convenio"
     }
+  },
+  "Notifications": {
+    "pageTitle": "Notificaciones",
+    "pageSubtitle": "Alertas clínicas, operativas y de facturación en tiempo real sin exponer datos médicos sensibles.",
+    "bellAriaLabel": "Notificaciones ({count} sin leer)",
+    "bellTitle": "Notificaciones",
+    "unreadCountLabel": "{count} sin leer",
+    "allCaughtUp": "Estás al día",
+    "markAllRead": "Marcar todo leído",
+    "emptyBell": "No hay notificaciones para mostrar aquí.",
+    "viewAllButton": "Abrir Centro de Notificaciones",
+    "migrationPendingNotice": "Las tablas de notificaciones aún no están aplicadas. Ejecutá la última migración de Supabase para persistir y recibir alertas en vivo.",
+    "centerTitle": "Bandeja y Actividad",
+    "unreadShort": "sin leer",
+    "preferencesLink": "Preferencias",
+    "emptyCenter": "No hay notificaciones que coincidan con los filtros seleccionados.",
+    "openAction": "Abrir",
+    "markRead": "Marcar leída",
+    "archiveAction": "Archivar notificación",
+    "checkpointToday": "Hoy",
+    "checkpointYesterday": "Ayer",
+    "checkpointUnread": "{count} sin leer arriba",
+    "checkpointRealtime": "Transmisión en tiempo real activa",
+    "queuePending": "Cola de acciones ({count} pendientes)",
+    "queueResolved": "Acciones completadas ({count})",
+    "scrollToLatest": "Ir a las más recientes",
+    "confirmationRequired": "Acción requerida para continuar",
+    "filters": {
+      "all": "Todas",
+      "unread": "Sin leer",
+      "actionRequired": "Requiere acción",
+      "unreadOnly": "Solo sin leer"
+    },
+    "severity": {
+      "INFO": "Información",
+      "ACTION_REQUIRED": "Requiere acción",
+      "WARNING": "Advertencia",
+      "CRITICAL": "Crítica"
+    },
+    "categories": {
+      "ALL": "Todas",
+      "APPOINTMENT": "Turnos",
+      "CONSENT": "Consentimientos",
+      "QUOTE": "Presupuestos",
+      "PAYMENT": "Pagos",
+      "INVENTORY": "Inventario",
+      "VALIDATION": "Validaciones",
+      "ISSUE": "Seguridad y Alertas",
+      "MESSAGE": "Mensajes"
+    },
+    "preferences": {
+      "title": "Canales de Notificación y Horario Silencioso",
+      "description": "Configurá tus alertas internas, idioma preferido y horario silencioso. Los proveedores externos (Email, Web Push, WhatsApp) respetan estas reglas automáticamente al habilitarse.",
+      "internalFirstBadge": "Modo Interno Activo",
+      "inAppLabel": "Notificaciones en la App",
+      "inAppHint": "Campana en tiempo real en el encabezado y centro de notificaciones.",
+      "emailLabel": "Envío por Email (Outbox listo)",
+      "emailHint": "Recibí resúmenes sin datos clínicos (Zero-PHI) con enlaces seguros cuando el transporte por email esté activo.",
+      "localeLabel": "Idioma para Notificaciones en Segundo Plano",
+      "digestLabel": "Frecuencia de Resumen por Email",
+      "digestImmediate": "Inmediato por cada evento",
+      "digestDaily": "Resumen diario",
+      "digestOff": "Desactivado (solo en la app)",
+      "quietHoursLabel": "Activar Horario Silencioso (difiere alertas externas no críticas)",
+      "mutedCategoriesLabel": "Silenciar Categorías No Críticas",
+      "mutedCategoriesHint": "Las alertas críticas de seguridad y las acciones requeridas de consentimientos o presupuestos siempre omiten el silencio.",
+      "saveButton": "Guardar Preferencias",
+      "savingButton": "Guardando...",
+      "savedSuccess": "Preferencias de notificación guardadas.",
+      "saveError": "No se pudieron guardar las preferencias de notificación."
+    },
+    "events": {
+      "appointmentCreated": {
+        "title": "Nuevo turno programado",
+        "body": "{actorName} programó un turno de {serviceType} para el {dateLabel}."
+      },
+      "appointmentConfirmed": {
+        "title": "Turno confirmado",
+        "body": "{actorName} confirmó el turno programado para el {dateLabel}."
+      },
+      "appointmentCancelled": {
+        "title": "Turno cancelado",
+        "body": "{actorName} canceló el turno programado para el {dateLabel}."
+      },
+      "appointmentRescheduled": {
+        "title": "Turno reprogramado",
+        "body": "{actorName} reprogramó el turno para el {dateLabel}."
+      },
+      "consentIssued": {
+        "title": "Consentimiento listo para revisión",
+        "body": "{practitionerName} emitió un consentimiento digital pendiente de tu firma en el portal."
+      },
+      "consentSigned": {
+        "title": "Consentimiento firmado",
+        "body": "{signerName} firmó el consentimiento digital ({verificationMethod})."
+      },
+      "consentDeclined": {
+        "title": "Consentimiento rechazado",
+        "body": "{signerName} rechazó el consentimiento digital emitido."
+      },
+      "consentRevoked": {
+        "title": "Consentimiento revocado",
+        "body": "{signerName} revocó un consentimiento previamente firmado."
+      },
+      "quoteProposed": {
+        "title": "Presupuesto listo para revisión",
+        "body": "El presupuesto {quoteNumber} ({amountLabel}) está disponible para tu revisión y aprobación."
+      },
+      "quoteApproved": {
+        "title": "Presupuesto aprobado",
+        "body": "{actorName} aprobó el presupuesto de tratamiento {quoteNumber}."
+      },
+      "quoteDeclined": {
+        "title": "Presupuesto rechazado",
+        "body": "{actorName} rechazó el presupuesto de tratamiento {quoteNumber}."
+      },
+      "quoteItemSettled": {
+        "title": "Prestación de presupuesto abonada",
+        "body": "La prestación {itemCode} ({amountLabel}) fue registrada como abonada."
+      },
+      "paymentSettled": {
+        "title": "Pago registrado",
+        "body": "Se registró correctamente un pago de {amountLabel} mediante {paymentMethod}."
+      },
+      "invoiceGenerated": {
+        "title": "Comprobante emitido",
+        "body": "El comprobante {invoiceNumber} por {amountLabel} ya está disponible en tu portal."
+      },
+      "proBonoInvoiceIssued": {
+        "title": "Comprobante pro-bono emitido",
+        "body": "Se emitió el comprobante clínico pro-bono {invoiceNumber}."
+      },
+      "paymentMismatch": {
+        "title": "Alerta de conciliación de pago",
+        "body": "El proveedor {provider} informó una discrepancia para la referencia {referenceCode}."
+      },
+      "inventoryLowStock": {
+        "title": "Alerta de stock clínico bajo",
+        "body": "El insumo {sku} bajó a {remaining} unidades (umbral mínimo: {threshold})."
+      },
+      "inventoryInsufficient": {
+        "title": "Advertencia de stock insuficiente",
+        "body": "La verificación de inventario detectó faltantes en: {itemsSummary}."
+      },
+      "licenseSubmitted": {
+        "title": "Matrícula profesional enviada",
+        "body": "{practitionerName} envió la credencial {credentialCode} para verificación."
+      },
+      "licenseVerified": {
+        "title": "Matrícula profesional verificada",
+        "body": "Tu credencial profesional {credentialCode} fue verificada correctamente."
+      },
+      "licenseRejected": {
+        "title": "Matrícula profesional requiere revisión",
+        "body": "Tu credencial {credentialCode} fue rechazada en la verificación. Revisá tu perfil."
+      },
+      "patientPortalLinked": {
+        "title": "Portal del paciente activado",
+        "body": "Tu cuenta ya está vinculada a {portalName}."
+      },
+      "securityAlert": {
+        "title": "Alerta de seguridad",
+        "body": "El monitor de seguridad ({source}) generó la alerta {summaryCode}."
+      }
+    }
   }
 }

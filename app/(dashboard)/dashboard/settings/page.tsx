@@ -10,7 +10,9 @@ import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { ShieldCheck } from "lucide-react"
 
+import { getNotificationPreferencesAction } from "@/app/actions/notifications"
 import { UpdatePasswordForm } from "@/components/auth/update-password-form"
+import { NotificationPreferencesCard } from "@/components/notifications/notification-preferences-card"
 import { Badge } from "@/components/ui/badge"
 import {
   Card,
@@ -36,9 +38,10 @@ export default async function DashboardSettingsPage() {
     redirect("/login?error=account_inactive")
   }
 
-  const [t, tAuth] = await Promise.all([
+  const [t, tAuth, prefsRes] = await Promise.all([
     getTranslations("Settings"),
     getTranslations("Auth"),
+    getNotificationPreferencesAction(),
   ])
 
   return (
@@ -155,6 +158,11 @@ export default async function DashboardSettingsPage() {
             <UpdatePasswordForm mode="settings" />
           </CardContent>
         </Card>
+
+        {/* Notification Channels & Quiet Hours Preferences */}
+        {prefsRes.success && prefsRes.data && (
+          <NotificationPreferencesCard initialPreferences={prefsRes.data} />
+        )}
       </div>
     </div>
   )

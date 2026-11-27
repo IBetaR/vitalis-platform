@@ -12,6 +12,10 @@
 import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import {
+  dispatchDomainEvent,
+  resolvePatientPortalUserId,
+} from "@/lib/notifications/dispatch"
+import {
   issueDentalConsentSchema,
   respondToDentalConsentSchema,
   revokeDentalConsentSchema,
@@ -243,6 +247,24 @@ export async function issueDentalConsentAction(
     actor.ip_address
   )
 
+  const issuedPatientUserId = await resolvePatientPortalUserId(
+    supabase,
+    values.patientId
+  )
+  await dispatchDomainEvent({
+    supabase,
+    eventType: "CONSENT_ISSUED",
+    recipientUserIds: [issuedPatientUserId],
+    actorUserId: actor.id,
+    params: {
+      practitionerName: values.medicalStaffName,
+    },
+    actionUrl: "/dashboard#portal-consents",
+    referenceTable: "dental_informed_consents",
+    referenceId: data.id,
+    dedupeKey: `consent:issued:${data.id}`,
+  })
+
   revalidatePath(`/dashboard/patients/${values.patientId}`)
   revalidatePath("/dashboard")
   return {
@@ -365,6 +387,13 @@ export async function respondToDentalConsentAction(
   const hydrated = hydrateDentalConsentRow(rawConsent as DentalInformedConsent)
   const nowIso = new Date().toISOString()
 
+  const { data: consentDentalRecord } = await supabase
+    .from("dental_records")
+    .select("practitioner_id")
+    .eq("id", hydrated.dental_record_id)
+    .maybeSingle()
+  const consentPractitionerId = consentDentalRecord?.practitioner_id ?? null
+
   if (values.decision === "DECLINE") {
     const { data: declined, error: declineError } = await supabase
       .from("dental_informed_consents")
@@ -405,6 +434,20 @@ export async function respondToDentalConsentAction(
       },
       actor.ip_address
     )
+
+    await dispatchDomainEvent({
+      supabase,
+      eventType: "CONSENT_DECLINED",
+      recipientUserIds: [consentPractitionerId],
+      actorUserId: actor.id,
+      params: {
+        signerName: actor.full_name,
+      },
+      actionUrl: `/dashboard/patients/${ownPatient.id}`,
+      referenceTable: "dental_informed_consents",
+      referenceId: declined.id,
+      dedupeKey: `consent:declined:${declined.id}`,
+    })
 
     revalidatePath("/dashboard")
     revalidatePath(`/dashboard/patients/${ownPatient.id}`)
@@ -524,6 +567,21 @@ export async function respondToDentalConsentAction(
     actor.ip_address
   )
 
+  await dispatchDomainEvent({
+    supabase,
+    eventType: "CONSENT_SIGNED",
+    recipientUserIds: [consentPractitionerId],
+    actorUserId: actor.id,
+    params: {
+      signerName: values.typedFullName.trim() || actor.full_name,
+      verificationMethod,
+    },
+    actionUrl: `/dashboard/patients/${ownPatient.id}`,
+    referenceTable: "dental_informed_consents",
+    referenceId: signedRow.id,
+    dedupeKey: `consent:signed:${signedRow.id}`,
+  })
+
   revalidatePath("/dashboard")
   revalidatePath(`/dashboard/patients/${ownPatient.id}`)
   return {
@@ -637,6 +695,20 @@ export async function revokeDentalConsentAction(
     },
     actor.ip_address
   )
+
+  await dispatchDomainEvent({
+    supabase,
+    eventType: "CONSENT_REVOKED",
+    recipientUserIds: [existing.practitioner_signer_id ?? null],
+    actorUserId: actor.id,
+    params: {
+      signerName: actor.full_name,
+    },
+    actionUrl: `/dashboard/patients/${ownPatient.id}`,
+    referenceTable: "dental_informed_consents",
+    referenceId: revoked.id,
+    dedupeKey: `consent:revoked:${revoked.id}`,
+  })
 
   revalidatePath("/dashboard")
   revalidatePath(`/dashboard/patients/${ownPatient.id}`)
