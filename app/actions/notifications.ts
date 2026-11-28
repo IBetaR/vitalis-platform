@@ -8,7 +8,11 @@
 
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
-import { requireActiveActor } from "@/lib/auth/server-guard"
+import { createClient } from "@/lib/supabase/server"
+import {
+  fetchNotificationsFeedServer,
+  isMissingNotificationsTable,
+} from "@/lib/notifications/server-feed"
 import type {
   NotificationCategory,
   NotificationItem,
@@ -38,7 +42,9 @@ const updatePreferencesSchema = z.object({
   inAppEnabled: z.boolean().default(true),
   webPushEnabled: z.boolean().default(false),
   emailEnabled: z.boolean().default(true),
-  emailDigestFrequency: z.enum(["IMMEDIATE", "DAILY", "OFF"]).default("IMMEDIATE"),
+  emailDigestFrequency: z
+    .enum(["IMMEDIATE", "DAILY", "OFF"])
+    .default("IMMEDIATE"),
   whatsappEnabled: z.boolean().default(false),
   whatsappPhoneE164: z.string().trim().max(32).nullable().optional(),
   quietHoursEnabled: z.boolean().default(false),
@@ -50,15 +56,31 @@ const updatePreferencesSchema = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):([0-5]\d)$/)
     .default("07:00"),
-  quietHoursTimezone: z.string().trim().max(80).default("America/Argentina/Buenos_Aires"),
+  quietHoursTimezone: z
+    .string()
+    .trim()
+    .max(80)
+    .default("America/Argentina/Buenos_Aires"),
   mutedCategories: z.array(z.enum(VALID_CATEGORIES)).default([]),
 })
 
-function isMissingNotificationsTable(errorMessage?: string | null): boolean {
-  if (!errorMessage) return false
-  return /relation.*notifications|does not exist|schema cache/i.test(
-    errorMessage
-  )
+/**
+ * Lightweight authenticated user resolver for self-scoped notification tables
+ * (already protected by strict `recipient_user_id = auth.uid()` RLS policies).
+ * Avoids redundant profile/specialty/audit-IP round-trips on bell refreshes.
+ */
+async function requireNotificationSession() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser()
+
+  if (error || !user) {
+    throw new Error("Unauthorized: Active session required.")
+  }
+
+  return { supabase, userId: user.id }
 }
 
 export async function getNotificationsFeedAction(options?: {
@@ -72,52 +94,8 @@ export async function getNotificationsFeedAction(options?: {
   }>
 > {
   try {
-    const { supabase, actor } = await requireActiveActor()
-    const limit = Math.min(100, Math.max(1, options?.limit ?? 25))
-
-    let listQuery = supabase
-      .from("notifications")
-      .select("*")
-      .eq("recipient_user_id", actor.id)
-      .is("archived_at", null)
-      .order("created_at", { ascending: false })
-      .limit(limit)
-
-    if (options?.unreadOnly) {
-      listQuery = listQuery.is("read_at", null)
-    }
-    if (options?.category && options.category !== "ALL") {
-      listQuery = listQuery.eq("category", options.category)
-    }
-
-    const [listRes, countRes] = await Promise.all([
-      listQuery,
-      supabase
-        .from("notifications")
-        .select("id", { count: "exact", head: true })
-        .eq("recipient_user_id", actor.id)
-        .is("read_at", null)
-        .is("archived_at", null),
-    ])
-
-    if (listRes.error) {
-      if (isMissingNotificationsTable(listRes.error.message)) {
-        return {
-          success: true,
-          migrationPending: true,
-          data: { items: [], unreadCount: 0 },
-        }
-      }
-      return { success: false, error: listRes.error.message }
-    }
-
-    return {
-      success: true,
-      data: {
-        items: (listRes.data ?? []) as NotificationItem[],
-        unreadCount: countRes.count ?? 0,
-      },
-    }
+    const { supabase, userId } = await requireNotificationSession()
+    return await fetchNotificationsFeedServer(userId, options, supabase)
   } catch (err) {
     return {
       success: false,
@@ -130,14 +108,14 @@ export async function markNotificationReadAction(
   notificationId: string
 ): Promise<NotificationActionResult> {
   try {
-    const { supabase, actor } = await requireActiveActor()
+    const { supabase, userId } = await requireNotificationSession()
     const nowIso = new Date().toISOString()
 
     const { error } = await supabase
       .from("notifications")
       .update({ read_at: nowIso })
       .eq("id", notificationId)
-      .eq("recipient_user_id", actor.id)
+      .eq("recipient_user_id", userId)
       .is("read_at", null)
 
     if (error) {
@@ -156,13 +134,13 @@ export async function markNotificationReadAction(
 
 export async function markAllNotificationsReadAction(): Promise<NotificationActionResult> {
   try {
-    const { supabase, actor } = await requireActiveActor()
+    const { supabase, userId } = await requireNotificationSession()
     const nowIso = new Date().toISOString()
 
     const { error } = await supabase
       .from("notifications")
       .update({ read_at: nowIso })
-      .eq("recipient_user_id", actor.id)
+      .eq("recipient_user_id", userId)
       .is("read_at", null)
       .is("archived_at", null)
 
@@ -184,14 +162,14 @@ export async function archiveNotificationAction(
   notificationId: string
 ): Promise<NotificationActionResult> {
   try {
-    const { supabase, actor } = await requireActiveActor()
+    const { supabase, userId } = await requireNotificationSession()
     const nowIso = new Date().toISOString()
 
     const { error } = await supabase
       .from("notifications")
       .update({ archived_at: nowIso, read_at: nowIso })
       .eq("id", notificationId)
-      .eq("recipient_user_id", actor.id)
+      .eq("recipient_user_id", userId)
 
     if (error) {
       return { success: false, error: error.message }
@@ -211,16 +189,16 @@ export async function getNotificationPreferencesAction(): Promise<
   NotificationActionResult<NotificationPreferences>
 > {
   try {
-    const { supabase, actor } = await requireActiveActor()
+    const { supabase, userId } = await requireNotificationSession()
 
     const { data, error } = await supabase
       .from("notification_preferences")
       .select("*")
-      .eq("user_id", actor.id)
+      .eq("user_id", userId)
       .maybeSingle()
 
     const defaultPrefs: NotificationPreferences = {
-      user_id: actor.id,
+      user_id: userId,
       preferred_locale: "es",
       in_app_enabled: true,
       web_push_enabled: false,
@@ -283,12 +261,12 @@ export async function updateNotificationPreferencesAction(
   }
 
   try {
-    const { supabase, actor } = await requireActiveActor()
+    const { supabase, userId } = await requireNotificationSession()
     const v = parsed.data
     const nowIso = new Date().toISOString()
 
     const payload = {
-      user_id: actor.id,
+      user_id: userId,
       preferred_locale: v.preferredLocale,
       in_app_enabled: v.inAppEnabled,
       web_push_enabled: v.webPushEnabled,

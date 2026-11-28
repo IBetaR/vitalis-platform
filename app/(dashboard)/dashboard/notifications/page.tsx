@@ -9,7 +9,7 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 
-import { getNotificationsFeedAction } from "@/app/actions/notifications"
+import { fetchNotificationsFeedServer } from "@/lib/notifications/server-feed"
 import { NotificationsCenterView } from "@/components/notifications/notifications-center-view"
 import { VitalisIcon } from "@/components/ui/vitalis-icon"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
@@ -30,7 +30,7 @@ export default async function DashboardNotificationsPage() {
 
   const [t, feed] = await Promise.all([
     getTranslations("Notifications"),
-    getNotificationsFeedAction({ limit: 50 }),
+    fetchNotificationsFeedServer(currentUser.id, { limit: 50 }),
   ])
 
   const items = feed.success && feed.data ? feed.data.items : []
