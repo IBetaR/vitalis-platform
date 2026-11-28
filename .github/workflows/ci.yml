@@ -1,0 +1,63 @@
+name: Vitalis CI
+
+on:
+  push:
+    branches:
+      - develop
+      - staging
+      - main
+      - master
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - develop
+      - staging
+      - main
+      - master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Unit Tests & Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate channel build metadata
+        run: pnpm version:generate
+
+      - name: TypeScript strict typecheck
+        run: pnpm typecheck
+
+      - name: Run Vitest security, RBAC & i18n parity suites
+        run: pnpm test
+
+      - name: Verify Next.js production build
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_APP_ENV: ${{ github.ref_name == 'main' || github.ref_name == 'master' && 'production' || (github.ref_name == 'staging' && 'beta' || 'alpha') }}
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-publishable-key
+          NEXT_PUBLIC_SITE_URL: https://ci-preview.vitalis.health
+          CLINICAL_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef

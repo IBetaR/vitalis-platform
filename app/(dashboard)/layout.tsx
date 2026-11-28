@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 
 import { AppHeader } from "@/components/layout/app-header"
 import { AppSidebar } from "@/components/layout/app-sidebar"
+import { EnvironmentBanner } from "@/components/layout/environment-banner"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getUserById } from "@/lib/api/users"
 
@@ -33,6 +34,7 @@ export default async function DashboardLayout({
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <EnvironmentBanner />
         <AppHeader user={fullUser} />
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-8xl mx-auto px-4 py-6 md:px-6 md:py-8">

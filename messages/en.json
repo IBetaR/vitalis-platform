@@ -411,6 +411,9 @@
     "tagline": "Multi-professional clinical SaaS platform for independent specialists, multi-specialty clinics, and institutional health networks—built with privacy by design.",
     "developedBy": "Developed by"
   },
+  "EnvironmentBanner": {
+    "nonProductionNotice": "Non-production clinical environment — do not enter real patient PHI or live billing credentials."
+  },
   "Dashboard": {
     "title": "Comprehensive Clinical Dashboard",
     "subtitle": "Centralized management of patients, multi-specialty records, and operational governance.",

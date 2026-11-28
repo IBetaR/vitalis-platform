@@ -173,8 +173,19 @@ export function AppSidebar({
         <div className="flex items-center gap-1.5 font-mono">
           <VitalisIcon name="brand" size="xs" />
           <span>v{APP_VERSION}</span>
-          <span className="text-[9px] uppercase opacity-75">
-            [{APP_BUILD_STAGE}]
+          <span
+            className={cn(
+              "rounded px-1 py-0.5 text-[9px] font-semibold uppercase",
+              APP_BUILD_STAGE === "PROD"
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : APP_BUILD_STAGE === "BETA" || APP_BUILD_STAGE === "RC"
+                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  : APP_BUILD_STAGE === "ALPHA"
+                    ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                    : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+            )}
+          >
+            {APP_BUILD_STAGE}
           </span>
         </div>
         {userRole && (

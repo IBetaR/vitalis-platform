@@ -411,6 +411,9 @@
     "tagline": "Plataforma SaaS clínica multiprofesional para especialistas independientes, clínicas multiespecialidad y redes institucionales de salud—construida con privacidad por diseño.",
     "developedBy": "Desarrollado por"
   },
+  "EnvironmentBanner": {
+    "nonProductionNotice": "Entorno clínico de pruebas (no productivo) — no ingreses datos reales de pacientes (PHI) ni credenciales de facturación reales."
+  },
   "Dashboard": {
     "title": "Panel Clínico Integral",
     "subtitle": "Gestión centralizada de pacientes, registros multiespecialidad y gobernanza operativa.",

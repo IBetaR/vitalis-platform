@@ -1,0 +1,11 @@
+{
+  "name": "vitalis-platform",
+  "version": "0.0.1",
+  "env": "production",
+  "channel": "stable",
+  "stage": "PROD",
+  "isProduction": true,
+  "gitBranch": "master",
+  "gitSha": "70af723",
+  "buildTime": "2026-11-28T03:28:36.265Z"
+}

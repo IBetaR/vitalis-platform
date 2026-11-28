@@ -18,6 +18,7 @@ Each document owns a single non-overlapping domain:
 | [Appointment Reminders Implementation Roadmap](./appointment-reminders-implementation-roadmap.md) | End-to-end architecture and rollout plan for automatic 24-hour appointment reminders (`/api/cron/appointment-reminders`), specialist manual "Send Reminder" triggers, Zero-PHI deduplication, and seamless Phases 2–4 external channel fan-out (Email, Web Push, WhatsApp Cloud API, Google Calendar). |
 | [Universal Questionnaire, Feedback & FAQ Triage Engine](./universal_questionnaire_intake_engine_agent_implementation_guide.md) | Schema-driven `shadcn/ui` Base Questionnaire blueprint for CSAT, complaints, doubts, service requests, and interactive FAQ triage, hardened with Vitalis RBAC/RLS, AES-256-GCM notes encryption, and direct integration with the Notifications Engine across Phases 1–4. |
 | [Brand Assets, Icons & Creative Scope](./brand-assets-and-creative-scope.md) | Visual identity tokens, SVG logos, favicons, OpenGraph/PWA manifest inventory, custom duotone module icons, Mermaid flowcharts, pitch deck & infographic blueprints, and EN/ES social campaign kit. |
+| [Release, Versioning & Multi-Environment Runbook](./release-and-versioning-guide.md) | SemVer 2.0.0 multi-channel releases (`dev`/`alpha`/`beta`/`rc`/`production`), `pnpm release:*` CLI, channel-gated feature flags, `app/robots.ts` non-production indexing guard, GitHub Actions CI, Supabase isolation, and rollback checklist. |
 
 ---
 

@@ -44,8 +44,18 @@ export function AppHeaderClient({
       <div className="hidden items-center gap-1.5 rounded-md border bg-muted/60 px-2.5 py-1 font-mono text-[11px] font-medium text-muted-foreground md:flex">
         <VitalisIcon name="brand" size="xs" />
         <span>v{APP_VERSION}</span>
-        <span className="text-[9px] uppercase opacity-75">
-          [{APP_BUILD_STAGE}]
+        <span
+          className={
+            APP_BUILD_STAGE === "PROD"
+              ? "rounded bg-emerald-500/15 px-1 py-0.5 text-[9px] font-semibold text-emerald-700 uppercase dark:text-emerald-300"
+              : APP_BUILD_STAGE === "BETA" || APP_BUILD_STAGE === "RC"
+                ? "rounded bg-amber-500/15 px-1 py-0.5 text-[9px] font-semibold text-amber-700 uppercase dark:text-amber-300"
+                : APP_BUILD_STAGE === "ALPHA"
+                  ? "rounded bg-rose-500/15 px-1 py-0.5 text-[9px] font-semibold text-rose-700 uppercase dark:text-rose-300"
+                  : "rounded bg-sky-500/15 px-1 py-0.5 text-[9px] font-semibold text-sky-700 uppercase dark:text-sky-300"
+          }
+        >
+          {APP_BUILD_STAGE}
         </span>
       </div>
 

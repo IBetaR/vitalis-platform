@@ -9,7 +9,7 @@ import { ShieldCheck } from "lucide-react"
 
 import { BrandLogo } from "@/components/layout/brand-logo"
 import { cn } from "@/lib/utils"
-import { APP_VERSION } from "@/lib/config/version"
+import { APP_BUILD_STAGE, APP_VERSION } from "@/lib/config/version"
 
 interface SiteFooterProps {
   className?: string
@@ -41,8 +41,20 @@ export async function SiteFooter({ className, hideCredit }: SiteFooterProps) {
           <span className="font-medium text-foreground/90">
             © {currentYear} {tBrand("name")}
           </span>
-          <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+          <span
+            className={cn(
+              "rounded px-1.5 py-0.5 font-mono text-[10px] font-medium",
+              APP_BUILD_STAGE === "PROD"
+                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                : APP_BUILD_STAGE === "BETA" || APP_BUILD_STAGE === "RC"
+                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  : APP_BUILD_STAGE === "ALPHA"
+                    ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                    : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+            )}
+          >
             v{APP_VERSION}
+            {APP_BUILD_STAGE !== "PROD" ? ` (${APP_BUILD_STAGE})` : ""}
           </span>
           <span className="inline-flex items-center gap-1 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
             <ShieldCheck
