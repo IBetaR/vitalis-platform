@@ -1,161 +1,141 @@
-// scripts/generate-version.js
-// Generates channel-aware SemVer 2.0.0 build metadata in:
-//   - lib/config/version.ts (typed runtime constants)
-//   - lib/constants/build-info.json (machine-readable build manifest)
-import fs from "fs"
-import path from "path"
-import { fileURLToPath } from "url"
-import { execSync } from "child_process"
+#!/usr/bin/env node
+/**
+ * scripts/generate-version.js
+ * Generates channel-aware SemVer 2.0.0 build metadata in `lib/constants/build-info.json`.
+ * Automatically invoked via `pnpm version:gen`, `pnpm version:generate`, `prebuild`,
+ * and `scripts/release.js`.
+ *
+ * Anti-churn guard: skips rewriting `builtAt` if version/channel/env/branch/sha
+ * are unchanged unless `--force` is passed (used in `prebuild` and `release.js`).
+ */
+
+import fs from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { execSync } from "node:child_process"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+const repoRoot = path.resolve(__dirname, "..")
+const forceWrite = process.argv.includes("--force")
 
-function resolveStageAndEnv({ explicitEnv, version, branch, nodeEnv }) {
-  const explicit = String(explicitEnv ?? "")
-    .trim()
-    .toLowerCase()
-
-  if (explicit === "production" || explicit === "prod") {
-    return { env: "production", channel: "stable", stage: "PROD" }
-  }
-  if (explicit === "rc") {
-    return { env: "rc", channel: "rc", stage: "RC" }
-  }
-  if (explicit === "beta" || explicit === "staging") {
-    return { env: "beta", channel: "beta", stage: "BETA" }
-  }
-  if (explicit === "alpha") {
-    return { env: "alpha", channel: "alpha", stage: "ALPHA" }
-  }
-  if (explicit === "development" || explicit === "dev" || explicit === "local") {
-    return { env: "development", channel: "dev", stage: "DEV" }
-  }
-
-  const lowerVersion = String(version ?? "").toLowerCase()
-  if (lowerVersion.includes("-alpha")) {
-    return { env: "alpha", channel: "alpha", stage: "ALPHA" }
-  }
-  if (lowerVersion.includes("-beta")) {
-    return { env: "beta", channel: "beta", stage: "BETA" }
-  }
-  if (lowerVersion.includes("-rc")) {
-    return { env: "rc", channel: "rc", stage: "RC" }
-  }
-  if (lowerVersion.includes("-dev")) {
-    return { env: "development", channel: "dev", stage: "DEV" }
-  }
-
-  const lowerBranch = String(branch ?? "").toLowerCase()
-  if (
-    lowerBranch === "develop" ||
-    lowerBranch === "dev" ||
-    lowerBranch.includes("alpha")
-  ) {
-    return { env: "alpha", channel: "alpha", stage: "ALPHA" }
-  }
-  if (lowerBranch === "staging" || lowerBranch.includes("beta")) {
-    return { env: "beta", channel: "beta", stage: "BETA" }
-  }
-  if (lowerBranch.startsWith("release/") || lowerBranch.includes("rc")) {
-    return { env: "rc", channel: "rc", stage: "RC" }
-  }
-  if (
-    lowerBranch &&
-    lowerBranch !== "main" &&
-    lowerBranch !== "master" &&
-    lowerBranch !== "head"
-  ) {
-    return { env: "development", channel: "dev", stage: "DEV" }
-  }
-
-  if (String(nodeEnv ?? "").toLowerCase() === "development") {
-    return { env: "development", channel: "dev", stage: "DEV" }
-  }
-
-  return { env: "production", channel: "stable", stage: "PROD" }
-}
-
-try {
-  const packageJsonPath = path.join(__dirname, "../package.json")
-  const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"))
-
-  const baseVersion = packageJson.version || "0.0.1"
-
-  let branch =
-    process.env.VERCEL_GIT_COMMIT_REF ||
-    process.env.GITHUB_REF_NAME ||
-    "master"
-  let commitHash =
-    (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "").slice(
-      0,
-      7
-    ) || "local"
-
+function runGit(cmd, fallback) {
   try {
-    branch = execSync("git rev-parse --abbrev-ref HEAD", {
-      stdio: ["ignore", "pipe", "ignore"],
-    })
-      .toString()
-      .trim()
-    commitHash = execSync("git rev-parse --short HEAD", {
+    return execSync(cmd, {
+      cwd: repoRoot,
       stdio: ["ignore", "pipe", "ignore"],
     })
       .toString()
       .trim()
   } catch {
-    // Fallback to CI env vars or defaults when git metadata is unavailable
+    return fallback
+  }
+}
+
+function detectChannel(version) {
+  const lower = String(version ?? "").toLowerCase()
+  if (lower.includes("-alpha")) return "alpha"
+  if (lower.includes("-beta")) return "beta"
+  if (lower.includes("-rc")) return "rc"
+  return "stable"
+}
+
+function detectAppEnv({ explicitEnv, channel, branch, nodeEnv }) {
+  const explicit = String(explicitEnv ?? "")
+    .trim()
+    .toLowerCase()
+  if (
+    explicit === "development" ||
+    explicit === "alpha" ||
+    explicit === "beta" ||
+    explicit === "rc" ||
+    explicit === "staging" ||
+    explicit === "production"
+  ) {
+    return explicit
   }
 
-  const resolved = resolveStageAndEnv({
+  if (channel === "alpha") return "alpha"
+  if (channel === "beta") return "beta"
+  if (channel === "rc") return "staging"
+
+  const lowerBranch = String(branch ?? "").toLowerCase()
+  if (lowerBranch === "develop" || lowerBranch.includes("alpha")) return "alpha"
+  if (lowerBranch === "staging" || lowerBranch.includes("beta")) return "beta"
+
+  return String(nodeEnv ?? "").toLowerCase() === "production"
+    ? "production"
+    : "development"
+}
+
+try {
+  const pkgPath = path.join(repoRoot, "package.json")
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"))
+  const version = pkg.version || "0.0.1"
+
+  const gitSha =
+    process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ||
+    process.env.CF_PAGES_COMMIT_SHA?.slice(0, 7) ||
+    process.env.GITHUB_SHA?.slice(0, 7) ||
+    runGit("git rev-parse --short HEAD", "local")
+
+  const gitBranch =
+    process.env.VERCEL_GIT_COMMIT_REF ||
+    process.env.CF_PAGES_BRANCH ||
+    process.env.GITHUB_REF_NAME ||
+    runGit("git rev-parse --abbrev-ref HEAD", "local")
+
+  const channel = detectChannel(version)
+  const appEnv = detectAppEnv({
     explicitEnv: process.env.NEXT_PUBLIC_APP_ENV,
-    version: baseVersion,
-    branch,
+    channel,
+    branch: gitBranch,
     nodeEnv: process.env.NODE_ENV,
   })
 
-  const buildTime = new Date().toISOString()
-  const isProduction = resolved.env === "production"
+  const outPath = path.join(repoRoot, "lib/constants/build-info.json")
+  fs.mkdirSync(path.dirname(outPath), { recursive: true })
 
-  const buildInfo = {
-    name: packageJson.name || "vitalis-platform",
-    version: baseVersion,
-    env: resolved.env,
-    channel: resolved.channel,
-    stage: resolved.stage,
-    isProduction,
-    gitBranch: branch,
-    gitSha: commitHash,
-    buildTime,
+  if (!forceWrite && fs.existsSync(outPath)) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(outPath, "utf8"))
+      if (
+        prev.name === pkg.name &&
+        prev.version === version &&
+        prev.channel === channel &&
+        prev.appEnv === appEnv &&
+        prev.gitBranch === gitBranch &&
+        prev.gitSha === gitSha
+      ) {
+        console.log(
+          `[build-info.json] Up to date: v${version} (${channel} · ${appEnv} · ${gitBranch}@${gitSha})`
+        )
+        process.exit(0)
+      }
+    } catch {
+      // Rewrite if existing JSON is malformed
+    }
   }
 
-  const buildInfoPath = path.join(__dirname, "../lib/constants/build-info.json")
-  fs.writeFileSync(buildInfoPath, `${JSON.stringify(buildInfo, null, 2)}\n`)
+  const versionPayload = {
+    name: pkg.name || "vitalis-platform",
+    version,
+    channel,
+    appEnv,
+    gitBranch,
+    gitSha,
+    builtAt: new Date().toISOString(),
+  }
 
-  const versionConfig = `// AUTO-GENERATED FILE. DO NOT EDIT MANUALLY.
-// Source: scripts/generate-version.js
-import type {
-  AppEnvironment,
-  BuildStageLabel,
-  ReleaseChannel,
-} from "@/lib/config/release"
-
-export const APP_VERSION = "${baseVersion}"
-export const APP_ENV: AppEnvironment = "${resolved.env}"
-export const APP_CHANNEL: ReleaseChannel = "${resolved.channel}"
-export const APP_BUILD_STAGE: BuildStageLabel = "${resolved.stage}"
-export const APP_IS_PRODUCTION = ${isProduction}
-export const APP_GIT_BRANCH = "${branch}"
-export const APP_COMMIT_HASH = "${commitHash}"
-export const APP_BUILD_TIME = "${buildTime}"
-export const APP_IDENTIFIER = \`v\${APP_VERSION} [\${APP_BUILD_STAGE}]\`
-`
-
-  const targetPath = path.join(__dirname, "../lib/config/version.ts")
-  fs.writeFileSync(targetPath, versionConfig)
+  fs.writeFileSync(
+    outPath,
+    `${JSON.stringify(versionPayload, null, 2)}\n`,
+    "utf8"
+  )
   console.log(
-    `[Version Auto-Generated] v${baseVersion} [${resolved.stage}] (${resolved.env} · ${branch}@${commitHash})`
+    `[build-info.json] Generated v${version} (${channel} · ${appEnv} · ${gitBranch}@${gitSha})`
   )
 } catch (error) {
-  console.error("Failed to generate version config:", error)
+  console.error("Failed to generate build-info.json:", error)
   process.exit(1)
 }

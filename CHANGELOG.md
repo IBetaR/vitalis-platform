@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to **Vitalis Platform** follow [SemVer 2.0.0](https://semver.org/) and [Conventional Commits](https://www.conventionalcommits.org/).
+
+## [v0.1.0-alpha.1] - 2026-11-28
+
+### Features
+- feat: implement SemVer 2.0.0 support with channel resolution and feature flags (`23645ca`)
+- feat(notifications): refactor notification fetching to use server-side loader and improve performance (`70af723`)
+- feat(notifications): integrate notifications page into dashboard navigation and update translations (`5311db7`)
+- feat(appointments,notifications): add 24h automatic reminders and specialist manual reminder action (`5d44959`)
+- feat(theme,landing,icons): adopt clinical OKLCH theme and upgrade multi-professional SaaS landing page (`25d5f01`)
+- feat(loyalty,notifications): add post-completion thank-you invites, care tier ranking, and automatic voucher rewards (`496f0af`)
+- feat(questionnaires): implement universal questionnaire, feedback, and FAQ triage engine (`92ef1b9`)
+- feat(appointments): update appointment cancellation logic to set transaction status and handle financial transactions appropriately (`6e1236b`)
+- feat(appointments): implement appointment cancellation flow with zero fee reset and notification alerts (`f3b2373`)
+- feat(notifications): implement internal-first notifications core with shadcn AI Elements UI (`349fe38`)
+- feat(auth,billing,i18n): align auth icons with VitalisIcon, modernize ClinicalPaymentDialog, and localize dental-quotes errors (`4ed4e10`)
+- feat(consents,ui,i18n): extract responsive consent dialogs and add action-impact confirmation alerts (`94c55dd`)
+- feat(ui,navigation,dashboard): add responsive VitalisIcon system and unify custom module SVGs across app (`5f9d451`)
+- feat(brand,landing,dental): add SVG brand/icon kit, refresh landing page, and fix DentalQuotesPanel Tab 4 layout overflow (`acf698c`)
+- feat(settings): implement account and security settings page with password update functionality (`2aec001`)
+- feat(auth): add OAuth/recovery callback, password update flow, and session security hardening (`f58134a`)
+- feat(practices): scope practice inventory and catalog seeding by clinical specialty (`45099bb`)
+- feat(patient-portal): restore patient navigation, auto-link patient accounts, and redesign portal with shadcn/ui (`300b608`)
+- feat: enhance appointment management with patient decision handling and role-based filters (`0d0c625`)
+- feat: enhance BillingAdjustmentsEditor with new UI components and styles (`7cddf3d`)
+- feat: update application version and commit hash; enhance dental billing tests for stock management; add new messages for stock warnings and inventory movements in English and Spanish (`1520823`)
+- feat: add practice management view component and enhance database migration scripts (`872f321`)
+- feat(patient-portal): enhance patient portal data retrieval with billing summaries and quotes (`64577c5`)
+
+### Fixes
+- fix(notifications): update role checks to ensure proper type casting and enhance notification preferences handling (`cf3d51a`)
+- fix: update background color classes for ClinicalRecordSummaryCard and PatientsListPanel components (`f64b8b7`)
+- fix: update background color classes for financial analytics and recent clinical records tables (`315533c`)
+
+### Other
+- chore: update build information with new commit hash and build time (`75ad197`)
+- refactor(notifications,architecture): update roadmap to production blueprint, enhance architectural principles, and clarify integration strategies (`3e4de1e`)
+- refactor(dental,ui,i18n): modularize OdontologyView suite tabs into dedicated components (`b86b58e`)
+- Refactor Specialist Dashboard and Stats Grid components with shadcn/ui integration (`56ec752`)

@@ -181,17 +181,17 @@ function main() {
     `${JSON.stringify(packageJson, null, 2)}\n`
   )
 
-  // 2. Regenerate lib/config/version.ts & lib/constants/build-info.json
+  // 2. Regenerate lib/constants/build-info.json
   const targetEnv =
     target === "alpha"
       ? "alpha"
       : target === "beta"
         ? "beta"
         : target === "rc"
-          ? "rc"
+          ? "staging"
           : "production"
 
-  execSync("node scripts/generate-version.js", {
+  execSync("node scripts/generate-version.js --force", {
     cwd: repoRoot,
     stdio: "inherit",
     env: { ...process.env, NEXT_PUBLIC_APP_ENV: targetEnv },
@@ -214,7 +214,7 @@ function main() {
   )
 
   console.log(
-    `\nUpdated package.json, lib/config/version.ts, lib/constants/build-info.json, and CHANGELOG.md.`
+    `\nUpdated package.json, lib/constants/build-info.json, and CHANGELOG.md.`
   )
 
   if (shouldTag) {
@@ -226,14 +226,13 @@ function main() {
     console.log(`Created annotated git tag ${tagName}.`)
   } else {
     console.log("\nRecommended next steps:")
-    console.log("  1. Verify: pnpm typecheck && pnpm test")
+    console.log("  1. pnpm typecheck && pnpm test")
     console.log(
-      "  2. Commit staged release files (or run /cms for a Conventional Commit message)"
+      "  2. git add package.json lib/constants/build-info.json CHANGELOG.md"
     )
-    console.log(
-      `  3. Tag:    git tag -a v${nextVersion} -m "Release v${nextVersion}"`
-    )
-    console.log(`  4. Push:   git push && git push origin v${nextVersion}`)
+    console.log(`  3. git commit -m "chore(release): v${nextVersion}" (or run /cms)`)
+    console.log(`  4. git tag -a v${nextVersion} -m "Release v${nextVersion}"`)
+    console.log("  5. git push origin HEAD --follow-tags")
   }
 }
 

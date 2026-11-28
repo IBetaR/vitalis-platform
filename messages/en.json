@@ -409,7 +409,19 @@
   },
   "SiteFooter": {
     "tagline": "Multi-professional clinical SaaS platform for independent specialists, multi-specialty clinics, and institutional health networks—built with privacy by design.",
-    "developedBy": "Developed by"
+    "developedBy": "Developed by",
+    "defaultRegion": "LATAM Node · TLS 1.3",
+    "securityNote": "RBAC · RLS · AES-256 · Zero-PHI",
+    "platformHeading": "Platform",
+    "accessHeading": "Access & Portals",
+    "platformNote": "Vitalis Clinical OS · Privacy by Design",
+    "rights": "© {year} Vitalis Platform. All rights reserved.",
+    "links": {
+      "roleWorkspaces": "Role Workspaces",
+      "signIn": "Sign In",
+      "clinicalDashboard": "Clinical Dashboard",
+      "notificationsCenter": "Notifications Center"
+    }
   },
   "EnvironmentBanner": {
     "nonProductionNotice": "Non-production clinical environment — do not enter real patient PHI or live billing credentials."

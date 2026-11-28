@@ -54,9 +54,7 @@ feat/* or fix/*  ──(PR + CI)──▶  develop  ──▶  deploys Alpha (NE
 
 ## 4. Release Commands & Build Metadata
 
-Build metadata is auto-generated on every `pnpm dev`, `pnpm build`, and `pnpm version:generate` into:
-- `lib/config/version.ts` (`APP_VERSION`, `APP_ENV`, `APP_CHANNEL`, `APP_BUILD_STAGE`, `APP_IS_PRODUCTION`, `APP_GIT_BRANCH`, `APP_COMMIT_HASH`, `APP_BUILD_TIME`, `APP_IDENTIFIER`)
-- `lib/constants/build-info.json` (machine-readable build manifest)
+Build metadata is auto-generated into `lib/constants/build-info.json` on `pnpm version:gen` / `prebuild` / `scripts/release.js` (with an anti-churn guard so local development never dirties git with timestamp-only diffs), while `lib/config/version.ts` is a static, zero-churn runtime module that derives `APP_VERSION`, `RELEASE_CHANNEL`, `APP_ENV`, `IS_PRODUCTION`, `IS_PRERELEASE`, and `APP_BUILD_STAGE` dynamically from `package.json`, `build-info.json`, `NEXT_PUBLIC_APP_ENV`, and `NEXT_PUBLIC_APP_STAGE`.
 
 ### One-Command SemVer Promotion Scripts
 

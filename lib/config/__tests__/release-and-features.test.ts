@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
   computeNextSemver,
+  isProductionEnvironment,
+  parseReleaseChannel,
   parseSemver,
   resolveAppEnvironment,
 } from "@/lib/config/release"
@@ -27,6 +29,13 @@ describe("release versioning — SemVer 2.0.0 & channel resolution", () => {
       prereleaseChannel: "beta",
       prereleaseNumber: 2,
     })
+    expect(parseReleaseChannel("0.2.0-alpha.1")).toBe("alpha")
+    expect(parseReleaseChannel("0.2.0-beta.3")).toBe("beta")
+    expect(parseReleaseChannel("1.0.0-rc.1")).toBe("rc")
+    expect(parseReleaseChannel("1.0.0")).toBe("stable")
+    expect(isProductionEnvironment("production")).toBe(true)
+    expect(isProductionEnvironment("staging")).toBe(false)
+    expect(isProductionEnvironment("beta")).toBe(false)
   })
 
   it("promotes cleanly across alpha -> beta -> rc -> prod -> minor -> major", () => {
@@ -86,6 +95,19 @@ describe("release versioning — SemVer 2.0.0 & channel resolution", () => {
       env: "beta",
       channel: "beta",
       stage: "BETA",
+      isProduction: false,
+    })
+
+    expect(
+      resolveAppEnvironment({
+        explicitEnv: "staging",
+        version: "1.0.0-rc.1",
+        branch: "staging",
+      })
+    ).toEqual({
+      env: "staging",
+      channel: "rc",
+      stage: "STAGING",
       isProduction: false,
     })
 

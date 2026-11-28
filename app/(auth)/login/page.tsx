@@ -69,7 +69,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </div>
       </div>
 
-      <SiteFooter />
+      <SiteFooter variant="compact" />
     </div>
   )
 }

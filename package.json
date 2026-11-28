@@ -1,9 +1,10 @@
 {
   "name": "vitalis-platform",
-  "version": "0.0.1",
+  "version": "0.1.0-alpha.1",
   "type": "module",
   "private": true,
   "scripts": {
+    "version:gen": "node scripts/generate-version.js",
     "version:generate": "node scripts/generate-version.js",
     "release:alpha": "node scripts/release.js alpha",
     "release:beta": "node scripts/release.js beta",
@@ -13,8 +14,7 @@
     "release:major": "node scripts/release.js major",
     "release:stable": "node scripts/release.js stable",
     "release:prod": "node scripts/release.js prod",
-    "predev": "node scripts/generate-version.js",
-    "prebuild": "node scripts/generate-version.js",
+    "prebuild": "node scripts/generate-version.js --force",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

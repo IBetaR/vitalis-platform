@@ -26,6 +26,8 @@ const STAGE_STYLES: Record<string, string> = {
     "border-amber-500/35 bg-amber-500/12 text-amber-900 dark:text-amber-200",
   RC:
     "border-violet-500/35 bg-violet-500/12 text-violet-900 dark:text-violet-200",
+  STAGING:
+    "border-sky-500/35 bg-sky-500/12 text-sky-900 dark:text-sky-200",
   DEV:
     "border-sky-500/30 bg-sky-500/10 text-sky-900 dark:text-sky-200",
 }

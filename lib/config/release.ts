@@ -1,7 +1,7 @@
 /**
  * @file release.ts
  * @description Pure SemVer 2.0.0 parsing, release-channel resolution, and
- * version promotion helpers shared across build metadata, feature flags,
+ * version promotion helpers shared across runtime version config, feature flags,
  * environment safety guards, and unit tests.
  */
 
@@ -10,11 +10,18 @@ export type AppEnvironment =
   | "alpha"
   | "beta"
   | "rc"
+  | "staging"
   | "production"
 
 export type ReleaseChannel = "dev" | "alpha" | "beta" | "rc" | "stable"
 
-export type BuildStageLabel = "DEV" | "ALPHA" | "BETA" | "RC" | "PROD"
+export type BuildStageLabel =
+  | "DEV"
+  | "ALPHA"
+  | "BETA"
+  | "RC"
+  | "STAGING"
+  | "PROD"
 
 export type ReleaseTarget =
   | "alpha"
@@ -70,6 +77,19 @@ export function parseSemver(version: string): ParsedSemver {
   }
 }
 
+export function parseReleaseChannel(version: string): ReleaseChannel {
+  const lower = version.trim().toLowerCase()
+  if (lower.includes("-alpha")) return "alpha"
+  if (lower.includes("-beta")) return "beta"
+  if (lower.includes("-rc")) return "rc"
+  if (lower.includes("-dev")) return "dev"
+  return "stable"
+}
+
+export function isProductionEnvironment(env: AppEnvironment): boolean {
+  return env === "production"
+}
+
 export function resolveAppEnvironment(params: {
   explicitEnv?: string | null
   version: string
@@ -93,10 +113,18 @@ export function resolveAppEnvironment(params: {
       isProduction: true,
     }
   }
+  if (explicit === "staging") {
+    return {
+      env: "staging",
+      channel: "rc",
+      stage: "STAGING",
+      isProduction: false,
+    }
+  }
   if (explicit === "rc") {
     return { env: "rc", channel: "rc", stage: "RC", isProduction: false }
   }
-  if (explicit === "beta" || explicit === "staging") {
+  if (explicit === "beta") {
     return { env: "beta", channel: "beta", stage: "BETA", isProduction: false }
   }
   if (explicit === "alpha") {
@@ -130,7 +158,12 @@ export function resolveAppEnvironment(params: {
     return { env: "beta", channel: "beta", stage: "BETA", isProduction: false }
   }
   if (parsed.prereleaseChannel === "rc") {
-    return { env: "rc", channel: "rc", stage: "RC", isProduction: false }
+    return {
+      env: "staging",
+      channel: "rc",
+      stage: "RC",
+      isProduction: false,
+    }
   }
   if (parsed.prereleaseChannel === "dev") {
     return {
@@ -157,7 +190,12 @@ export function resolveAppEnvironment(params: {
     return { env: "beta", channel: "beta", stage: "BETA", isProduction: false }
   }
   if (branch.startsWith("release/") || branch.includes("rc")) {
-    return { env: "rc", channel: "rc", stage: "RC", isProduction: false }
+    return {
+      env: "staging",
+      channel: "rc",
+      stage: "RC",
+      isProduction: false,
+    }
   }
   if (branch && branch !== "main" && branch !== "master" && branch !== "head") {
     return {
@@ -187,10 +225,10 @@ export function resolveAppEnvironment(params: {
 
 /**
  * Computes the next SemVer 2.0.0 version string for a given release target:
- * - `alpha`: `0.0.1` -> `0.1.0-alpha.1` -> `0.1.0-alpha.2`
- * - `beta`:  `0.1.0-alpha.2` -> `0.1.0-beta.1` -> `0.1.0-beta.2`
- * - `rc`:    `0.1.0-beta.2` -> `0.1.0-rc.1` -> `0.1.0-rc.2`
- * - `prod`:  `0.1.0-rc.1` -> `0.1.0` (or bumps patch if already stable)
+ * - `alpha`:  `0.0.1` -> `0.1.0-alpha.1` -> `0.1.0-alpha.2`
+ * - `beta`:   `0.1.0-alpha.2` -> `0.1.0-beta.1` -> `0.1.0-beta.2`
+ * - `rc`:     `0.1.0-beta.2` -> `0.1.0-rc.1` -> `0.1.0-rc.2`
+ * - `stable` / `prod`: `0.1.0-rc.1` -> `0.1.0` (or bumps patch if already stable)
  * - `patch` / `minor` / `major`: clean stable SemVer bump
  */
 export function computeNextSemver(
@@ -205,21 +243,12 @@ export function computeNextSemver(
       return `${v.major}.${v.minor}.${v.patch}-${target}.${nextNum}`
     }
     if (v.prereleaseChannel !== null) {
-      // Promote existing prerelease cycle (e.g. alpha.2 -> beta.1 -> rc.1)
       return `${v.major}.${v.minor}.${v.patch}-${target}.1`
     }
-    // Starting a new prerelease cycle from a stable version bumps minor
     return `${v.major}.${v.minor + 1}.0-${target}.1`
   }
 
-  if (target === "prod" || target === "stable") {
-    if (v.prereleaseChannel !== null) {
-      return `${v.major}.${v.minor}.${v.patch}`
-    }
-    return `${v.major}.${v.minor}.${v.patch + 1}`
-  }
-
-  if (target === "patch") {
+  if (target === "prod" || target === "stable" || target === "patch") {
     if (v.prereleaseChannel !== null) {
       return `${v.major}.${v.minor}.${v.patch}`
     }
@@ -230,6 +259,5 @@ export function computeNextSemver(
     return `${v.major}.${v.minor + 1}.0`
   }
 
-  // target === "major"
   return `${v.major + 1}.0.0`
 }

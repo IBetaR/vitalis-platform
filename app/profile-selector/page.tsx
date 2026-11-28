@@ -18,7 +18,7 @@ export default function ProfileSelectorPage() {
         </div>
       </main>
 
-      <SiteFooter />
+      <SiteFooter variant="compact" />
     </div>
   )
 }

@@ -19,6 +19,7 @@ Each document owns a single non-overlapping domain:
 | [Universal Questionnaire, Feedback & FAQ Triage Engine](./universal_questionnaire_intake_engine_agent_implementation_guide.md) | Schema-driven `shadcn/ui` Base Questionnaire blueprint for CSAT, complaints, doubts, service requests, and interactive FAQ triage, hardened with Vitalis RBAC/RLS, AES-256-GCM notes encryption, and direct integration with the Notifications Engine across Phases 1–4. |
 | [Brand Assets, Icons & Creative Scope](./brand-assets-and-creative-scope.md) | Visual identity tokens, SVG logos, favicons, OpenGraph/PWA manifest inventory, custom duotone module icons, Mermaid flowcharts, pitch deck & infographic blueprints, and EN/ES social campaign kit. |
 | [Release, Versioning & Multi-Environment Runbook](./release-and-versioning-guide.md) | SemVer 2.0.0 multi-channel releases (`dev`/`alpha`/`beta`/`rc`/`production`), `pnpm release:*` CLI, channel-gated feature flags, `app/robots.ts` non-production indexing guard, GitHub Actions CI, Supabase isolation, and rollback checklist. |
+| [Local Development to Vercel Deployment Guide](./local-to-vercel-deployment-guide.md) | Practical workflow explaining local `master` development vs. Vercel branch-mapped environments (`develop` Alpha, `staging` Beta, `master` Production), automatic `prebuild` metadata, isolated env vars, Supabase Auth URLs, and `vercel.json` cron execution. |
 
 ---
 
