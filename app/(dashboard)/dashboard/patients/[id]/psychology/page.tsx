@@ -8,6 +8,7 @@ import "server-only"
 
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { ArrowLeft, Lock } from "lucide-react"
 
 import { getCurrentUserServer } from "@/lib/api/auth-server"
@@ -29,7 +30,12 @@ export default async function PatientPsychologyPage({
     redirect("/login")
   }
 
-  const workspace = await getPatientPsychologyWorkspace(id, currentUser.id)
+  const [workspace, tPatients, tPsych] = await Promise.all([
+    getPatientPsychologyWorkspace(id, currentUser.id),
+    getTranslations("Patients"),
+    getTranslations("PsychologySuite"),
+  ])
+
   if (!workspace) {
     notFound()
   }
@@ -48,13 +54,13 @@ export default async function PatientPsychologyPage({
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          <span>Back to Patient File</span>
+          <span>{tPatients("backToList")}</span>
         </Link>
 
         {scope.isReadOnlyAudit && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
             <Lock className="h-3.5 w-3.5" aria-hidden />
-            <span>Read-Only Audit Scope</span>
+            <span>{tPsych("readOnlyAuditBadge")}</span>
           </span>
         )}
       </div>

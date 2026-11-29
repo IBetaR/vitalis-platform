@@ -30,6 +30,7 @@ interface PatientsDataTableProps {
   canDelete?: boolean
   isReadOnlyAudit?: boolean
   specialtyCluster?: SpecialtyCluster
+  isExecutive?: boolean
   psychologyScope?: CrudScope
 }
 
@@ -37,6 +38,7 @@ export function PatientsDataTable({
   patients,
   canCreate = true,
   specialtyCluster,
+  isExecutive = false,
 }: PatientsDataTableProps) {
   const t = useTranslations("Patients")
   const [searchQuery, setSearchQuery] = useState("")
@@ -44,6 +46,9 @@ export function PatientsDataTable({
   const [isPending, startTransition] = useTransition()
 
   const deferredQuery = useDeferredValue(searchQuery.trim().toLowerCase())
+
+  const directPsychologyRoute =
+    !isExecutive && specialtyCluster === "PSYCHOLOGY"
 
   const filteredPatients = useMemo(() => {
     if (!deferredQuery) return patients
@@ -140,63 +145,69 @@ export function PatientsDataTable({
                 </TableCell>
               </TableRow>
             ) : (
-              filteredPatients.map((patient) => (
-                <TableRow
-                  key={patient.id}
-                  className="transition-colors hover:bg-muted/30"
-                >
-                  <TableCell className="p-4">
-                    <div className="font-medium text-foreground">
-                      {patient.full_name}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {patient.email || t("noEmailRegistered")}
-                    </div>
-                  </TableCell>
-                  <TableCell className="p-4 text-muted-foreground">
-                    <span className="font-semibold text-foreground">
-                      {patient.document_type}:
-                    </span>{" "}
-                    {patient.document_number}
-                  </TableCell>
-                  <TableCell className="p-4">
-                    <span className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary uppercase">
-                      {patient.specialty}
-                    </span>
-                  </TableCell>
-                  <TableCell className="p-4">
-                    {patient.partner_id ? (
-                      <div className="inline-flex items-center gap-1.5 rounded-md bg-blue-500/10 px-2.5 py-1 text-xs font-medium text-blue-600 dark:text-blue-400">
-                        <Building2 className="h-3.5 w-3.5" />
-                        <span>
-                          {patient.affiliation_code || t("corporateDefault")}
-                        </span>
+              filteredPatients.map((patient) => {
+                const recordHref = directPsychologyRoute
+                  ? `/dashboard/patients/${patient.id}/psychology`
+                  : `/dashboard/patients/${patient.id}`
+
+                return (
+                  <TableRow
+                    key={patient.id}
+                    className="transition-colors hover:bg-muted/30"
+                  >
+                    <TableCell className="p-4">
+                      <div className="font-medium text-foreground">
+                        {patient.full_name}
                       </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        {t("privatePatient")}
+                      <div className="text-xs text-muted-foreground">
+                        {patient.email || t("noEmailRegistered")}
+                      </div>
+                    </TableCell>
+                    <TableCell className="p-4 text-muted-foreground">
+                      <span className="font-semibold text-foreground">
+                        {patient.document_type}:
+                      </span>{" "}
+                      {patient.document_number}
+                    </TableCell>
+                    <TableCell className="p-4">
+                      <span className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary uppercase">
+                        {patient.specialty}
                       </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="p-4">
-                    <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                      {patient.status}
-                    </span>
-                  </TableCell>
-                  <TableCell className="p-4 text-xs text-muted-foreground tabular-nums">
-                    {new Date(patient.created_at).toLocaleDateString()}
-                  </TableCell>
-                  <TableCell className="p-4 text-right">
-                    <Link
-                      href={`/dashboard/patients/${patient.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      {t("viewRecord")}
-                    </Link>
-                  </TableCell>
-                </TableRow>
-              ))
+                    </TableCell>
+                    <TableCell className="p-4">
+                      {patient.partner_id ? (
+                        <div className="inline-flex items-center gap-1.5 rounded-md bg-blue-500/10 px-2.5 py-1 text-xs font-medium text-blue-600 dark:text-blue-400">
+                          <Building2 className="h-3.5 w-3.5" />
+                          <span>
+                            {patient.affiliation_code || t("corporateDefault")}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {t("privatePatient")}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="p-4">
+                      <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                        {patient.status}
+                      </span>
+                    </TableCell>
+                    <TableCell className="p-4 text-xs text-muted-foreground tabular-nums">
+                      {new Date(patient.created_at).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell className="p-4 text-right">
+                      <Link
+                        href={recordHref}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        {t("viewRecord")}
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                )
+              })
             )}
           </TableBody>
         </Table>

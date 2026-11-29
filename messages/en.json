@@ -2597,5 +2597,8 @@
       "GOLD": "10% vouchers & cancellation waitlist priority",
       "PRIORITY_CARE": "15% preventive offers & priority scheduling windows"
     }
+  },
+  "PsychologySuite": {
+    "readOnlyAuditBadge": "Read-Only Audit Scope"
   }
 }

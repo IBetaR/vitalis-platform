@@ -11,6 +11,11 @@ import { getTranslations } from "next-intl/server"
 import { getCurrentUserServer } from "@/lib/api/auth-server"
 import { getUserById } from "@/lib/api/users"
 import { getPatientsServer } from "@/lib/api/patients-server"
+import {
+  hasExecutiveClinicalAccess,
+  resolveCrudScope,
+  resolveSpecialtyCluster,
+} from "@/lib/auth/permissions"
 import { PatientsDataTable } from "@/components/patients/patients-data-table"
 import { PatientsDirectorySkeleton } from "@/components/patients/patients-directory-skeleton"
 import { VitalisIcon } from "@/components/ui/vitalis-icon"
@@ -18,12 +23,25 @@ import { VitalisIcon } from "@/components/ui/vitalis-icon"
 async function PatientsDirectoryStream({
   userId,
   role,
+  canCreate,
+  specialtyCluster,
+  isExecutive,
 }: {
   userId: string
   role: string
+  canCreate: boolean
+  specialtyCluster: ReturnType<typeof resolveSpecialtyCluster>
+  isExecutive: boolean
 }) {
   const patients = await getPatientsServer(userId, role)
-  return <PatientsDataTable patients={patients} />
+  return (
+    <PatientsDataTable
+      patients={patients}
+      canCreate={canCreate}
+      specialtyCluster={specialtyCluster}
+      isExecutive={isExecutive}
+    />
+  )
 }
 
 export default async function PatientsPage() {
@@ -34,6 +52,23 @@ export default async function PatientsPage() {
   if (!fullUser) redirect("/login")
 
   const t = await getTranslations("Patients")
+
+  const actorContext = {
+    id: fullUser.id,
+    role: fullUser.role,
+    specialty: fullUser.specialty,
+    specialties: fullUser.specialties,
+    is_active: fullUser.is_active,
+    is_department_head: fullUser.is_department_head,
+  }
+
+  const patientsScope = resolveCrudScope(actorContext, "PATIENTS")
+  const specialtyCluster = resolveSpecialtyCluster(
+    fullUser.role,
+    fullUser.specialty,
+    fullUser.specialties
+  )
+  const isExecutive = hasExecutiveClinicalAccess(actorContext)
 
   return (
     <div className="flex flex-col gap-6 p-2">
@@ -50,7 +85,13 @@ export default async function PatientsPage() {
       </div>
 
       <Suspense fallback={<PatientsDirectorySkeleton />}>
-        <PatientsDirectoryStream userId={fullUser.id} role={fullUser.role} />
+        <PatientsDirectoryStream
+          userId={fullUser.id}
+          role={fullUser.role}
+          canCreate={patientsScope.canCreate}
+          specialtyCluster={specialtyCluster}
+          isExecutive={isExecutive}
+        />
       </Suspense>
     </div>
   )

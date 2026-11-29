@@ -2597,5 +2597,8 @@
       "GOLD": "Vouchers del 10% y prioridad en lista de espera",
       "PRIORITY_CARE": "Ofertas preventivas del 15% y franjas horarias prioritarias"
     }
+  },
+  "PsychologySuite": {
+    "readOnlyAuditBadge": "Alcance de Auditoría de Solo Lectura"
   }
 }
