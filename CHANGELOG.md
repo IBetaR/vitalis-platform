@@ -2,6 +2,15 @@
 
 All notable changes to **Vitalis Platform** follow [SemVer 2.0.0](https://semver.org/) and [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [v0.1.0-beta.2] - 2026-11-30
+
+### Features
+- feat(release): enhance CI workflow with manual trigger inputs for release channel and version bump type feat: update version to v0.1.0-alpha.5 and enhance changelog with recent features and fixes chore: remove outdated release and versioning guide document docs: add comprehensive release, versioning, and multi-environment runbook (`e763e6c`)
+
+### Other
+- chore(release): resolve conflict markers and set v0.1.0-beta.1 (`a8521fe`)
+- chore(release): v0.1.0 [skip ci] (`9e6bede`)
+
 ## [v0.1.0-alpha.5] - 2026-11-30
 
 ### Features

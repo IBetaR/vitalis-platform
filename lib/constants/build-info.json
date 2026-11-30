@@ -1,9 +1,9 @@
 {
   "name": "vitalis-platform",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "channel": "beta",
   "appEnv": "beta",
   "gitBranch": "master",
-  "gitSha": "e763e6c",
-  "builtAt": "2026-11-30T19:15:14.525Z"
+  "gitSha": "a8521fe",
+  "builtAt": "2026-11-30T19:16:50.202Z"
 }
