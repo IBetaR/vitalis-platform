@@ -4,20 +4,19 @@
  * SemVer 2.0.0 multi-channel release helper for Vitalis Platform.
  *
  * Usage:
- *   node scripts/release.js <alpha|beta|rc|patch|minor|major|prod> [--dry-run] [--tag]
+ *   node scripts/release.js <alpha|beta|rc|patch|minor|major|stable|prod> [--dry-run] [--tag]
  *
  * Behavior:
  *   1. Bumps `package.json` version according to SemVer 2.0.0 pre-release & promotion rules.
- *   2. Regenerates `lib/config/version.ts` and `lib/constants/build-info.json`.
+ *   2. Regenerates `lib/constants/build-info.json` via `scripts/generate-version.js --force`.
  *   3. Prepends grouped Conventional Commits since the last git tag into `CHANGELOG.md`.
- *   4. Optionally creates an annotated git tag (`v<version>`) ONLY when `--tag` is passed.
- *   5. Never runs `git commit` or `git push` automatically so manual review / `/cms` stays in control.
+ *   4. Creates an annotated git tag (`v<version>`) when `--tag` is passed, skipping if it already exists.
  */
 
 import fs from "fs"
 import path from "path"
 import { fileURLToPath } from "url"
-import { execSync } from "child_process"
+import { execFileSync, execSync } from "child_process"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -78,27 +77,51 @@ function computeNextVersion(currentVersion, target) {
   return `${v.major + 1}.0.0`
 }
 
+function gitTagExists(tagName) {
+  try {
+    execFileSync(
+      "git",
+      ["rev-parse", "-q", "--verify", `refs/tags/${tagName}`],
+      {
+        cwd: repoRoot,
+        stdio: "ignore",
+      }
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
 function getCommitsSinceLastTag() {
   try {
-    let range = "HEAD"
+    let revArg = "HEAD"
     try {
-      const lastTag = execSync("git describe --tags --abbrev=0", {
-        cwd: repoRoot,
-        stdio: ["ignore", "pipe", "ignore"],
-      })
+      const lastTag = execFileSync(
+        "git",
+        ["describe", "--tags", "--abbrev=0"],
+        {
+          cwd: repoRoot,
+          stdio: ["ignore", "pipe", "ignore"],
+        }
+      )
         .toString()
         .trim()
       if (lastTag) {
-        range = `${lastTag}..HEAD`
+        revArg = `${lastTag}..HEAD`
       }
     } catch {
       // No prior tag; include recent commits up to 30
     }
 
-    const raw = execSync(`git log ${range} -n 30 --pretty=format:%h%x09%s`, {
-      cwd: repoRoot,
-      stdio: ["ignore", "pipe", "ignore"],
-    })
+    const raw = execFileSync(
+      "git",
+      ["log", revArg, "-n", "30", "--pretty=format:%h%x09%s"],
+      {
+        cwd: repoRoot,
+        stdio: ["ignore", "pipe", "ignore"],
+      }
+    )
       .toString()
       .trim()
 
@@ -176,10 +199,7 @@ function main() {
 
   // 1. Update package.json
   packageJson.version = nextVersion
-  fs.writeFileSync(
-    packageJsonPath,
-    `${JSON.stringify(packageJson, null, 2)}\n`
-  )
+  fs.writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`)
 
   // 2. Regenerate lib/constants/build-info.json
   const targetEnv =
@@ -219,18 +239,24 @@ function main() {
 
   if (shouldTag) {
     const tagName = `v${nextVersion}`
-    execSync(`git tag -a ${tagName} -m "Release ${tagName}"`, {
-      cwd: repoRoot,
-      stdio: "inherit",
-    })
-    console.log(`Created annotated git tag ${tagName}.`)
+    if (gitTagExists(tagName)) {
+      console.log(`Git tag ${tagName} already exists; skipping tag creation.`)
+    } else {
+      execFileSync("git", ["tag", "-a", tagName, "-m", `Release ${tagName}`], {
+        cwd: repoRoot,
+        stdio: "inherit",
+      })
+      console.log(`Created annotated git tag ${tagName}.`)
+    }
   } else {
     console.log("\nRecommended next steps:")
     console.log("  1. pnpm typecheck && pnpm test")
     console.log(
       "  2. git add package.json lib/constants/build-info.json CHANGELOG.md"
     )
-    console.log(`  3. git commit -m "chore(release): v${nextVersion}" (or run /cms)`)
+    console.log(
+      `  3. git commit -m "chore(release): v${nextVersion}" (or run /cms)`
+    )
     console.log(`  4. git tag -a v${nextVersion} -m "Release v${nextVersion}"`)
     console.log("  5. git push origin HEAD --follow-tags")
   }

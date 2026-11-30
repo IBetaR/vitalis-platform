@@ -48,6 +48,8 @@ jobs:
 
       - name: Generate channel build metadata
         run: pnpm version:generate
+        env:
+          NEXT_PUBLIC_APP_ENV: ${{ github.ref_name == 'main' || github.ref_name == 'master' || startsWith(github.ref_name, 'v') && 'production' || (github.ref_name == 'staging' && 'beta' || 'alpha') }}
 
       - name: TypeScript strict typecheck
         run: pnpm typecheck
@@ -58,8 +60,94 @@ jobs:
       - name: Verify Next.js production build
         run: pnpm build
         env:
-          NEXT_PUBLIC_APP_ENV: ${{ github.ref_name == 'main' || github.ref_name == 'master' && 'production' || (github.ref_name == 'staging' && 'beta' || 'alpha') }}
+          NEXT_PUBLIC_APP_ENV: ${{ github.ref_name == 'main' || github.ref_name == 'master' || startsWith(github.ref_name, 'v') && 'production' || (github.ref_name == 'staging' && 'beta' || 'alpha') }}
           NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-publishable-key
           NEXT_PUBLIC_SITE_URL: https://ci-preview.vitalis.health
           CLINICAL_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+  release:
+    name: Automated Version Bump, Changelog & GitHub Release
+    needs: verify
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run SemVer release script
+        id: release_step
+        run: |
+          REF="${GITHUB_REF_NAME}"
+          if [[ "$REF" == "main" || "$REF" == "master" ]]; then
+            TARGET="prod"
+            TAG_FLAG="--tag"
+            PRERELEASE="false"
+          elif [[ "$REF" == "staging" ]]; then
+            TARGET="beta"
+            TAG_FLAG=""
+            PRERELEASE="true"
+          else
+            TARGET="alpha"
+            TAG_FLAG=""
+            PRERELEASE="true"
+          fi
+
+          node scripts/release.js "$TARGET" $TAG_FLAG
+
+          NEW_VERSION=$(node -p "require('./package.json').version")
+          TAG_NAME="v${NEW_VERSION}"
+
+          # Extract the top release section from CHANGELOG.md for GitHub Release notes
+          NOTES=$(awk '
+            /^## \[v/ {
+              if (found) exit
+              found = 1
+              next
+            }
+            found { print }
+          ' CHANGELOG.md | sed '/^$/d')
+          [[ -z "$NOTES" ]] && NOTES="Automated release ${TAG_NAME}"
+
+          {
+            echo "version=$NEW_VERSION"
+            echo "tag_name=$TAG_NAME"
+            echo "prerelease=$PRERELEASE"
+            echo "notes<<EOF"
+            echo "$NOTES"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Commit version metadata & changelog
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json lib/constants/build-info.json CHANGELOG.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): ${{ steps.release_step.outputs.tag_name }} [skip ci]"
+            git push origin HEAD:"${GITHUB_REF_NAME}"
+          fi
+          if git rev-parse "${{ steps.release_step.outputs.tag_name }}" >/dev/null 2>&1; then
+            git push origin "${{ steps.release_step.outputs.tag_name }}"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_step.outputs.tag_name }}
+          name: Vitalis Web ${{ steps.release_step.outputs.tag_name }}
+          body: ${{ steps.release_step.outputs.notes }}
+          prerelease: ${{ steps.release_step.outputs.prerelease == 'true' }}
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
