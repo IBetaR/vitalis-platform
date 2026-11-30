@@ -1,3 +1,5 @@
+"use client"
+
 /**
  * @file psychology-report-view.tsx
  * @description Client component for rendering structured psychological
@@ -5,11 +7,10 @@
  * status highlight badges, clinical status indicators, and compact layout.
  */
 
-"use client"
-
 import type { PsychologyReportMetadata } from "@/lib/types/dashboard"
 import { useLocale, useTranslations } from "next-intl"
 import { ClinicalReportActions } from "@/components/clinical/clinical-report-actions"
+import { cn } from "@/lib/utils"
 import {
   CheckCircle2,
   Clock,
@@ -63,6 +64,7 @@ export function PsychologyReportView({
     : t("defaultServiceType")
 
   const isCompleted = status?.toUpperCase() === "COMPLETED"
+  const fallbackLabel = t("unspecified")
 
   const reportCode =
     meta.report_code || meta.correlative_code || "INF-2026-0001"
@@ -75,11 +77,11 @@ export function PsychologyReportView({
   const patientAge = generalData.age || meta.patient_age || ""
 
   const educationLevel =
-    generalData.schooling || meta.education_level || t("notAvailable")
+    generalData.schooling || meta.education_level || fallbackLabel
   const consultationReason =
     generalData.consultation_reason ||
     meta.motive_of_consultation ||
-    t("notAvailable")
+    fallbackLabel
 
   const physicalAppearance =
     psychExploration.physical_appearance ||
@@ -115,19 +117,18 @@ export function PsychologyReportView({
         ? meta.recommendations
         : []
 
-  const unspecifiedText = t("unspecified")
   const cognitiveAcademic =
-    interventionAreas.cognitive_academic || unspecifiedText
+    interventionAreas.cognitive_academic || fallbackLabel
   const communicativeSocial =
-    interventionAreas.communicative_social || unspecifiedText
+    interventionAreas.communicative_social || fallbackLabel
   const environmentalGuidelines =
     interventionAreas.environmental_guidelines ||
     interventionAreas.environment_recommendations ||
-    unspecifiedText
+    fallbackLabel
   const followUpAndGoals =
     interventionAreas.follow_up_and_goals ||
     interventionAreas.follow_up ||
-    unspecifiedText
+    fallbackLabel
 
   const signerName =
     creds.name ||
@@ -165,15 +166,22 @@ export function PsychologyReportView({
       ? generalData.exploration_methods
       : meta.exploration_methods
 
-  const ageBirthText = `${patientAge || t("notAvailable")}${birthDate ? ` (${birthDate})` : ""}`
+  const ageBirthText = `${patientAge || fallbackLabel}${birthDate ? ` (${birthDate})` : ""}`
+
+  const interventionCards = [
+    { title: t("areaCognitiveAcademic"), content: cognitiveAcademic },
+    { title: t("areaCommunicativeSocial"), content: communicativeSocial },
+    { title: t("areaEnvironmental"), content: environmentalGuidelines },
+    { title: t("areaFollowUp"), content: followUpAndGoals },
+  ]
 
   return (
-    <div className="space-y-4 text-xs sm:space-y-5 sm:text-sm">
+    <div className="min-w-0 space-y-4 text-xs sm:space-y-5 sm:text-sm">
       {/* Top Highlight Header: Traceability, Price, Payment & Clinical Status */}
       <div className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-3.5 sm:p-4">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-0.5">
-            <div className="text-xs font-semibold text-primary">
+          <div className="min-w-0 space-y-0.5">
+            <div className="font-mono text-xs font-semibold text-primary">
               {t("traceabilityCode", { code: reportCode })}
             </div>
             <div className="text-xs text-muted-foreground">
@@ -200,18 +208,19 @@ export function PsychologyReportView({
           </span>
 
           <span
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ring-1",
               isCompleted
-                ? "bg-teal-500/10 text-teal-700 ring-1 ring-teal-500/30 dark:text-teal-300"
-                : "bg-amber-500/10 text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-300"
-            }`}
+                ? "bg-teal-500/10 text-teal-700 ring-teal-500/30 dark:text-teal-300"
+                : "bg-amber-500/10 text-amber-700 ring-amber-500/30 dark:text-amber-300"
+            )}
           >
             <FileCheck2 className="h-3.5 w-3.5" aria-hidden />
             {status || t("defaultStatus")}
           </span>
 
           {numericPrice !== null && (
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
               <span className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-3 py-1 text-xs font-bold text-primary tabular-nums ring-1 ring-primary/25">
                 <DollarSign className="h-3.5 w-3.5" aria-hidden />
                 {numericPrice.toLocaleString(locale, {
@@ -222,11 +231,12 @@ export function PsychologyReportView({
 
               {typeof isPaid === "boolean" && (
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ring-1",
                     isPaid
-                      ? "bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/30 dark:text-emerald-300"
-                      : "bg-rose-500/15 text-rose-700 ring-1 ring-rose-500/30 dark:text-rose-300"
-                  }`}
+                      ? "bg-emerald-500/15 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300"
+                      : "bg-rose-500/15 text-rose-700 ring-rose-500/30 dark:text-rose-300"
+                  )}
                 >
                   {isPaid ? (
                     <>
@@ -276,9 +286,9 @@ export function PsychologyReportView({
         </div>
       </dl>
 
-      {/* Sections 1–4 */}
+      {/* Sections 1 & 2 */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="space-y-1.5 rounded-xl border bg-card p-3.5 sm:p-4">
+        <section className="min-w-0 space-y-1.5 rounded-xl border bg-card p-3.5 sm:p-4">
           <h4 className="border-b pb-1 text-sm font-semibold text-primary sm:text-base">
             {t("section1Title")}
           </h4>
@@ -302,7 +312,7 @@ export function PsychologyReportView({
                 <span className="font-medium">
                   {t("cognitiveAffectiveAreas")}:
                 </span>{" "}
-                <span className="text-muted-foreground">
+                <span className="whitespace-pre-wrap text-muted-foreground">
                   {cognitiveAffectiveAreas}
                 </span>
               </p>
@@ -310,24 +320,26 @@ export function PsychologyReportView({
           </div>
         </section>
 
-        <section className="space-y-1.5 rounded-xl border bg-card p-3.5 sm:p-4">
+        <section className="min-w-0 space-y-1.5 rounded-xl border bg-card p-3.5 sm:p-4">
           <h4 className="border-b pb-1 text-sm font-semibold text-primary sm:text-base">
-            {t("section3Title")}
+            {t("section2Title")}
           </h4>
-          <p className="pt-1 font-medium text-foreground">{primaryDiagnosis}</p>
+          <p className="pt-1 whitespace-pre-wrap text-muted-foreground">
+            {testsSummary}
+          </p>
         </section>
       </div>
 
-      <section className="space-y-1.5 rounded-xl border bg-card p-3.5 sm:p-4">
+      {/* Section 3: Diagnostic Impression */}
+      <section className="min-w-0 space-y-1.5 rounded-xl border bg-card p-3.5 sm:p-4">
         <h4 className="border-b pb-1 text-sm font-semibold text-primary sm:text-base">
-          {t("section2Title")}
+          {t("section3Title")}
         </h4>
-        <p className="pt-1 whitespace-pre-wrap text-muted-foreground">
-          {testsSummary}
-        </p>
+        <p className="pt-1 font-medium text-foreground">{primaryDiagnosis}</p>
       </section>
 
-      <section className="space-y-2 rounded-xl border bg-card p-3.5 sm:p-4">
+      {/* Section 4: Conclusions & Recommendations */}
+      <section className="min-w-0 space-y-2 rounded-xl border bg-card p-3.5 sm:p-4">
         <h4 className="border-b pb-1 text-sm font-semibold text-primary sm:text-base">
           {t("section4Title")}
         </h4>
@@ -350,51 +362,29 @@ export function PsychologyReportView({
       </section>
 
       {/* Section 5: Intervention Areas */}
-      <section className="space-y-2.5 rounded-xl border bg-card p-3.5 sm:p-4">
+      <section className="min-w-0 space-y-2.5 rounded-xl border bg-card p-3.5 sm:p-4">
         <h4 className="border-b pb-1 text-sm font-semibold text-primary sm:text-base">
           {t("section5Title")}
         </h4>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1 rounded-lg border bg-muted/20 p-3">
-            <h5 className="text-xs font-bold text-teal-800 dark:text-teal-400">
-              {t("areaCognitiveAcademic")}
-            </h5>
-            <p className="text-xs whitespace-pre-wrap text-muted-foreground">
-              {cognitiveAcademic}
-            </p>
-          </div>
-
-          <div className="space-y-1 rounded-lg border bg-muted/20 p-3">
-            <h5 className="text-xs font-bold text-teal-800 dark:text-teal-400">
-              {t("areaCommunicativeSocial")}
-            </h5>
-            <p className="text-xs whitespace-pre-wrap text-muted-foreground">
-              {communicativeSocial}
-            </p>
-          </div>
-
-          <div className="space-y-1 rounded-lg border bg-muted/20 p-3">
-            <h5 className="text-xs font-bold text-teal-800 dark:text-teal-400">
-              {t("areaEnvironmental")}
-            </h5>
-            <p className="text-xs whitespace-pre-wrap text-muted-foreground">
-              {environmentalGuidelines}
-            </p>
-          </div>
-
-          <div className="space-y-1 rounded-lg border bg-muted/20 p-3">
-            <h5 className="text-xs font-bold text-teal-800 dark:text-teal-400">
-              {t("areaFollowUp")}
-            </h5>
-            <p className="text-xs whitespace-pre-wrap text-muted-foreground">
-              {followUpAndGoals}
-            </p>
-          </div>
+          {interventionCards.map((area) => (
+            <div
+              key={area.title}
+              className="min-w-0 space-y-1 rounded-lg border bg-muted/20 p-3"
+            >
+              <h5 className="text-xs font-bold text-teal-800 dark:text-teal-400">
+                {area.title}
+              </h5>
+              <p className="text-xs whitespace-pre-wrap text-muted-foreground">
+                {area.content}
+              </p>
+            </div>
+          ))}
         </div>
       </section>
 
       {/* Practitioner Signature */}
-      <footer className="border-t pt-3 text-right text-xs text-muted-foreground">
+      <footer className="min-w-0 border-t pt-3 text-right text-xs text-muted-foreground">
         <p className="font-semibold text-foreground">{signerName}</p>
         <p className="font-mono text-primary">{signerCredential}</p>
         <p>{signerLocation}</p>

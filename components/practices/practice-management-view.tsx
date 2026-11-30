@@ -21,6 +21,7 @@ import {
   Cpu,
   Gift,
   History,
+  Loader2,
   Package,
   Pencil,
   Plus,
@@ -69,17 +70,18 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { PracticeFormDialog } from "@/components/practices/practice-form-dialog"
 import {
   cloneCatalogToPracticeAction,
   linkPractitionerToPracticeAction,
   listPracticesWorkspaceAction,
   recordInventoryMovementAction,
   upsertBillingDiscountCodeAction,
-  upsertPracticeAction,
   upsertPracticeInventoryItemAction,
   type PracticeWorkspacePayload,
 } from "@/app/actions/practices"
 import { calculateSuggestedInventoryPrice } from "@/lib/financial/billing-adjustments"
+import { cn } from "@/lib/utils"
 import type { CurrencyCode } from "@/lib/types/financial"
 import type {
   BillingAdjustmentType,
@@ -89,6 +91,7 @@ import type {
   InventoryMovementType,
   PracticeInventoryItem,
   PracticeRole,
+  PracticeSummary,
 } from "@/lib/types/practice"
 
 type WorkspaceTab = "practices" | "inventory" | "discounts"
@@ -152,6 +155,11 @@ interface PracticeManagementViewProps {
   initialData: PracticeWorkspacePayload
 }
 
+function safeNumber(raw: string | number, fallback = 0): number {
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) ? parsed : fallback
+}
+
 function getMovementBadgeClass(type: InventoryMovementType): string {
   switch (type) {
     case "PURCHASE_RECEIPT":
@@ -172,6 +180,7 @@ export function PracticeManagementView({
 }: PracticeManagementViewProps) {
   const t = useTranslations("Practices")
   const locale = useLocale()
+  const isEs = locale === "es"
   const [data, setData] = useState<PracticeWorkspacePayload>(initialData)
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("practices")
   const [isPending, startTransition] = useTransition()
@@ -182,11 +191,11 @@ export function PracticeManagementView({
 
   const dateTimeFormatter = useMemo(
     () =>
-      new Intl.DateTimeFormat(locale === "es" ? "es-AR" : "en-US", {
+      new Intl.DateTimeFormat(isEs ? "es-AR" : "en-US", {
         dateStyle: "short",
         timeStyle: "short",
       }),
-    [locale]
+    [isEs]
   )
 
   const visiblePracticeFocuses = useMemo(
@@ -205,17 +214,11 @@ export function PracticeManagementView({
     [data.allowedCategories]
   )
 
-  // Practice form state
-  const [practiceName, setPracticeName] = useState("")
-  const [practiceCode, setPracticeCode] = useState("")
-  const [practiceTaxId, setPracticeTaxId] = useState("")
-  const [practiceCity, setPracticeCity] = useState("")
-  const [practiceCountry, setPracticeCountry] = useState("AR")
-  const [practiceSpecialty, setPracticeSpecialty] = useState<string>(
-    initialData.defaultPracticeFocus ?? "ODONTOLOGY"
-  )
-  const [practiceCurrency, setPracticeCurrency] = useState<CurrencyCode>("USD")
-  const [practiceOverhead, setPracticeOverhead] = useState<number>(6)
+  // Practice Create/Edit Dialog state
+  const [practiceDialog, setPracticeDialog] = useState<{
+    open: boolean
+    target: PracticeSummary | null
+  }>({ open: false, target: null })
 
   // Link practitioner form state
   const [linkPractitionerId, setLinkPractitionerId] = useState(
@@ -223,7 +226,7 @@ export function PracticeManagementView({
   )
   const [linkRole, setLinkRole] = useState<PracticeRole>("SPECIALIST")
   const [linkChair, setLinkChair] = useState("")
-  const [linkSharePct, setLinkSharePct] = useState<number>(100)
+  const [linkSharePct] = useState<number>(100)
 
   // Inventory filter + new item form
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL")
@@ -238,12 +241,12 @@ export function PracticeManagementView({
     useState<InventoryItemType>("CONSUMABLE")
   const [invUnitMeasure, setInvUnitMeasure] = useState("UNIT")
   const [invSupplier, setInvSupplier] = useState("")
-  const [invCurrency, setInvCurrency] = useState<CurrencyCode>("USD")
+  const [invCurrency] = useState<CurrencyCode>("USD")
   const [invUnitCost, setInvUnitCost] = useState<number>(10)
   const [invMarkupPct, setInvMarkupPct] = useState<number>(50)
   const [invStockQty, setInvStockQty] = useState<number>(20)
   const [invMinThreshold, setInvMinThreshold] = useState<number>(5)
-  const [invLowStockMult, setInvLowStockMult] = useState<number>(1.05)
+  const [invLowStockMult] = useState<number>(1.05)
   const [invMonthlyLicense, setInvMonthlyLicense] = useState<string>("")
   const [invMonthlyUses, setInvMonthlyUses] = useState<string>("")
   const [invTrackStock, setInvTrackStock] = useState<boolean>(true)
@@ -301,9 +304,11 @@ export function PracticeManagementView({
         trackInventory: invTrackStock,
         lowStockPriceMultiplier: invLowStockMult,
         monthlyLicenseCost: invMonthlyLicense
-          ? Number(invMonthlyLicense)
+          ? safeNumber(invMonthlyLicense, 0)
           : null,
-        estimatedMonthlyUses: invMonthlyUses ? Number(invMonthlyUses) : null,
+        estimatedMonthlyUses: invMonthlyUses
+          ? safeNumber(invMonthlyUses, 0)
+          : null,
       }),
     [
       invItemType,
@@ -329,9 +334,11 @@ export function PracticeManagementView({
       trackInventory: editingItem.track_inventory,
       lowStockPriceMultiplier: editLowStockMult,
       monthlyLicenseCost: editMonthlyLicense
-        ? Number(editMonthlyLicense)
+        ? safeNumber(editMonthlyLicense, 0)
         : null,
-      estimatedMonthlyUses: editMonthlyUses ? Number(editMonthlyUses) : null,
+      estimatedMonthlyUses: editMonthlyUses
+        ? safeNumber(editMonthlyUses, 0)
+        : null,
     })
   }, [
     editingItem,
@@ -426,34 +433,6 @@ export function PracticeManagementView({
     setMovementNotes("")
   }
 
-  const handleCreatePractice = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!practiceName.trim()) return
-    setFeedback(null)
-    startTransition(async () => {
-      const res = await upsertPracticeAction({
-        name: practiceName.trim(),
-        code: practiceCode.trim() || undefined,
-        taxId: practiceTaxId.trim() || null,
-        city: practiceCity.trim() || null,
-        countryCode: practiceCountry,
-        specialtyFocus: practiceSpecialty,
-        defaultCurrency: practiceCurrency,
-        defaultSessionOverheadCost: practiceOverhead,
-      })
-      if (!res.success || !res.data) {
-        setFeedback({ type: "err", msg: res.error ?? t("feedback.saveError") })
-        return
-      }
-      setPracticeName("")
-      setPracticeCode("")
-      setPracticeTaxId("")
-      setPracticeCity("")
-      setFeedback({ type: "ok", msg: t("feedback.practiceSaved") })
-      refreshWorkspace(res.data.id)
-    })
-  }
-
   const handleLinkPractitioner = (e: React.FormEvent) => {
     e.preventDefault()
     if (!activePractice || !linkPractitionerId) return
@@ -523,9 +502,11 @@ export function PracticeManagementView({
         trackInventory: invTrackStock,
         lowStockPriceMultiplier: invLowStockMult,
         monthlyLicenseCost: invMonthlyLicense
-          ? Number(invMonthlyLicense)
+          ? safeNumber(invMonthlyLicense, 0)
           : null,
-        estimatedMonthlyUses: invMonthlyUses ? Number(invMonthlyUses) : null,
+        estimatedMonthlyUses: invMonthlyUses
+          ? safeNumber(invMonthlyUses, 0)
+          : null,
       })
       if (!res.success) {
         setFeedback({ type: "err", msg: res.error ?? t("feedback.saveError") })
@@ -565,9 +546,11 @@ export function PracticeManagementView({
         trackInventory: editingItem.track_inventory,
         lowStockPriceMultiplier: editLowStockMult,
         monthlyLicenseCost: editMonthlyLicense
-          ? Number(editMonthlyLicense)
+          ? safeNumber(editMonthlyLicense, 0)
           : null,
-        estimatedMonthlyUses: editMonthlyUses ? Number(editMonthlyUses) : null,
+        estimatedMonthlyUses: editMonthlyUses
+          ? safeNumber(editMonthlyUses, 0)
+          : null,
         notes: editingItem.notes ?? null,
         priceChangeReason:
           editPriceReason.trim() || t("editPriceDialog.defaultReason"),
@@ -593,11 +576,9 @@ export function PracticeManagementView({
         movementType,
         quantityDelta: movementQty,
         unitCostSnapshot: movementUnitCost
-          ? Number(movementUnitCost)
+          ? safeNumber(movementUnitCost, 0)
           : undefined,
-        notes:
-          movementNotes.trim() ||
-          t(`movementTypes.${movementType}`),
+        notes: movementNotes.trim() || t(`movementTypes.${movementType}`),
       })
       if (!res.success) {
         setFeedback({ type: "err", msg: res.error ?? t("feedback.saveError") })
@@ -629,7 +610,7 @@ export function PracticeManagementView({
         discountValue: discMode === "FULL_WAIVER" ? 100 : discValue,
         currency: discCurrency,
         maxRedemptions: discMaxRedemptions
-          ? Number(discMaxRedemptions)
+          ? safeNumber(discMaxRedemptions, 1)
           : null,
         validUntil: discValidUntil
           ? new Date(discValidUntil).toISOString()
@@ -645,18 +626,52 @@ export function PracticeManagementView({
       setDiscName("")
       setDiscDescription("")
       setDiscFamilyLabel("")
+      setDiscMaxRedemptions("")
+      setDiscValidUntil("")
       setFeedback({ type: "ok", msg: t("feedback.discountSaved") })
       refreshWorkspace(activePractice?.id ?? null)
     })
   }
 
+  const renderStockBadge = (item: PracticeInventoryItem) => {
+    if (!item.track_inventory) {
+      return (
+        <Badge variant="secondary" className="text-[10px] font-normal">
+          {t("inventory.digitalNoStock")}
+        </Badge>
+      )
+    }
+    const isOut = item.stock_quantity <= 0
+    const isLow = item.stock_quantity <= item.min_stock_threshold
+    return (
+      <Badge
+        variant="outline"
+        className={cn(
+          "tabular-nums",
+          isOut
+            ? "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+            : isLow
+              ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+        )}
+      >
+        {t("inventory.stockFraction", {
+          qty: item.stock_quantity,
+          min: item.min_stock_threshold,
+        })}
+      </Badge>
+    )
+  }
+
   return (
-    <div className="space-y-5 text-sm">
+    <div className="w-full min-w-0 space-y-4 text-sm sm:space-y-5">
       {data.migrationPending && (
         <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>{t("migrationNoticeTitle")}</AlertTitle>
-          <AlertDescription className="font-mono text-xs">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+          <AlertTitle className="text-xs font-semibold sm:text-sm">
+            {t("migrationNoticeTitle")}
+          </AlertTitle>
+          <AlertDescription className="overflow-x-auto font-mono text-[11px] sm:text-xs">
             pnpm db:migrate
             lib/supabase/migrations/20261125_practices_inventory_software_and_discounts.sql
           </AlertDescription>
@@ -666,11 +681,11 @@ export function PracticeManagementView({
       {feedback && (
         <Alert
           role="status"
-          className={
+          className={cn(
             feedback.type === "ok"
               ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
               : "border-destructive/40 bg-destructive/10 text-destructive"
-          }
+          )}
         >
           <AlertDescription className="text-xs font-medium">
             {feedback.msg}
@@ -681,32 +696,41 @@ export function PracticeManagementView({
       <Tabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as WorkspaceTab)}
-        className="space-y-5"
+        className="w-full min-w-0 space-y-4 sm:space-y-5"
       >
         {/* Soft Color-Coded Navigation Bar + Active Practice Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-2xs">
-          <TabsList className="h-auto flex-wrap gap-1.5 bg-muted/50 p-1">
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+          <TabsList className="h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-xl bg-muted/50 p-1 sm:w-fit">
             <TabsTrigger
               value="practices"
-              className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-sky-500/30 data-[state=active]:bg-sky-500/12 data-[state=active]:text-sky-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-sky-300"
+              className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all data-[state=active]:border-sky-500/30 data-[state=active]:bg-sky-500/12 data-[state=active]:text-sky-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-sky-300"
             >
-              <Building2 className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+              <Building2
+                className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400"
+                aria-hidden
+              />
               <span>{t("tabs.practices")}</span>
             </TabsTrigger>
             <TabsTrigger
               value="inventory"
-              className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-emerald-500/30 data-[state=active]:bg-emerald-500/12 data-[state=active]:text-emerald-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-emerald-300"
+              className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all data-[state=active]:border-emerald-500/30 data-[state=active]:bg-emerald-500/12 data-[state=active]:text-emerald-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-emerald-300"
             >
-              <Package className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <Package
+                className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                aria-hidden
+              />
               <span>
                 {t("tabs.inventory", { count: data.inventoryItems.length })}
               </span>
             </TabsTrigger>
             <TabsTrigger
               value="discounts"
-              className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:border-violet-500/30 data-[state=active]:bg-violet-500/12 data-[state=active]:text-violet-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-violet-300"
+              className="gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all data-[state=active]:border-violet-500/30 data-[state=active]:bg-violet-500/12 data-[state=active]:text-violet-700 data-[state=active]:shadow-2xs dark:data-[state=active]:text-violet-300"
             >
-              <Gift className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+              <Gift
+                className="h-3.5 w-3.5 shrink-0 text-violet-600 dark:text-violet-400"
+                aria-hidden
+              />
               <span>
                 {t("tabs.discounts", { count: data.discountCodes.length })}
               </span>
@@ -721,7 +745,7 @@ export function PracticeManagementView({
               >
                 <SelectTrigger
                   aria-label={t("activePracticeLabel")}
-                  className="h-8 min-w-50 bg-background text-xs"
+                  className="h-8 w-full bg-background text-xs sm:w-64"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -736,16 +760,47 @@ export function PracticeManagementView({
                 </SelectContent>
               </Select>
             )}
+            <Button
+              type="button"
+              size="sm"
+              disabled={isPending}
+              onClick={() => setPracticeDialog({ open: true, target: null })}
+              className="h-8 gap-1.5 rounded-xl text-xs"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              <span>{t("practiceForm.submitButton")}</span>
+            </Button>
+            {activePractice && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isPending}
+                onClick={() =>
+                  setPracticeDialog({ open: true, target: activePractice })
+                }
+                className="h-8 gap-1.5 rounded-xl text-xs"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden />
+                <span>{t("common.edit")}</span>
+              </Button>
+            )}
             {inventoryStats.lowStock > 0 && (
               <Badge
                 variant="outline"
                 className="gap-1 border-amber-500/35 bg-amber-500/10 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
               >
-                <AlertTriangle className="h-3 w-3" />
+                <AlertTriangle className="h-3 w-3" aria-hidden />
                 {t("inventory.lowStockBadge", {
                   count: inventoryStats.lowStock,
                 })}
               </Badge>
+            )}
+            {isPending && (
+              <Loader2
+                className="h-4 w-4 animate-spin text-muted-foreground"
+                aria-label={isEs ? "Cargando..." : "Loading..."}
+              />
             )}
           </div>
         </div>
@@ -754,157 +809,110 @@ export function PracticeManagementView({
         <TabsContent value="practices" className="mt-0 space-y-5">
           <div className="grid gap-5 lg:grid-cols-2">
             <Card className="border-t-2 border-t-sky-500/70 shadow-2xs">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <Building2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                  {t("practiceForm.title")}
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  {t("practiceForm.description")}
-                </CardDescription>
+              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
+                <div className="space-y-1">
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <Building2
+                      className="h-4 w-4 text-sky-600 dark:text-sky-400"
+                      aria-hidden
+                    />
+                    {t("tabs.practices")}
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    {t("practiceForm.description")}
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() =>
+                    setPracticeDialog({ open: true, target: null })
+                  }
+                  className="h-8 gap-1.5 rounded-xl text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  <span>{t("practiceForm.submitButton")}</span>
+                </Button>
               </CardHeader>
-              <CardContent>
-                <form onSubmit={handleCreatePractice} className="space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <Label className="text-[11px] text-muted-foreground">
-                        {t("practiceForm.nameLabel")}
-                      </Label>
-                      <Input
-                        required
-                        value={practiceName}
-                        onChange={(e) => setPracticeName(e.target.value)}
-                        placeholder={t("practiceForm.namePlaceholder")}
-                        className="h-9 text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-[11px] text-muted-foreground">
-                        {t("practiceForm.codeLabel")}
-                      </Label>
-                      <Input
-                        value={practiceCode}
-                        onChange={(e) => setPracticeCode(e.target.value)}
-                        placeholder={t("practiceForm.codePlaceholder")}
-                        className="h-9 font-mono text-xs uppercase"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-[11px] text-muted-foreground">
-                        {t("practiceForm.taxIdLabel")}
-                      </Label>
-                      <Input
-                        value={practiceTaxId}
-                        onChange={(e) => setPracticeTaxId(e.target.value)}
-                        placeholder={t("practiceForm.taxIdPlaceholder")}
-                        className="h-9 text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-[11px] text-muted-foreground">
-                        {t("practiceForm.cityLabel")}
-                      </Label>
-                      <Input
-                        value={practiceCity}
-                        onChange={(e) => setPracticeCity(e.target.value)}
-                        placeholder={t("practiceForm.cityPlaceholder")}
-                        className="h-9 text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-[11px] text-muted-foreground">
-                        {t("practiceForm.specialtyLabel")}
-                      </Label>
-                      <Select
-                        value={practiceSpecialty}
-                        onValueChange={setPracticeSpecialty}
+              <CardContent className="space-y-2.5">
+                {data.practices.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-muted-foreground">
+                    {t("practitionersPanel.empty")}
+                  </p>
+                ) : (
+                  data.practices.map((p) => {
+                    const isCurrent = activePractice?.id === p.id
+                    return (
+                      <div
+                        key={p.id}
+                        className={cn(
+                          "flex flex-col justify-between gap-2 rounded-xl border p-3 text-xs sm:flex-row sm:items-center",
+                          isCurrent
+                            ? "border-sky-500/40 bg-sky-500/6"
+                            : "border-border/70 bg-background"
+                        )}
                       >
-                        <SelectTrigger className="h-9 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent position="popper">
-                          <SelectGroup>
-                            {visiblePracticeFocuses.map((sp) => (
-                              <SelectItem key={sp} value={sp}>
-                                {t(`specialtyFocus.${sp}`)}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="space-y-1">
-                        <Label className="text-[11px] text-muted-foreground">
-                          {t("practiceForm.countryLabel")}
-                        </Label>
-                        <Input
-                          maxLength={2}
-                          value={practiceCountry}
-                          onChange={(e) =>
-                            setPracticeCountry(e.target.value.toUpperCase())
-                          }
-                          className="h-9 text-center font-mono text-xs uppercase"
-                        />
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate font-semibold text-foreground">
+                              {p.name}
+                            </p>
+                            <Badge
+                              variant="outline"
+                              className="border-sky-500/30 font-mono text-[10px]"
+                            >
+                              {p.code}
+                            </Badge>
+                          </div>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {p.city || p.country_code} · {p.default_currency} ·{" "}
+                            {t("practiceForm.overheadLabel")}:{" "}
+                            {p.default_session_overhead_cost.toFixed(2)}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {!isCurrent && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={isPending}
+                              onClick={() => refreshWorkspace(p.id)}
+                              className="h-7 px-2 text-[11px]"
+                            >
+                              {t("activePracticeLabel")}
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isPending}
+                            onClick={() =>
+                              setPracticeDialog({ open: true, target: p })
+                            }
+                            className="h-7 gap-1 px-2 text-[11px]"
+                          >
+                            <Pencil className="h-3 w-3" aria-hidden />
+                            <span>{t("common.edit")}</span>
+                          </Button>
+                        </div>
                       </div>
-                      <div className="col-span-2 space-y-1">
-                        <Label className="text-[11px] text-muted-foreground">
-                          {t("practiceForm.currencyLabel")}
-                        </Label>
-                        <Select
-                          value={practiceCurrency}
-                          onValueChange={(v) =>
-                            setPracticeCurrency(v as CurrencyCode)
-                          }
-                        >
-                          <SelectTrigger className="h-9 text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent position="popper">
-                            <SelectGroup>
-                              {CURRENCIES.map((c) => (
-                                <SelectItem key={c} value={c}>
-                                  {c}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <div className="space-y-1 sm:col-span-2">
-                      <Label className="text-[11px] text-muted-foreground">
-                        {t("practiceForm.overheadLabel")}
-                      </Label>
-                      <Input
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        value={practiceOverhead}
-                        onChange={(e) =>
-                          setPracticeOverhead(Number(e.target.value))
-                        }
-                        className="h-9 text-xs tabular-nums"
-                      />
-                    </div>
-                  </div>
-                  <Button
-                    type="submit"
-                    disabled={isPending}
-                    size="sm"
-                    className="gap-1.5 text-xs"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    {t("practiceForm.submitButton")}
-                  </Button>
-                </form>
+                    )
+                  })
+                )}
               </CardContent>
             </Card>
 
             <Card className="border-t-2 border-t-sky-500/70 shadow-2xs">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-sm">
-                  <UserPlus className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                  <UserPlus
+                    className="h-4 w-4 text-sky-600 dark:text-sky-400"
+                    aria-hidden
+                  />
                   {t("practitionersPanel.title")}
                 </CardTitle>
                 <CardDescription className="text-xs">
@@ -914,26 +922,44 @@ export function PracticeManagementView({
               <CardContent className="space-y-4">
                 {activePractice ? (
                   <>
-                    <div className="rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-semibold text-foreground">
-                          {activePractice.name}
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold text-foreground">
+                            {activePractice.name}
+                          </p>
+                          <Badge
+                            variant="outline"
+                            className="border-sky-500/30 font-mono text-[10px]"
+                          >
+                            {activePractice.code}
+                          </Badge>
+                        </div>
+                        <p className="mt-1 text-muted-foreground">
+                          {activePractice.city || activePractice.country_code} ·{" "}
+                          {activePractice.default_currency} ·{" "}
+                          {t("practiceForm.overheadLabel")}:{" "}
+                          {activePractice.default_session_overhead_cost.toFixed(
+                            2
+                          )}
                         </p>
-                        <Badge
-                          variant="outline"
-                          className="border-sky-500/30 font-mono text-[10px]"
-                        >
-                          {activePractice.code}
-                        </Badge>
                       </div>
-                      <p className="mt-1 text-muted-foreground">
-                        {activePractice.city || activePractice.country_code} ·{" "}
-                        {activePractice.default_currency} ·{" "}
-                        {t("practiceForm.overheadLabel")}:{" "}
-                        {activePractice.default_session_overhead_cost.toFixed(
-                          2
-                        )}
-                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isPending}
+                        onClick={() =>
+                          setPracticeDialog({
+                            open: true,
+                            target: activePractice,
+                          })
+                        }
+                        className="h-7 gap-1 px-2.5 text-[11px]"
+                      >
+                        <Pencil className="h-3 w-3" aria-hidden />
+                        <span>{t("common.edit")}</span>
+                      </Button>
                     </div>
 
                     <form
@@ -978,24 +1004,28 @@ export function PracticeManagementView({
                           </SelectContent>
                         </Select>
                       </div>
-                      <Input
-                        value={linkChair}
-                        onChange={(e) => setLinkChair(e.target.value)}
-                        placeholder={t("practitionersPanel.chairPlaceholder")}
-                        className="h-9 text-xs sm:col-span-2"
-                      />
+                      <div className="sm:col-span-2">
+                        <Input
+                          value={linkChair}
+                          onChange={(e) => setLinkChair(e.target.value)}
+                          placeholder={t("practitionersPanel.chairPlaceholder")}
+                          aria-label={t("practitionersPanel.chairPlaceholder")}
+                          className="h-9 text-xs"
+                        />
+                      </div>
                       <Button
                         type="submit"
                         disabled={isPending || !linkPractitionerId}
                         size="sm"
                         className="h-9 gap-1 text-xs sm:col-span-2"
                       >
-                        <UserPlus className="h-3.5 w-3.5" />
+                        <UserPlus className="h-3.5 w-3.5" aria-hidden />
                         {t("practitionersPanel.linkButton")}
                       </Button>
                     </form>
 
-                    <div className="rounded-lg border border-border/70">
+                    {/* Linked Practitioners — Table on sm+, Cards on mobile */}
+                    <div className="hidden overflow-x-auto rounded-xl border border-border/70 sm:block">
                       <Table className="text-xs">
                         <TableHeader>
                           <TableRow className="bg-muted/35">
@@ -1044,6 +1074,31 @@ export function PracticeManagementView({
                         </TableBody>
                       </Table>
                     </div>
+
+                    <div className="space-y-2 sm:hidden">
+                      {(activePractice.practitioners ?? []).map((member) => (
+                        <div
+                          key={member.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-border/70 p-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-foreground">
+                              {member.practitioner_name ||
+                                member.practitioner_id}
+                            </p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {t(`practiceRoles.${member.role_in_practice}`)}
+                              {member.default_chair_label
+                                ? ` · ${member.default_chair_label}`
+                                : ""}
+                            </p>
+                          </div>
+                          <span className="shrink-0 font-mono text-xs font-semibold tabular-nums">
+                            {member.revenue_share_pct}%
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </>
                 ) : (
                   <p className="py-6 text-center text-xs text-muted-foreground">
@@ -1069,7 +1124,10 @@ export function PracticeManagementView({
                     {inventoryStats.totalItems}
                   </p>
                 </div>
-                <Package className="h-5 w-5 text-emerald-600/80 dark:text-emerald-400" />
+                <Package
+                  className="h-5 w-5 text-emerald-600/80 dark:text-emerald-400"
+                  aria-hidden
+                />
               </CardContent>
             </Card>
             <Card className="border-amber-500/25 bg-amber-500/4 shadow-2xs">
@@ -1082,7 +1140,10 @@ export function PracticeManagementView({
                     {inventoryStats.lowStock}
                   </p>
                 </div>
-                <AlertTriangle className="h-5 w-5 text-amber-600/80 dark:text-amber-400" />
+                <AlertTriangle
+                  className="h-5 w-5 text-amber-600/80 dark:text-amber-400"
+                  aria-hidden
+                />
               </CardContent>
             </Card>
             <Card className="border-sky-500/20 bg-sky-500/3 shadow-2xs">
@@ -1095,7 +1156,10 @@ export function PracticeManagementView({
                     {inventoryStats.softwareCount}
                   </p>
                 </div>
-                <Cpu className="h-5 w-5 text-sky-600/80 dark:text-sky-400" />
+                <Cpu
+                  className="h-5 w-5 text-sky-600/80 dark:text-sky-400"
+                  aria-hidden
+                />
               </CardContent>
             </Card>
             <Card className="border-emerald-500/20 bg-emerald-500/3 shadow-2xs">
@@ -1111,30 +1175,36 @@ export function PracticeManagementView({
                     </span>
                   </p>
                 </div>
-                <Wallet className="h-5 w-5 text-emerald-600/80 dark:text-emerald-400" />
+                <Wallet
+                  className="h-5 w-5 text-emerald-600/80 dark:text-emerald-400"
+                  aria-hidden
+                />
               </CardContent>
             </Card>
           </div>
 
           {/* Search, Filter & Seed Catalog Toolbar */}
           <Card className="border-t-2 border-t-emerald-500/70 shadow-2xs">
-            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div className="flex flex-wrap items-center gap-2">
+            <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <div className="relative">
-                  <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                  <Search
+                    className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-muted-foreground"
+                    aria-hidden
+                  />
                   <Input
                     type="search"
                     value={invSearch}
                     onChange={(e) => setInvSearch(e.target.value)}
                     placeholder={t("inventory.searchPlaceholder")}
-                    className="h-9 w-60 pl-8 text-xs"
+                    className="h-9 w-full pl-8 text-xs sm:w-64"
                   />
                 </div>
                 <Select
                   value={categoryFilter}
                   onValueChange={setCategoryFilter}
                 >
-                  <SelectTrigger className="h-9 w-52 text-xs">
+                  <SelectTrigger className="h-9 w-full text-xs sm:w-56">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper">
@@ -1159,9 +1229,9 @@ export function PracticeManagementView({
                   size="sm"
                   disabled={isPending}
                   onClick={handleCloneCatalog}
-                  className="gap-1.5 border-emerald-500/40 bg-emerald-500/10 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                  className="w-full gap-1.5 border-emerald-500/40 bg-emerald-500/10 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 sm:w-auto dark:text-emerald-300"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden />
                   {t("inventory.seedCatalogButton", {
                     count: data.templateCatalogCount,
                   })}
@@ -1173,13 +1243,13 @@ export function PracticeManagementView({
           {/* Add New Material / Consumable / Software Item Card */}
           {activePractice && (
             <Card className="shadow-2xs">
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+              <CardHeader className="flex flex-col gap-2 pb-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <CardTitle className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   {t("inventory.formTitle")}
                 </CardTitle>
                 <Badge
                   variant="outline"
-                  className="border-emerald-500/35 bg-emerald-500/10 text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-300"
+                  className="w-fit border-emerald-500/35 bg-emerald-500/10 text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-300"
                 >
                   {t("inventory.suggestedPricePreview", {
                     price: suggestedPricePreview.suggestedUnitPrice.toFixed(2),
@@ -1197,6 +1267,7 @@ export function PracticeManagementView({
                     value={invSku}
                     onChange={(e) => setInvSku(e.target.value)}
                     placeholder={t("inventory.skuPlaceholder")}
+                    aria-label={t("inventory.skuPlaceholder")}
                     className="h-9 font-mono text-xs uppercase"
                   />
                   <Input
@@ -1204,12 +1275,14 @@ export function PracticeManagementView({
                     value={invNameEn}
                     onChange={(e) => setInvNameEn(e.target.value)}
                     placeholder={t("inventory.nameEnPlaceholder")}
+                    aria-label={t("inventory.nameEnPlaceholder")}
                     className="h-9 text-xs lg:col-span-2"
                   />
                   <Input
                     value={invNameEs}
                     onChange={(e) => setInvNameEs(e.target.value)}
                     placeholder={t("inventory.nameEsPlaceholder")}
+                    aria-label={t("inventory.nameEsPlaceholder")}
                     className="h-9 text-xs lg:col-span-2"
                   />
                   <Select
@@ -1258,12 +1331,15 @@ export function PracticeManagementView({
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+
                   <Input
                     value={invSupplier}
                     onChange={(e) => setInvSupplier(e.target.value)}
                     placeholder={t("inventory.supplierPlaceholder")}
+                    aria-label={t("inventory.supplierPlaceholder")}
                     className="h-9 text-xs"
                   />
+
                   <div className="space-y-1">
                     <Label className="text-[10px] text-muted-foreground">
                       {t("inventory.unitCostLabel")}
@@ -1273,10 +1349,13 @@ export function PracticeManagementView({
                       min={0}
                       step="0.01"
                       value={invUnitCost}
-                      onChange={(e) => setInvUnitCost(Number(e.target.value))}
+                      onChange={(e) =>
+                        setInvUnitCost(safeNumber(e.target.value, 0))
+                      }
                       className="h-9 text-xs tabular-nums"
                     />
                   </div>
+
                   <div className="space-y-1">
                     <Label className="text-[10px] text-muted-foreground">
                       {t("inventory.markupLabel")}
@@ -1286,10 +1365,13 @@ export function PracticeManagementView({
                       min={0}
                       step="1"
                       value={invMarkupPct}
-                      onChange={(e) => setInvMarkupPct(Number(e.target.value))}
+                      onChange={(e) =>
+                        setInvMarkupPct(safeNumber(e.target.value, 0))
+                      }
                       className="h-9 text-xs tabular-nums"
                     />
                   </div>
+
                   <div className="space-y-1">
                     <Label className="text-[10px] text-muted-foreground">
                       {t("inventory.stockQtyLabel")}
@@ -1299,10 +1381,13 @@ export function PracticeManagementView({
                       min={0}
                       disabled={!invTrackStock}
                       value={invStockQty}
-                      onChange={(e) => setInvStockQty(Number(e.target.value))}
+                      onChange={(e) =>
+                        setInvStockQty(safeNumber(e.target.value, 0))
+                      }
                       className="h-9 text-xs tabular-nums"
                     />
                   </div>
+
                   <div className="space-y-1">
                     <Label className="text-[10px] text-muted-foreground">
                       {t("inventory.minStockLabel")}
@@ -1313,7 +1398,7 @@ export function PracticeManagementView({
                       disabled={!invTrackStock}
                       value={invMinThreshold}
                       onChange={(e) =>
-                        setInvMinThreshold(Number(e.target.value))
+                        setInvMinThreshold(safeNumber(e.target.value, 0))
                       }
                       className="h-9 text-xs tabular-nums"
                     />
@@ -1326,22 +1411,28 @@ export function PracticeManagementView({
                     value={invMonthlyLicense}
                     onChange={(e) => setInvMonthlyLicense(e.target.value)}
                     placeholder={t("inventory.monthlyLicensePlaceholder")}
+                    aria-label={t("inventory.monthlyLicensePlaceholder")}
                     className="h-9 text-xs tabular-nums lg:col-span-2"
                   />
+
                   <Input
                     type="number"
                     min={1}
                     value={invMonthlyUses}
                     onChange={(e) => setInvMonthlyUses(e.target.value)}
                     placeholder={t("inventory.monthlyUsesPlaceholder")}
+                    aria-label={t("inventory.monthlyUsesPlaceholder")}
                     className="h-9 text-xs tabular-nums"
                   />
+
                   <Input
                     value={invUnitMeasure}
                     onChange={(e) => setInvUnitMeasure(e.target.value)}
                     placeholder={t("inventory.unitMeasurePlaceholder")}
+                    aria-label={t("inventory.unitMeasurePlaceholder")}
                     className="h-9 text-xs uppercase"
                   />
+
                   <div className="flex items-center gap-2">
                     <Checkbox
                       id="inv-track-stock"
@@ -1357,13 +1448,14 @@ export function PracticeManagementView({
                       {t("inventory.trackStockLabel")}
                     </Label>
                   </div>
+
                   <Button
                     type="submit"
                     disabled={isPending}
                     size="sm"
                     className="h-9 gap-1.5 text-xs"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5" aria-hidden />
                     {t("inventory.saveItemButton")}
                   </Button>
                 </form>
@@ -1371,168 +1463,210 @@ export function PracticeManagementView({
             </Card>
           )}
 
-          {/* Inventory Catalog Table */}
-          <Card className="overflow-hidden shadow-2xs">
-            <Table className="text-xs">
-              <TableHeader>
-                <TableRow className="bg-emerald-500/6 hover:bg-emerald-500/6">
-                  <TableHead className="text-[11px] font-semibold uppercase">
-                    {t("inventory.colSkuItem")}
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold uppercase">
-                    {t("inventory.colCategory")}
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold uppercase">
-                    {t("inventory.colSupplier")}
-                  </TableHead>
-                  <TableHead className="text-right text-[11px] font-semibold uppercase">
-                    {t("inventory.colCost")}
-                  </TableHead>
-                  <TableHead className="text-right text-[11px] font-semibold uppercase">
-                    {t("inventory.colSuggestedPrice")}
-                  </TableHead>
-                  <TableHead className="text-right text-[11px] font-semibold uppercase">
-                    {t("inventory.colStock")}
-                  </TableHead>
-                  {activePractice && (
-                    <TableHead className="text-right text-[11px] font-semibold uppercase">
-                      {t("inventory.colActions")}
-                    </TableHead>
-                  )}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredInventory.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={activePractice ? 7 : 6}
-                      className="py-8 text-center text-xs text-muted-foreground"
-                    >
-                      {t("inventory.emptyFiltered")}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredInventory.map((item) => {
-                    const isLow =
-                      item.track_inventory &&
-                      item.stock_quantity <= item.min_stock_threshold
-                    const isOut =
-                      item.track_inventory && item.stock_quantity <= 0
-                    return (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <p className="font-semibold text-foreground">
-                            <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
-                              {item.sku}
-                            </span>{" "}
-                            · {locale === "es" ? item.name_es : item.name_en}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {t(`itemTypes.${item.item_type}`)} ·{" "}
-                            {item.unit_of_measure}
-                            {item.monthly_license_cost
-                              ? ` · ${t("inventory.monthlyCostTag", {
-                                  amount: item.monthly_license_cost.toFixed(2),
-                                  currency: item.currency,
-                                })}`
-                              : ""}
-                          </p>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] font-normal"
-                          >
-                            {t(`categories.${item.category}`)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {item.supplier_name || "—"}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {item.unit_cost.toFixed(2)} {item.currency}
-                        </TableCell>
-                        <TableCell className="text-right font-semibold text-foreground tabular-nums">
-                          {item.suggested_unit_price.toFixed(2)} {item.currency}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {item.track_inventory ? (
+          {/* Inventory Catalog — Table on md+, Cards on mobile */}
+          {filteredInventory.length === 0 ? (
+            <Card className="shadow-2xs">
+              <CardContent className="py-8 text-center text-xs text-muted-foreground">
+                {t("inventory.emptyFiltered")}
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              <Card className="hidden overflow-hidden shadow-2xs md:block">
+                <div className="overflow-x-auto">
+                  <Table className="text-xs">
+                    <TableHeader>
+                      <TableRow className="bg-emerald-500/6 hover:bg-emerald-500/6">
+                        <TableHead className="text-[11px] font-semibold uppercase">
+                          {t("inventory.colSkuItem")}
+                        </TableHead>
+                        <TableHead className="text-[11px] font-semibold uppercase">
+                          {t("inventory.colCategory")}
+                        </TableHead>
+                        <TableHead className="hidden text-[11px] font-semibold uppercase lg:table-cell">
+                          {t("inventory.colSupplier")}
+                        </TableHead>
+                        <TableHead className="text-right text-[11px] font-semibold uppercase">
+                          {t("inventory.colCost")}
+                        </TableHead>
+                        <TableHead className="text-right text-[11px] font-semibold uppercase">
+                          {t("inventory.colSuggestedPrice")}
+                        </TableHead>
+                        <TableHead className="text-right text-[11px] font-semibold uppercase">
+                          {t("inventory.colStock")}
+                        </TableHead>
+                        {activePractice && (
+                          <TableHead className="text-right text-[11px] font-semibold uppercase">
+                            {t("inventory.colActions")}
+                          </TableHead>
+                        )}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredInventory.map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <p className="font-semibold text-foreground">
+                              <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                                {item.sku}
+                              </span>{" "}
+                              · {isEs ? item.name_es : item.name_en}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {t(`itemTypes.${item.item_type}`)} ·{" "}
+                              {item.unit_of_measure}
+                              {item.monthly_license_cost
+                                ? ` · ${t("inventory.monthlyCostTag", {
+                                    amount:
+                                      item.monthly_license_cost.toFixed(2),
+                                    currency: item.currency,
+                                  })}`
+                                : ""}
+                            </p>
+                          </TableCell>
+                          <TableCell>
                             <Badge
                               variant="outline"
-                              className={
-                                isOut
-                                  ? "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300"
-                                  : isLow
-                                    ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                              }
-                            >
-                              {t("inventory.stockFraction", {
-                                qty: item.stock_quantity,
-                                min: item.min_stock_threshold,
-                              })}
-                            </Badge>
-                          ) : (
-                            <Badge
-                              variant="secondary"
                               className="text-[10px] font-normal"
                             >
-                              {t("inventory.digitalNoStock")}
+                              {t(`categories.${item.category}`)}
                             </Badge>
-                          )}
-                        </TableCell>
-                        {activePractice && (
-                          <TableCell className="text-right">
-                            {item.practice_id ? (
-                              <div className="inline-flex items-center gap-1.5">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={isPending}
-                                  onClick={() => openEditDialog(item)}
-                                  className="h-7 gap-1 px-2 text-[11px]"
-                                >
-                                  <Pencil className="h-3 w-3" />
-                                  {t("inventory.editPriceButton")}
-                                </Button>
-                                {item.track_inventory && (
+                          </TableCell>
+                          <TableCell className="hidden text-muted-foreground lg:table-cell">
+                            {item.supplier_name || "—"}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {item.unit_cost.toFixed(2)} {item.currency}
+                          </TableCell>
+                          <TableCell className="text-right font-semibold text-foreground tabular-nums">
+                            {item.suggested_unit_price.toFixed(2)}{" "}
+                            {item.currency}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {renderStockBadge(item)}
+                          </TableCell>
+                          {activePractice && (
+                            <TableCell className="text-right">
+                              {item.practice_id ? (
+                                <div className="inline-flex items-center gap-1.5">
                                   <Button
                                     type="button"
                                     variant="outline"
                                     size="sm"
                                     disabled={isPending}
-                                    onClick={() => openMovementDialog(item)}
-                                    className="h-7 gap-1 border-emerald-500/35 px-2 text-[11px] text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                                    onClick={() => openEditDialog(item)}
+                                    className="h-7 gap-1 px-2 text-[11px]"
                                   >
-                                    <ArrowDownUp className="h-3 w-3" />
-                                    {t("inventory.moveStockButton")}
+                                    <Pencil className="h-3 w-3" aria-hidden />
+                                    {t("inventory.editPriceButton")}
                                   </Button>
-                                )}
-                              </div>
-                            ) : (
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] text-muted-foreground"
-                              >
-                                {t("inventory.templateBadge")}
-                              </Badge>
-                            )}
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </Card>
+                                  {item.track_inventory && (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={isPending}
+                                      onClick={() => openMovementDialog(item)}
+                                      className="h-7 gap-1 border-emerald-500/35 px-2 text-[11px] text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                                    >
+                                      <ArrowDownUp
+                                        className="h-3 w-3"
+                                        aria-hidden
+                                      />
+                                      {t("inventory.moveStockButton")}
+                                    </Button>
+                                  )}
+                                </div>
+                              ) : (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] text-muted-foreground"
+                                >
+                                  {t("inventory.templateBadge")}
+                                </Badge>
+                              )}
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </Card>
+
+              <div className="grid grid-cols-1 gap-3 md:hidden">
+                {filteredInventory.map((item) => (
+                  <Card key={item.id} className="shadow-2xs">
+                    <CardContent className="space-y-3 p-3.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {item.sku}
+                          </p>
+                          <p className="font-semibold text-foreground">
+                            {isEs ? item.name_es : item.name_en}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {t(`categories.${item.category}`)} ·{" "}
+                            {item.unit_of_measure}
+                          </p>
+                        </div>
+                        {renderStockBadge(item)}
+                      </div>
+
+                      <div className="flex items-center justify-between border-t pt-2 tabular-nums">
+                        <span className="text-muted-foreground">
+                          {t("inventory.colCost")}: {item.unit_cost.toFixed(2)}{" "}
+                          {item.currency}
+                        </span>
+                        <span className="font-semibold text-foreground">
+                          {item.suggested_unit_price.toFixed(2)} {item.currency}
+                        </span>
+                      </div>
+
+                      {activePractice && item.practice_id && (
+                        <div className="flex flex-wrap gap-2 pt-0.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isPending}
+                            onClick={() => openEditDialog(item)}
+                            className="h-7 flex-1 gap-1 text-[11px]"
+                          >
+                            <Pencil className="h-3 w-3" aria-hidden />
+                            {t("inventory.editPriceButton")}
+                          </Button>
+                          {item.track_inventory && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isPending}
+                              onClick={() => openMovementDialog(item)}
+                              className="h-7 flex-1 gap-1 border-emerald-500/35 text-[11px] text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                            >
+                              <ArrowDownUp className="h-3 w-3" aria-hidden />
+                              {t("inventory.moveStockButton")}
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </>
+          )}
 
           {/* Recent Stock Movements Audit Table */}
           <Card className="shadow-2xs">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-sm">
-                <History className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <History
+                  className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                  aria-hidden
+                />
                 {t("movements.title", { count: data.recentMovements.length })}
               </CardTitle>
               <CardDescription className="text-xs">
@@ -1545,78 +1679,84 @@ export function PracticeManagementView({
                   {t("movements.empty")}
                 </p>
               ) : (
-                <Table className="text-xs">
-                  <TableHeader>
-                    <TableRow className="bg-muted/35">
-                      <TableHead className="text-[11px]">
-                        {t("movements.colDate")}
-                      </TableHead>
-                      <TableHead className="text-[11px]">
-                        {t("movements.colItem")}
-                      </TableHead>
-                      <TableHead className="text-[11px]">
-                        {t("movements.colType")}
-                      </TableHead>
-                      <TableHead className="text-right text-[11px]">
-                        {t("movements.colDelta")}
-                      </TableHead>
-                      <TableHead className="text-right text-[11px]">
-                        {t("movements.colUnitCost")}
-                      </TableHead>
-                      <TableHead className="text-[11px]">
-                        {t("movements.colNotes")}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.recentMovements.map((mov) => {
-                      const parsed = Date.parse(mov.created_at)
-                      const formatted = Number.isNaN(parsed)
-                        ? mov.created_at
-                        : dateTimeFormatter.format(new Date(parsed))
-                      const deltaPrefix = mov.quantity_delta > 0 ? "+" : ""
-                      return (
-                        <TableRow key={mov.id}>
-                          <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
-                            {formatted}
-                          </TableCell>
-                          <TableCell className="font-medium text-foreground">
-                            {mov.item_sku ? (
-                              <span className="mr-1 font-mono text-[11px] text-primary">
-                                {mov.item_sku}
-                              </span>
-                            ) : null}
-                            {mov.item_name || mov.inventory_item_id}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant="outline"
-                              className={`text-[10px] ${getMovementBadgeClass(mov.movement_type)}`}
+                <div className="overflow-x-auto">
+                  <Table className="text-xs">
+                    <TableHeader>
+                      <TableRow className="bg-muted/35">
+                        <TableHead className="text-[11px]">
+                          {t("movements.colDate")}
+                        </TableHead>
+                        <TableHead className="text-[11px]">
+                          {t("movements.colItem")}
+                        </TableHead>
+                        <TableHead className="text-[11px]">
+                          {t("movements.colType")}
+                        </TableHead>
+                        <TableHead className="text-right text-[11px]">
+                          {t("movements.colDelta")}
+                        </TableHead>
+                        <TableHead className="hidden text-right text-[11px] sm:table-cell">
+                          {t("movements.colUnitCost")}
+                        </TableHead>
+                        <TableHead className="hidden text-[11px] lg:table-cell">
+                          {t("movements.colNotes")}
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {data.recentMovements.map((mov) => {
+                        const parsed = Date.parse(mov.created_at)
+                        const formatted = Number.isNaN(parsed)
+                          ? mov.created_at
+                          : dateTimeFormatter.format(new Date(parsed))
+                        const deltaPrefix = mov.quantity_delta > 0 ? "+" : ""
+                        return (
+                          <TableRow key={mov.id}>
+                            <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
+                              {formatted}
+                            </TableCell>
+                            <TableCell className="font-medium text-foreground">
+                              {mov.item_sku ? (
+                                <span className="mr-1 font-mono text-[11px] text-primary">
+                                  {mov.item_sku}
+                                </span>
+                              ) : null}
+                              {mov.item_name || mov.inventory_item_id}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "text-[10px]",
+                                  getMovementBadgeClass(mov.movement_type)
+                                )}
+                              >
+                                {t(`movementTypes.${mov.movement_type}`)}
+                              </Badge>
+                            </TableCell>
+                            <TableCell
+                              className={cn(
+                                "text-right font-mono font-semibold tabular-nums",
+                                mov.quantity_delta >= 0
+                                  ? "text-emerald-700 dark:text-emerald-400"
+                                  : "text-rose-700 dark:text-rose-400"
+                              )}
                             >
-                              {t(`movementTypes.${mov.movement_type}`)}
-                            </Badge>
-                          </TableCell>
-                          <TableCell
-                            className={`text-right font-mono font-semibold tabular-nums ${
-                              mov.quantity_delta >= 0
-                                ? "text-emerald-700 dark:text-emerald-400"
-                                : "text-rose-700 dark:text-rose-400"
-                            }`}
-                          >
-                            {deltaPrefix}
-                            {mov.quantity_delta}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {mov.unit_cost_snapshot.toFixed(2)}
-                          </TableCell>
-                          <TableCell className="max-w-55 truncate text-muted-foreground">
-                            {mov.notes || mov.reference_type || "—"}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
+                              {deltaPrefix}
+                              {mov.quantity_delta}
+                            </TableCell>
+                            <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                              {mov.unit_cost_snapshot.toFixed(2)}
+                            </TableCell>
+                            <TableCell className="hidden max-w-55 truncate text-muted-foreground lg:table-cell">
+                              {mov.notes || mov.reference_type || "—"}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -1628,7 +1768,10 @@ export function PracticeManagementView({
             <Card className="border-t-2 border-t-violet-500/70 shadow-2xs lg:col-span-5">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-sm">
-                  <Tag className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                  <Tag
+                    className="h-4 w-4 text-violet-600 dark:text-violet-400"
+                    aria-hidden
+                  />
                   {t("discounts.formTitle")}
                 </CardTitle>
                 <CardDescription className="text-xs">
@@ -1645,6 +1788,7 @@ export function PracticeManagementView({
                         setDiscCode(e.target.value.toUpperCase())
                       }
                       placeholder={t("discounts.codePlaceholder")}
+                      aria-label={t("discounts.codePlaceholder")}
                       className="h-9 font-mono text-xs uppercase"
                     />
                     <Input
@@ -1652,6 +1796,7 @@ export function PracticeManagementView({
                       value={discName}
                       onChange={(e) => setDiscName(e.target.value)}
                       placeholder={t("discounts.namePlaceholder")}
+                      aria-label={t("discounts.namePlaceholder")}
                       className="h-9 text-xs"
                     />
                     <Select
@@ -1705,8 +1850,11 @@ export function PracticeManagementView({
                       step="0.01"
                       disabled={discMode === "FULL_WAIVER"}
                       value={discMode === "FULL_WAIVER" ? 100 : discValue}
-                      onChange={(e) => setDiscValue(Number(e.target.value))}
+                      onChange={(e) =>
+                        setDiscValue(safeNumber(e.target.value, 0))
+                      }
                       placeholder={t("discounts.valuePlaceholder")}
+                      aria-label={t("discounts.valuePlaceholder")}
                       className="h-9 text-xs tabular-nums"
                     />
                     <Select
@@ -1732,24 +1880,28 @@ export function PracticeManagementView({
                       value={discMaxRedemptions}
                       onChange={(e) => setDiscMaxRedemptions(e.target.value)}
                       placeholder={t("discounts.maxRedemptionsPlaceholder")}
+                      aria-label={t("discounts.maxRedemptionsPlaceholder")}
                       className="h-9 text-xs tabular-nums"
                     />
                     <Input
                       type="date"
                       value={discValidUntil}
                       onChange={(e) => setDiscValidUntil(e.target.value)}
+                      aria-label={t("discounts.validUntilLabel")}
                       className="h-9 text-xs"
                     />
                     <Input
                       value={discFamilyLabel}
                       onChange={(e) => setDiscFamilyLabel(e.target.value)}
                       placeholder={t("discounts.familyGroupPlaceholder")}
+                      aria-label={t("discounts.familyGroupPlaceholder")}
                       className="h-9 text-xs sm:col-span-2"
                     />
                     <Input
                       value={discDescription}
                       onChange={(e) => setDiscDescription(e.target.value)}
                       placeholder={t("discounts.descriptionPlaceholder")}
+                      aria-label={t("discounts.descriptionPlaceholder")}
                       className="h-9 text-xs sm:col-span-2"
                     />
                   </div>
@@ -1757,9 +1909,9 @@ export function PracticeManagementView({
                     type="submit"
                     disabled={isPending}
                     size="sm"
-                    className="gap-1.5 text-xs"
+                    className="w-full gap-1.5 text-xs sm:w-auto"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5" aria-hidden />
                     {t("discounts.submitButton")}
                   </Button>
                 </form>
@@ -1769,7 +1921,10 @@ export function PracticeManagementView({
             <Card className="border-t-2 border-t-violet-500/70 shadow-2xs lg:col-span-7">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-sm">
-                  <Gift className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                  <Gift
+                    className="h-4 w-4 text-violet-600 dark:text-violet-400"
+                    aria-hidden
+                  />
                   {t("discounts.listTitle", {
                     count: data.discountCodes.length,
                   })}
@@ -1781,72 +1936,101 @@ export function PracticeManagementView({
                     {t("discounts.empty")}
                   </p>
                 ) : (
-                  <Table className="text-xs">
-                    <TableHeader>
-                      <TableRow className="bg-violet-500/6 hover:bg-violet-500/6">
-                        <TableHead className="text-[11px] font-semibold uppercase">
-                          {t("discounts.colCodeCampaign")}
-                        </TableHead>
-                        <TableHead className="text-[11px] font-semibold uppercase">
-                          {t("discounts.colType")}
-                        </TableHead>
-                        <TableHead className="text-right text-[11px] font-semibold uppercase">
-                          {t("discounts.colBenefit")}
-                        </TableHead>
-                        <TableHead className="text-right text-[11px] font-semibold uppercase">
-                          {t("discounts.colUsage")}
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {data.discountCodes.map((code) => (
-                        <TableRow key={code.id}>
-                          <TableCell>
-                            <p className="font-semibold text-foreground">
-                              <Badge
-                                variant="outline"
-                                className="mr-1.5 border-violet-500/35 bg-violet-500/10 font-mono text-[10px] text-violet-700 dark:text-violet-300"
-                              >
-                                {code.code}
-                              </Badge>
-                              {code.name}
-                            </p>
-                            {(code.family_group_label || code.description) && (
-                              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                {[code.family_group_label, code.description]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </p>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="secondary" className="text-[10px]">
-                              {t(`adjustmentTypes.${code.adjustment_type}`)}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
-                            {code.discount_mode === "FULL_WAIVER"
-                              ? t("discounts.fullWaiverBadge")
-                              : code.discount_mode === "PERCENTAGE"
-                                ? `-${code.discount_value}%`
-                                : `-${code.discount_value} ${code.currency}`}
-                          </TableCell>
-                          <TableCell className="text-right text-muted-foreground tabular-nums">
-                            {t("discounts.redemptionsCount", {
-                              used: code.redemption_count,
-                              max: code.max_redemptions ?? "∞",
-                            })}
-                          </TableCell>
+                  <div className="overflow-x-auto">
+                    <Table className="text-xs">
+                      <TableHeader>
+                        <TableRow className="bg-violet-500/6 hover:bg-violet-500/6">
+                          <TableHead className="text-[11px] font-semibold uppercase">
+                            {t("discounts.colCodeCampaign")}
+                          </TableHead>
+                          <TableHead className="hidden text-[11px] font-semibold uppercase sm:table-cell">
+                            {t("discounts.colType")}
+                          </TableHead>
+                          <TableHead className="text-right text-[11px] font-semibold uppercase">
+                            {t("discounts.colBenefit")}
+                          </TableHead>
+                          <TableHead className="text-right text-[11px] font-semibold uppercase">
+                            {t("discounts.colUsage")}
+                          </TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {data.discountCodes.map((code) => (
+                          <TableRow key={code.id}>
+                            <TableCell>
+                              <p className="font-semibold text-foreground">
+                                <Badge
+                                  variant="outline"
+                                  className="mr-1.5 border-violet-500/35 bg-violet-500/10 font-mono text-[10px] text-violet-700 dark:text-violet-300"
+                                >
+                                  {code.code}
+                                </Badge>
+                                {code.name}
+                              </p>
+                              {(code.family_group_label ||
+                                code.description) && (
+                                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                  {[code.family_group_label, code.description]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              )}
+                            </TableCell>
+                            <TableCell className="hidden sm:table-cell">
+                              <Badge
+                                variant="secondary"
+                                className="text-[10px]"
+                              >
+                                {t(`adjustmentTypes.${code.adjustment_type}`)}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                              {code.discount_mode === "FULL_WAIVER"
+                                ? t("discounts.fullWaiverBadge")
+                                : code.discount_mode === "PERCENTAGE"
+                                  ? `-${code.discount_value}%`
+                                  : `-${code.discount_value} ${code.currency}`}
+                            </TableCell>
+                            <TableCell className="text-right text-muted-foreground tabular-nums">
+                              {t("discounts.redemptionsCount", {
+                                used: code.redemption_count,
+                                max: code.max_redemptions ?? "∞",
+                              })}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 )}
               </CardContent>
             </Card>
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* DIALOG 0: Create / Edit Practice */}
+      <PracticeFormDialog
+        open={practiceDialog.open}
+        onOpenChange={(open) =>
+          setPracticeDialog((prev) => ({
+            open,
+            target: open ? prev.target : null,
+          }))
+        }
+        practice={practiceDialog.target}
+        allowedFocuses={visiblePracticeFocuses}
+        defaultFocus={data.defaultPracticeFocus ?? "ODONTOLOGY"}
+        onSaved={(savedId, isEdit) => {
+          setFeedback({
+            type: "ok",
+            msg: isEdit
+              ? t("feedback.practiceUpdated")
+              : t("feedback.practiceSaved"),
+          })
+          refreshWorkspace(savedId)
+        }}
+      />
 
       {/* DIALOG 1: Edit Supplier Cost, Markup & Suggested Price */}
       <Dialog
@@ -1855,7 +2039,7 @@ export function PracticeManagementView({
           if (!open) setEditingItem(null)
         }}
       >
-        <DialogContent className="text-xs sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto text-xs sm:max-w-lg">
           {editingItem && (
             <form onSubmit={handleConfirmEditItem} className="space-y-4">
               <DialogHeader>
@@ -1863,7 +2047,7 @@ export function PracticeManagementView({
                   {t("editPriceDialog.title", { sku: editingItem.sku })}
                 </DialogTitle>
                 <DialogDescription className="text-xs">
-                  {locale === "es" ? editingItem.name_es : editingItem.name_en}
+                  {isEs ? editingItem.name_es : editingItem.name_en}
                 </DialogDescription>
               </DialogHeader>
 
@@ -1887,7 +2071,9 @@ export function PracticeManagementView({
                     min={0}
                     step="0.01"
                     value={editUnitCost}
-                    onChange={(e) => setEditUnitCost(Number(e.target.value))}
+                    onChange={(e) =>
+                      setEditUnitCost(safeNumber(e.target.value, 0))
+                    }
                     className="h-9 text-xs tabular-nums"
                   />
                 </div>
@@ -1900,7 +2086,9 @@ export function PracticeManagementView({
                     min={0}
                     step="1"
                     value={editMarkupPct}
-                    onChange={(e) => setEditMarkupPct(Number(e.target.value))}
+                    onChange={(e) =>
+                      setEditMarkupPct(safeNumber(e.target.value, 0))
+                    }
                     className="h-9 text-xs tabular-nums"
                   />
                 </div>
@@ -1915,7 +2103,7 @@ export function PracticeManagementView({
                         min={0}
                         value={editMinStock}
                         onChange={(e) =>
-                          setEditMinStock(Number(e.target.value))
+                          setEditMinStock(safeNumber(e.target.value, 0))
                         }
                         className="h-9 text-xs tabular-nums"
                       />
@@ -1931,7 +2119,7 @@ export function PracticeManagementView({
                         step="0.01"
                         value={editLowStockMult}
                         onChange={(e) =>
-                          setEditLowStockMult(Number(e.target.value))
+                          setEditLowStockMult(safeNumber(e.target.value, 1))
                         }
                         className="h-9 text-xs tabular-nums"
                       />
@@ -1991,7 +2179,7 @@ export function PracticeManagementView({
               )}
 
               <Separator />
-              <DialogFooter>
+              <DialogFooter className="gap-2 sm:gap-0">
                 <Button
                   type="button"
                   variant="outline"
@@ -2016,7 +2204,7 @@ export function PracticeManagementView({
           if (!open) setMovementItem(null)
         }}
       >
-        <DialogContent className="text-xs sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto text-xs sm:max-w-md">
           {movementItem && (
             <form onSubmit={handleConfirmStockMovement} className="space-y-4">
               <DialogHeader>
@@ -2067,7 +2255,9 @@ export function PracticeManagementView({
                       step="1"
                       required
                       value={movementQty}
-                      onChange={(e) => setMovementQty(Number(e.target.value))}
+                      onChange={(e) =>
+                        setMovementQty(safeNumber(e.target.value, 0))
+                      }
                       className="h-9 text-xs tabular-nums"
                     />
                   </div>
@@ -2101,7 +2291,7 @@ export function PracticeManagementView({
               </div>
 
               <Separator />
-              <DialogFooter>
+              <DialogFooter className="gap-2 sm:gap-0">
                 <Button
                   type="button"
                   variant="outline"

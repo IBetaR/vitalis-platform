@@ -11,7 +11,7 @@
  * - **Confirmation (`Item` + `Button`)** for human-in-the-loop action prompts
  */
 
-import { useMemo, useState, useTransition } from "react"
+import { useEffect, useMemo, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
@@ -122,6 +122,19 @@ export function NotificationsCenterView({
     NotificationCategory | "ALL"
   >("ALL")
   const [unreadOnly, setUnreadOnly] = useState(false)
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  useEffect(() => {
+    setItems(initialItems)
+  }, [initialItems])
+
+  useEffect(() => {
+    setUnreadCount(initialUnreadCount)
+  }, [initialUnreadCount])
 
   const dateTimeFormatter = useMemo(
     () =>
@@ -164,6 +177,8 @@ export function NotificationsCenterView({
   }, [items])
 
   const handleMarkRead = (id: string) => {
+    const target = items.find((row) => row.id === id)
+    if (!target || target.read_at) return
     const nowIso = new Date().toISOString()
     setItems((prev) =>
       prev.map((row) => (row.id === id ? { ...row, read_at: nowIso } : row))
@@ -198,7 +213,7 @@ export function NotificationsCenterView({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       {migrationPending && (
         <Alert className="border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-300">
           <AlertDescription className="text-xs font-medium sm:text-sm">
@@ -209,7 +224,7 @@ export function NotificationsCenterView({
 
       {/* Action Queue built on shadcn AI Elements Trace / Queue pattern */}
       {(pendingActionQueue.length > 0 || resolvedActionQueue.length > 0) && (
-        <Card className="border-t-2 border-t-violet-500/70 shadow-2xs">
+        <Card className="min-w-0 border-t-2 border-t-violet-500/75 shadow-2xs">
           <CardContent className="space-y-3 pt-4">
             <Trace>
               {pendingActionQueue.length > 0 && (
@@ -250,15 +265,15 @@ export function NotificationsCenterView({
                           >
                             <TraceIcon>
                               {item.severity === "CRITICAL" ? (
-                                <ShieldAlert className="size-3.5 text-rose-600" />
+                                <ShieldAlert className="size-3.5 text-rose-600 dark:text-rose-400" />
                               ) : (
-                                <AlertTriangle className="size-3.5 text-violet-600" />
+                                <AlertTriangle className="size-3.5 text-violet-600 dark:text-violet-400" />
                               )}
                             </TraceIcon>
                             <TraceTitle className="text-foreground">
                               {title}
                             </TraceTitle>
-                            {formattedTs && (
+                            {mounted && formattedTs && (
                               <TraceDescription>{formattedTs}</TraceDescription>
                             )}
                           </TraceLine>
@@ -272,7 +287,10 @@ export function NotificationsCenterView({
                               >
                                 <Link href={item.action_url}>
                                   <span>{t("openAction")}</span>
-                                  <ArrowUpRight className="size-3" aria-hidden />
+                                  <ArrowUpRight
+                                    className="size-3"
+                                    aria-hidden
+                                  />
                                 </Link>
                               </Button>
                             )}
@@ -318,7 +336,7 @@ export function NotificationsCenterView({
                       return (
                         <TraceLine key={item.id}>
                           <TraceIcon>
-                            <Check className="size-3 text-emerald-600" />
+                            <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
                           </TraceIcon>
                           <TraceTitle>{title}</TraceTitle>
                         </TraceLine>
@@ -333,10 +351,10 @@ export function NotificationsCenterView({
       )}
 
       {/* Main Feed built on shadcn AI Elements Chat (MessageScroller) + Message + Bubble + Checkpoint + Confirmation (Item) */}
-      <Card className="border-t-2 border-t-teal-500/70 shadow-2xs">
+      <Card className="min-w-0 border-t-2 border-t-teal-500/75 shadow-2xs">
         <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle className="flex items-center gap-2.5 text-sm font-semibold sm:text-base">
+          <div className="min-w-0 space-y-1">
+            <CardTitle className="flex flex-wrap items-center gap-2 text-sm font-semibold sm:text-base">
               <VitalisIcon name="activity" size="md" />
               <span>{t("centerTitle")}</span>
               <Badge
@@ -359,6 +377,7 @@ export function NotificationsCenterView({
               type="button"
               variant={unreadOnly ? "default" : "outline"}
               size="sm"
+              aria-pressed={unreadOnly}
               onClick={() => setUnreadOnly((v) => !v)}
               className="h-8 text-xs"
             >
@@ -391,16 +410,17 @@ export function NotificationsCenterView({
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent className="min-w-0 space-y-4">
           {/* Category Filter Chips */}
-          <div className="flex flex-wrap gap-1.5 border-b border-border/60 pb-3">
+          <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto border-b border-border/60 pb-3 sm:flex-wrap sm:overflow-visible">
             {CATEGORY_FILTERS.map((cat) => (
               <button
                 key={cat}
                 type="button"
+                aria-pressed={selectedCategory === cat}
                 onClick={() => setSelectedCategory(cat)}
                 className={cn(
-                  "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+                  "shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors sm:shrink",
                   selectedCategory === cat
                     ? "border-teal-500/40 bg-teal-500/12 text-teal-800 dark:text-teal-200"
                     : "border-border/70 bg-muted/30 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -413,10 +433,7 @@ export function NotificationsCenterView({
 
           {filteredItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-              <Inbox
-                className="h-9 w-9 text-muted-foreground/45"
-                aria-hidden
-              />
+              <Inbox className="h-9 w-9 text-muted-foreground/45" aria-hidden />
               <p className="text-sm font-medium text-muted-foreground">
                 {t("emptyCenter")}
               </p>
@@ -474,19 +491,27 @@ export function NotificationsCenterView({
                               resolveNotificationBubbleVariant(item)
 
                             return (
-                              <Message key={item.id} align="start">
+                              <Message
+                                key={item.id}
+                                align="start"
+                                className={cn(
+                                  "rounded-xl px-2 py-1.5 transition-colors",
+                                  isUnread &&
+                                    "border-l-2 border-l-teal-500/70 bg-teal-500/3"
+                                )}
+                              >
                                 <MessageAvatar className="mt-1 self-start bg-transparent">
                                   <VitalisIcon name={iconName} size="lg" />
                                 </MessageAvatar>
 
-                                <MessageContent className="gap-1.5">
+                                <MessageContent className="min-w-0 gap-1.5">
                                   <MessageHeader className="flex-wrap gap-2 px-1">
                                     <span
                                       className={cn(
                                         "text-xs text-foreground sm:text-sm",
                                         isUnread
                                           ? "font-semibold"
-                                          : "font-medium"
+                                          : "font-medium text-foreground/85"
                                       )}
                                     >
                                       {title}
@@ -523,12 +548,12 @@ export function NotificationsCenterView({
                                     >
                                       <ItemMedia variant="icon">
                                         {item.severity === "CRITICAL" ? (
-                                          <ShieldAlert className="size-4 text-rose-600" />
+                                          <ShieldAlert className="size-4 text-rose-600 dark:text-rose-400" />
                                         ) : (
-                                          <AlertTriangle className="size-4 text-violet-600" />
+                                          <AlertTriangle className="size-4 text-violet-600 dark:text-violet-400" />
                                         )}
                                       </ItemMedia>
-                                      <ItemContent>
+                                      <ItemContent className="min-w-0">
                                         <ItemTitle className="text-xs font-semibold text-foreground">
                                           {t("confirmationRequired")}
                                         </ItemTitle>
@@ -598,7 +623,7 @@ export function NotificationsCenterView({
                                   )}
 
                                   <MessageFooter className="flex-wrap justify-between gap-2 px-1">
-                                    {formattedTs && (
+                                    {mounted && formattedTs && (
                                       <span className="text-[11px] text-muted-foreground tabular-nums">
                                         {formattedTs}
                                       </span>

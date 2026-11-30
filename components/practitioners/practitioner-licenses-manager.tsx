@@ -1,11 +1,11 @@
+"use client"
+
 /**
  * @file practitioner-licenses-manager.tsx
  * @description Client component for viewing and deleting practitioner licenses,
  * delegating both credential creation and editing to `LicenseCreateDialog` with
  * specialty-aware session context.
  */
-
-"use client"
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -22,6 +22,16 @@ import {
   Clock,
   Calendar,
 } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -90,17 +100,35 @@ export function PractitionerLicensesManager({
   sessionRole = null,
 }: PractitionerLicensesManagerProps) {
   const t = useTranslations("LicensesManager")
+  const tLicenses = useTranslations("Licenses")
+  const tStatus = useTranslations("PractitionerLicenses.status")
+  const tErrors = useTranslations("PractitionerLicenses.errors")
   const router = useRouter()
 
   const [licenses, setLicenses] = useState<LicenseItem[]>(initialLicenses)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingLicense, setEditingLicense] = useState<LicenseItem | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<LicenseItem | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   useEffect(() => {
     setLicenses(initialLicenses)
   }, [initialLicenses])
+
+  const formatStatusLabel = (rawStatus: string) => {
+    const normalized = (rawStatus || "PENDING_VERIFICATION")
+      .trim()
+      .toUpperCase() as Parameters<typeof tStatus.has>[0]
+    return tStatus.has(normalized) ? tStatus(normalized) : rawStatus
+  }
+
+  const formatCredentialTypeLabel = (rawType: string) => {
+    const key = `credentialTypes.${rawType.trim().toUpperCase()}` as Parameters<
+      typeof tLicenses.has
+    >[0]
+    return tLicenses.has(key) ? tLicenses(key) : rawType
+  }
 
   const handleOpenCreate = () => {
     if (!canManage) return
@@ -121,19 +149,22 @@ export function PractitionerLicensesManager({
     setEditingLicense(null)
   }
 
-  const handleDelete = async (licenseId: string) => {
-    if (!canManage) return
-    if (!confirm(t("deleteConfirm"))) return
-    setDeletingId(licenseId)
+  const handleConfirmDelete = async () => {
+    if (!canManage || !deleteTarget) return
+    const targetId = deleteTarget.id
+    setDeletingId(targetId)
     setErrorMsg(null)
 
     try {
-      await deletePractitionerLicenseAction(licenseId, practitionerId)
-      setLicenses((prev) => prev.filter((l) => l.id !== licenseId))
+      await deletePractitionerLicenseAction(targetId, practitionerId)
+      setLicenses((prev) => prev.filter((l) => l.id !== targetId))
+      setDeleteTarget(null)
       router.refresh()
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Failed to delete license."
+        err instanceof Error
+          ? err.message
+          : tErrors("deleteFailed", { message: "" }).replace(/:\s*$/, "")
       )
     } finally {
       setDeletingId(null)
@@ -141,18 +172,21 @@ export function PractitionerLicensesManager({
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border bg-card p-6 shadow-xs">
+    <div className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 shadow-2xs sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <Award
-            className="h-5 w-5 text-emerald-600 dark:text-emerald-400"
+            className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400"
             aria-hidden
           />
-          <h3 className="text-base font-bold text-foreground">{t("title")}</h3>
+          <h3 className="truncate text-base font-bold text-foreground">
+            {t("title")}
+          </h3>
         </div>
         {canManage && (
           <Button
             type="button"
+            size="sm"
             onClick={handleOpenCreate}
             className="bg-emerald-600 text-white hover:bg-emerald-700"
           >
@@ -184,11 +218,13 @@ export function PractitionerLicensesManager({
         </div>
       )}
 
-      {/* Compliance Review Notice */}
-      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <p>{t("complianceNotice")}</p>
-      </div>
+      {/* Compliance Review Notice (visible when managing credentials) */}
+      {canManage && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <p>{t("complianceNotice")}</p>
+        </div>
+      )}
 
       {/* Licenses List */}
       <div className="space-y-3">
@@ -208,11 +244,11 @@ export function PractitionerLicensesManager({
             return (
               <div
                 key={license.id}
-                className="flex items-start justify-between gap-3 rounded-xl border bg-muted/20 p-4 transition-colors hover:bg-muted/40"
+                className="flex items-start justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3.5 transition-colors hover:bg-muted/35 sm:p-4"
               >
-                <div className="space-y-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-foreground">
+                    <span className="font-mono text-sm font-bold text-foreground">
                       {license.credential_code}
                     </span>
                     {license.country_code && (
@@ -231,14 +267,14 @@ export function PractitionerLicensesManager({
                       )}
                     >
                       <StatusIcon className="h-3 w-3" aria-hidden />
-                      {license.status}
+                      {formatStatusLabel(license.status)}
                     </Badge>
                   </div>
 
                   <p className="text-xs text-muted-foreground">
                     {license.issuing_body} ({license.jurisdiction}) —{" "}
                     <span className="font-medium text-foreground/85">
-                      {license.credential_type}
+                      {formatCredentialTypeLabel(license.credential_type)}
                     </span>
                   </p>
 
@@ -249,16 +285,21 @@ export function PractitionerLicensesManager({
                   )}
 
                   {(license.issued_date || license.expiration_date) && (
-                    <p className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <Calendar className="h-3 w-3" aria-hidden />
+                    <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+                      <Calendar className="h-3 w-3 shrink-0" aria-hidden />
                       {license.issued_date && (
-                        <span>Issued: {license.issued_date}</span>
+                        <span>
+                          {tLicenses("issuedDate")}: {license.issued_date}
+                        </span>
                       )}
                       {license.issued_date && license.expiration_date && (
                         <span>·</span>
                       )}
                       {license.expiration_date && (
-                        <span>Expires: {license.expiration_date}</span>
+                        <span>
+                          {tLicenses("expirationDate")}:{" "}
+                          {license.expiration_date}
+                        </span>
                       )}
                     </p>
                   )}
@@ -293,7 +334,7 @@ export function PractitionerLicensesManager({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      onClick={() => handleDelete(license.id)}
+                      onClick={() => setDeleteTarget(license)}
                       disabled={isDeleting}
                       aria-label={t("deleteConfirm")}
                       className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
@@ -311,6 +352,45 @@ export function PractitionerLicensesManager({
           })
         )}
       </div>
+
+      {/* Accessible Delete Confirmation Dialog */}
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deletingId) setDeleteTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{deleteTarget?.credential_code}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("deleteConfirm")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={Boolean(deletingId)}>
+              {t("cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void handleConfirmDelete()
+              }}
+              disabled={Boolean(deletingId)}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {deletingId && (
+                <Loader2
+                  className="mr-1.5 h-3.5 w-3.5 animate-spin"
+                  aria-hidden
+                />
+              )}
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+              <span>{deleteTarget?.credential_code}</span>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

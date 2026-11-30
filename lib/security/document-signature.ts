@@ -27,7 +27,8 @@ function canonicalize(value: unknown): string {
 
 export function generateDocumentSignatureHash(payload: {
   documentId: string
-  documentType: "PSYCHOLOGY_REPORT" | "DENTAL_INFORMED_CONSENT"
+  documentType:
+    "PSYCHOLOGY_REPORT" | "DENTAL_INFORMED_CONSENT" | "DENTAL_REPORT"
   signerId: string
   signedAt: string
   content: Record<string, unknown>

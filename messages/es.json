@@ -355,7 +355,9 @@
     "paymentInfoCorporateLinked": "Convenio Corporativo ({currency}): Se envía a la organización asociada vinculada para facturación consolidada en {currency}.",
     "paymentInfoCorporateUnlinked": "Convenio Corporativo ({currency}): Destinado a sesiones facturadas a convenios o empresas en {currency}. Vincula una organización si aplica facturación corporativa.",
     "paymentInfoCash": "Efectivo ({currency}): Liquidación presencial registrada en {currency} en el libro de transacciones financieras.",
-    "partnerBillingTitle": "Facturación por Convenio"
+    "partnerBillingTitle": "Facturación por Convenio",
+    "paymentDetailsTrigger": "Detalle de Pago",
+    "settlePaymentTrigger": "Registrar Pago"
   },
   "ClinicalActions": {
     "buttonLabel": "Acciones de IA e Informes",
@@ -1632,7 +1634,8 @@
     "defaultTestsSummary": "Pruebas psicológicas aplicadas según protocolo clínico.",
     "defaultDiagnosis": "Integración diagnóstica en curso",
     "defaultConclusion": "Evaluación psicológica completada.",
-    "defaultRecommendation": "Mantener seguimiento clínico programado."
+    "defaultRecommendation": "Mantener seguimiento clínico programado.",
+    "notAvailable": "No disponible"
   },
   "Users": {
     "title": "Gestión de Usuarios y Especialistas",
@@ -2096,7 +2099,9 @@
     "migrationNoticeTitle": "Migración de base de datos pendiente — ejecuta el comando debajo para activar Consultorios, Inventario y Descuentos:",
     "activePracticeLabel": "Consultorio activo",
     "common": {
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "edit": "Editar",
+      "save": "Guardar cambios"
     },
     "tabs": {
       "practices": "Consultorios y Especialistas",
@@ -2141,7 +2146,10 @@
       "countryLabel": "País",
       "currencyLabel": "Moneda Base",
       "overheadLabel": "Costo Base de Consultorio por Sesión",
-      "submitButton": "Crear Consultorio"
+      "submitButton": "Crear Consultorio",
+      "editTitle": "Editar clínica o consultorio",
+      "editDescription": "Actualiza los datos, moneda base y costo operativo por sesión de esta sede.",
+      "updateButton": "Guardar clínica"
     },
     "practitionersPanel": {
       "title": "Especialistas y Sillones Vinculados",
@@ -2250,7 +2258,8 @@
       "colBenefit": "Beneficio",
       "colUsage": "Usos",
       "fullWaiverBadge": "Bonificado 100% ($0)",
-      "redemptionsCount": "Usado {used} / {max}"
+      "redemptionsCount": "Usado {used} / {max}",
+      "validUntilLabel": "Válido hasta"
     },
     "categories": {
       "ORTHODONTICS": "Ortodoncia",
@@ -2600,5 +2609,24 @@
   },
   "PsychologySuite": {
     "readOnlyAuditBadge": "Alcance de Auditoría de Solo Lectura"
+  },
+  "ThemeToggle": {
+    "lightMode": "Modo claro",
+    "darkMode": "Modo oscuro",
+    "switchToLight": "Cambiar a modo claro",
+    "switchToDark": "Cambiar a modo oscuro"
+  },
+  "PatientWorkspaceTabs": {
+    "tablistAriaLabel": "Vistas Clínicas del Paciente",
+    "psychologyBannerTitle": "Historia Clínica Psicológica e Informes F.P.V.",
+    "openPsychologyWorkspace": "Abrir Espacio de Psicología",
+    "accessFullCrud": "Edición y Registro Habilitados",
+    "accessReadOnly": "Solo Lectura (Auditoría)",
+    "badgeCrud": "CRUD",
+    "badgeReadOnly": "Lectura",
+    "historyOverviewTitle": "Historial Clínico por Especialidad",
+    "historyOverviewFull": "Consulta, filtra por especialidad y audita todas las evoluciones, informes psicológicos, consultas médicas y registros de facturación emitidos para este paciente.",
+    "historyOverviewScoped": "Consulta y audita las evoluciones y registros clínicos habilitados para tu especialidad en este paciente.",
+    "dentalOverviewDescription": "Gestiona el odontograma interactivo FDI, compara cambios entre sesiones, completa estudios cefalométricos de ortodoncia (Ricketts/McNamara/VTO) y emite consentimientos con firma SHA-256 y presupuestos."
   }
 }

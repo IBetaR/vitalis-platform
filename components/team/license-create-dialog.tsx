@@ -1,3 +1,5 @@
+"use client"
+
 /**
  * @file components/team/license-create-dialog.tsx
  * @description Unified modal dialog component enabling specialists and compliance admins
@@ -6,9 +8,7 @@
  * selection, and national sanitary registry metadata.
  */
 
-"use client"
-
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Controller, useForm, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useLocale, useTranslations } from "next-intl"
@@ -138,32 +138,38 @@ export function LicenseCreateDialog({
     initialLicense?.country_code ?? defaultCountryCode
   )
 
-  const getDefaultCredentialTypeForContext = (): string => {
+  const getDefaultCredentialTypeForContext = useCallback((): string => {
     if (specialtyCategory === "DENTAL") return "DENTAL_COLLEGE_LICENSE"
     if (specialtyCategory === "MEDICAL") return "GENERAL_MEDICINE_LICENSE"
     if (specialtyCategory === "PSYCHOLOGY") return "FPV_LICENSE"
     return initialCountry.code === "VE" ? "SACS_MPPS" : "NATIONAL_MATRICULA"
-  }
+  }, [specialtyCategory, initialCountry.code])
 
-  const getDefaultScopeForContext = (credTypeValue: string): string => {
-    const matched = availableCredentialTypes.find(
-      (c) => c.value === credTypeValue
-    )
-    if (matched) {
-      return t(`Licenses.scopePresets.${matched.defaultScopeKey}`)
-    }
-    if (specialtyCategory === "DENTAL") {
-      return t("Licenses.scopePresets.dentistryGeneral")
-    }
-    if (specialtyCategory === "MEDICAL") {
-      return t("Licenses.scopePresets.generalMedicine")
-    }
-    return t("Licenses.scopePresets.psychologyClinical")
-  }
+  const getDefaultScopeForContext = useCallback(
+    (credTypeValue: string): string => {
+      const matched = availableCredentialTypes.find(
+        (c) => c.value === credTypeValue
+      )
+      if (matched) {
+        return t(`Licenses.scopePresets.${matched.defaultScopeKey}`)
+      }
+      if (specialtyCategory === "DENTAL") {
+        return t("Licenses.scopePresets.dentistryGeneral")
+      }
+      if (specialtyCategory === "MEDICAL") {
+        return t("Licenses.scopePresets.generalMedicine")
+      }
+      return t("Licenses.scopePresets.psychologyClinical")
+    },
+    [availableCredentialTypes, specialtyCategory, t]
+  )
 
-  const schema = createPractitionerLicenseSchema((key) => t(key))
+  const schema = useMemo(
+    () => createPractitionerLicenseSchema((key) => t(key)),
+    [t]
+  )
 
-  const buildFormDefaults = (): PractitionerLicenseFormValues => {
+  const buildFormDefaults = useCallback((): PractitionerLicenseFormValues => {
     if (initialLicense) {
       return {
         country_code: initialCountry.code,
@@ -221,7 +227,14 @@ export function LicenseCreateDialog({
       external_verification_ref: "",
       external_verification_status: "MANUAL",
     }
-  }
+  }, [
+    initialLicense,
+    initialCountry,
+    getDefaultCredentialTypeForContext,
+    isSpanish,
+    specialtyCategory,
+    getDefaultScopeForContext,
+  ])
 
   const {
     register,
@@ -241,8 +254,7 @@ export function LicenseCreateDialog({
       setServerError(null)
       reset(buildFormDefaults())
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialLicense?.id, specialtyCategory])
+  }, [isOpen, buildFormDefaults, reset])
 
   const selectedCountryCode = watch("country_code")
   const selectedSource = watch("external_verification_source")
@@ -311,6 +323,10 @@ export function LicenseCreateDialog({
     onChange: (value: string) => void
   ) => {
     onChange(sourceValue)
+    if (sourceValue === "MANUAL") {
+      setValue("external_verification_ref", "")
+      return
+    }
     const registry = activeCountryConfig.registries.find(
       (r) => r.value === sourceValue
     )
@@ -395,14 +411,14 @@ export function LicenseCreateDialog({
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
-        <DialogHeader className="border-b px-6 py-4">
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5">
+        <DialogHeader className="border-b px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Shield className="h-5 w-5" aria-hidden />
               </div>
-              <div>
-                <DialogTitle className="text-lg font-bold">
+              <div className="min-w-0">
+                <DialogTitle className="text-base font-bold sm:text-lg">
                   {isEditing
                     ? t("LicensesManager.editCredentialForm")
                     : t("Licenses.title")}
@@ -413,7 +429,10 @@ export function LicenseCreateDialog({
               </div>
             </div>
             {specialtyCategory !== "ALL" && (
-              <Badge variant="secondary" className="font-mono text-[10px]">
+              <Badge
+                variant="secondary"
+                className="shrink-0 font-mono text-[10px]"
+              >
                 {specialtyCategory}
               </Badge>
             )}
@@ -422,9 +441,9 @@ export function LicenseCreateDialog({
 
         <form
           onSubmit={handleSubmit(onSubmit)}
-          className="flex flex-1 flex-col overflow-hidden"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          <div className="flex-1 space-y-5 overflow-y-auto p-6 text-xs sm:text-sm">
+          <div className="flex-1 space-y-5 overflow-y-auto p-4 text-xs sm:p-6 sm:text-sm">
             {serverError && (
               <div
                 role="alert"
@@ -440,7 +459,7 @@ export function LicenseCreateDialog({
                 className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300"
                 aria-hidden
               />
-              <div className="space-y-0.5 text-xs">
+              <div className="min-w-0 space-y-0.5 text-xs">
                 <p className="font-semibold text-foreground">
                   {t("Licenses.sanitaryBannerTitle")}
                 </p>
@@ -452,7 +471,7 @@ export function LicenseCreateDialog({
 
             {/* Country & Credential Core */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label
                   htmlFor="country_code"
                   className="flex items-center gap-1.5"
@@ -492,7 +511,7 @@ export function LicenseCreateDialog({
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="credential_type">
                   {t("Licenses.credentialType")} *
                 </Label>
@@ -530,7 +549,7 @@ export function LicenseCreateDialog({
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="credential_code">{t("Licenses.code")} *</Label>
                 <Input
                   id="credential_code"
@@ -544,7 +563,7 @@ export function LicenseCreateDialog({
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="jurisdiction">
                   {t("Licenses.jurisdiction")} *
                 </Label>
@@ -560,7 +579,7 @@ export function LicenseCreateDialog({
                 )}
               </div>
 
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="min-w-0 space-y-1.5 sm:col-span-2">
                 <Label htmlFor="issuing_body">
                   {t("Licenses.issuingBody")} *
                 </Label>
@@ -576,16 +595,21 @@ export function LicenseCreateDialog({
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="issued_date">{t("Licenses.issuedDate")}</Label>
                 <Input
                   id="issued_date"
                   type="date"
                   {...register("issued_date")}
                 />
+                {errors.issued_date && (
+                  <p className="text-xs text-destructive">
+                    {errors.issued_date.message}
+                  </p>
+                )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="expiration_date">
                   {t("Licenses.expirationDate")}
                 </Label>
@@ -594,9 +618,14 @@ export function LicenseCreateDialog({
                   type="date"
                   {...register("expiration_date")}
                 />
+                {errors.expiration_date && (
+                  <p className="text-xs text-destructive">
+                    {errors.expiration_date.message}
+                  </p>
+                )}
               </div>
 
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="min-w-0 space-y-1.5 sm:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label htmlFor="scope">{t("Licenses.scope")} *</Label>
                   <div className="flex flex-wrap gap-1">
@@ -718,7 +747,7 @@ export function LicenseCreateDialog({
 
             {/* External Registry & Document Links */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label
                   htmlFor="external_verification_source"
                   className="flex items-center gap-1.5"
@@ -757,7 +786,7 @@ export function LicenseCreateDialog({
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="external_verification_ref">
                   {t("Licenses.externalRef")}
                 </Label>
@@ -769,7 +798,7 @@ export function LicenseCreateDialog({
                 />
               </div>
 
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="min-w-0 space-y-1.5 sm:col-span-2">
                 <Label
                   htmlFor="verification_url"
                   className="flex items-center gap-1.5"
@@ -792,7 +821,7 @@ export function LicenseCreateDialog({
                 )}
               </div>
 
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="min-w-0 space-y-1.5 sm:col-span-2">
                 <Label
                   htmlFor="document_url"
                   className="flex items-center gap-1.5"
@@ -814,7 +843,7 @@ export function LicenseCreateDialog({
             </div>
           </div>
 
-          <DialogFooter className="border-t bg-muted/20 px-6 py-4">
+          <DialogFooter className="gap-2 border-t bg-muted/20 px-4 py-3.5 sm:px-6 sm:py-4">
             <Button
               type="button"
               variant="outline"

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl"
 import { BrandLogo } from "@/components/layout/brand-logo"
 import { LanguageSwitcher } from "@/components/layout/language-switcher"
 import { MobileNav } from "@/components/layout/mobile-nav"
+import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { UserMenu } from "@/components/layout/user-menu"
 import { VitalisIcon } from "@/components/ui/vitalis-icon"
 import type { User } from "@/lib/types/user"
@@ -66,6 +67,8 @@ export function AppHeaderClient({
       <div className="flex-1" />
 
       {notificationsSlot}
+
+      <ThemeToggle />
 
       <LanguageSwitcher />
 

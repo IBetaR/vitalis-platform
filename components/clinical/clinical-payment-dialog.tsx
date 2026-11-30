@@ -14,9 +14,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
+  Lock,
   ShieldAlert,
 } from "lucide-react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
@@ -109,6 +110,7 @@ export function ClinicalPaymentDialog({
   onSettled,
 }: ClinicalPaymentDialogProps) {
   const t = useTranslations("ClinicalRecordForm")
+  const locale = useLocale()
   const router = useRouter()
 
   const wasInitiallyPaid = Boolean(record.is_paid)
@@ -226,7 +228,7 @@ export function ClinicalPaymentDialog({
     }
   }
 
-  const handleSaveClick = async (e: React.SubmitEvent<HTMLFormElement>) => {
+  const handleSaveClick = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const markingAsPaidNow = Boolean(isPaid) && !wasInitiallyPaid
     if (markingAsPaidNow) {
@@ -244,7 +246,11 @@ export function ClinicalPaymentDialog({
     CORPORATE_AGREEMENT: t("paymentCorporateAgreement"),
   }
 
-  const formattedAmount = `${currency} ${parseNumericPrice(price).toFixed(2)}`
+  const formattedNumber = parseNumericPrice(price).toLocaleString(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  const formattedAmount = `${currency} ${formattedNumber}`
   const formId = `clinical-payment-form-${record.id}`
   const priceInputId = `payment-price-${record.id}`
   const currencySelectId = `payment-currency-${record.id}`
@@ -266,8 +272,12 @@ export function ClinicalPaymentDialog({
         >
           {/* Pinned Header */}
           <DialogHeader className="shrink-0 border-b border-border/70 bg-muted/20 px-4 py-4 pr-12 text-left sm:px-6 sm:py-5">
-            <div className="flex items-start gap-3">
-              <VitalisIcon name="ledger" size="md" className="mt-0.5" />
+            <div className="flex min-w-0 items-start gap-3">
+              <VitalisIcon
+                name="ledger"
+                size="md"
+                className="mt-0.5 shrink-0"
+              />
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <DialogTitle className="text-base leading-snug font-bold text-foreground sm:text-lg">
@@ -301,7 +311,11 @@ export function ClinicalPaymentDialog({
           >
             {effectivePartnerId && (
               <Alert className="flex items-start gap-3 rounded-xl border-sky-500/25 bg-sky-500/8 py-3 text-sky-800 dark:text-sky-300">
-                <VitalisIcon name="partners" size="sm" className="mt-0.5" />
+                <VitalisIcon
+                  name="partners"
+                  size="sm"
+                  className="mt-0.5 shrink-0"
+                />
                 <div className="min-w-0">
                   <AlertTitle className="text-xs font-semibold sm:text-sm">
                     {t("partnerBillingTitle")}
@@ -315,7 +329,7 @@ export function ClinicalPaymentDialog({
 
             {/* Amount & Currency */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-              <div className="space-y-1.5 sm:col-span-7">
+              <div className="min-w-0 space-y-1.5 sm:col-span-7">
                 <Label
                   htmlFor={priceInputId}
                   className="text-sm font-medium text-foreground"
@@ -334,6 +348,7 @@ export function ClinicalPaymentDialog({
                     type="number"
                     step="0.01"
                     min={0}
+                    disabled={wasInitiallyPaid}
                     value={price}
                     onChange={(e) =>
                       setPrice(parseNumericPrice(e.target.value))
@@ -343,7 +358,7 @@ export function ClinicalPaymentDialog({
                 </div>
               </div>
 
-              <div className="space-y-1.5 sm:col-span-5">
+              <div className="min-w-0 space-y-1.5 sm:col-span-5">
                 <Label
                   htmlFor={currencySelectId}
                   className="text-sm font-medium text-foreground"
@@ -352,6 +367,7 @@ export function ClinicalPaymentDialog({
                 </Label>
                 <Select
                   value={currency}
+                  disabled={wasInitiallyPaid}
                   onValueChange={(val) => setCurrency(normalizeCurrency(val))}
                 >
                   <SelectTrigger
@@ -378,7 +394,7 @@ export function ClinicalPaymentDialog({
             </div>
 
             {/* Payment Method */}
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label
                 htmlFor={methodSelectId}
                 className="text-sm font-medium text-foreground"
@@ -387,9 +403,13 @@ export function ClinicalPaymentDialog({
               </Label>
               <Select
                 value={paymentMethod}
-                onValueChange={(val) =>
-                  setPaymentMethod(val as PaymentMethodType)
-                }
+                onValueChange={(val) => {
+                  const next = val as PaymentMethodType
+                  setPaymentMethod(next)
+                  if (next === "CASH") {
+                    setPaymentReference("")
+                  }
+                }}
               >
                 <SelectTrigger
                   id={methodSelectId}
@@ -411,7 +431,7 @@ export function ClinicalPaymentDialog({
 
             {/* External Reference (non-cash methods) */}
             {requiresExternalRef && (
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label
                   htmlFor={referenceInputId}
                   className="text-sm font-medium text-foreground"
@@ -433,10 +453,10 @@ export function ClinicalPaymentDialog({
             )}
 
             {/* Ledger Settlement Preview Card */}
-            <div className="space-y-2.5 rounded-xl border border-border/80 bg-muted/35 p-4">
+            <div className="min-w-0 space-y-2.5 rounded-xl border border-border/80 bg-muted/35 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <VitalisIcon name="benefits" size="sm" />
+                  <VitalisIcon name="benefits" size="sm" className="shrink-0" />
                   <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                     {t("paymentSummaryTitle")}
                   </span>
@@ -470,16 +490,35 @@ export function ClinicalPaymentDialog({
               <Checkbox
                 id={isPaidCheckboxId}
                 checked={isPaid}
-                onCheckedChange={(checked) => setIsPaid(checked === true)}
+                disabled={wasInitiallyPaid}
+                onCheckedChange={(checked) => {
+                  if (!wasInitiallyPaid) {
+                    setIsPaid(checked === true)
+                  }
+                }}
                 className="mt-0.5 h-4.5 w-4.5 shrink-0"
               />
-              <div className="space-y-0.5">
-                <Label
-                  htmlFor={isPaidCheckboxId}
-                  className="cursor-pointer text-sm leading-snug font-semibold text-foreground"
-                >
-                  {t("markAsPaidLabel")}
-                </Label>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label
+                    htmlFor={isPaidCheckboxId}
+                    className={cn(
+                      "text-sm leading-snug font-semibold text-foreground",
+                      wasInitiallyPaid ? "cursor-default" : "cursor-pointer"
+                    )}
+                  >
+                    {t("markAsPaidLabel")}
+                  </Label>
+                  {wasInitiallyPaid && (
+                    <Badge
+                      variant="outline"
+                      className="gap-1 border-emerald-500/35 bg-emerald-500/12 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                    >
+                      <Lock className="h-2.5 w-2.5" aria-hidden />
+                      <span>{t("paymentStatusPaidBadge")}</span>
+                    </Badge>
+                  )}
+                </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {t("paymentMarkAsPaidHint")}
                 </p>
@@ -522,10 +561,17 @@ export function ClinicalPaymentDialog({
           if (!loading) setConfirmIrreversibleOpen(open)
         }}
       >
-        <AlertDialogContent size="lg" className="gap-5 rounded-2xl">
+        <AlertDialogContent
+          size="lg"
+          className="max-h-[90dvh] gap-4 overflow-y-auto rounded-2xl p-4 sm:gap-5 sm:p-6"
+        >
           <AlertDialogHeader className="place-items-start gap-2 text-left">
-            <div className="flex items-start gap-3">
-              <VitalisIcon name="ledger" size="md" className="mt-0.5" />
+            <div className="flex min-w-0 items-start gap-3">
+              <VitalisIcon
+                name="ledger"
+                size="md"
+                className="mt-0.5 shrink-0"
+              />
               <div className="min-w-0 space-y-1">
                 <AlertDialogTitle className="text-base leading-snug font-bold text-foreground sm:text-lg">
                   {t("paidAlertTitle")}
@@ -581,7 +627,11 @@ export function ClinicalPaymentDialog({
 
             {effectivePartnerId && (
               <Alert className="flex items-start gap-2.5 rounded-xl border-sky-500/25 bg-sky-500/8 py-3 text-sky-800 dark:text-sky-300">
-                <VitalisIcon name="partners" size="sm" className="mt-0.5" />
+                <VitalisIcon
+                  name="partners"
+                  size="sm"
+                  className="mt-0.5 shrink-0"
+                />
                 <div className="min-w-0">
                   <AlertTitle className="text-xs font-semibold sm:text-sm">
                     {t("partnerBillingTitle")}

@@ -1,15 +1,21 @@
+"use server"
+
 /**
  * @file psychology.ts
- * @description Server actions for creating/updating longitudinal psychology records and
- * F.P.V.-structured psychology evaluation/session reports with RBAC, specialty checks,
- * AES-256-GCM encryption, and audit logging.
+ * @description Server actions for creating/updating longitudinal psychology records,
+ * F.P.V.-structured psychology evaluation/session reports, and per-report/session
+ * payment settlement with RBAC, specialty checks, AES-256-GCM encryption, and
+ * audit logging.
  */
-
-"use server"
 
 import { randomBytes, randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { getTranslations } from "next-intl/server"
+import {
+  createClient as createSupabaseAdminClient,
+  type SupabaseClient,
+} from "@supabase/supabase-js"
+import { createClient } from "@/lib/supabase/server"
 import {
   AUDIT_ACTIONS,
   logAuditEvent,
@@ -35,6 +41,42 @@ import {
   encryptClinicalData,
   encryptNullableClinicalData,
 } from "@/lib/security/encryption"
+import {
+  dispatchDomainEvent,
+  resolvePatientPortalUserId,
+} from "@/lib/notifications/dispatch"
+import { processServiceCompletionAction } from "@/app/actions/financial"
+import type { CurrencyCode, ServiceType } from "@/lib/types/clinical"
+import type { PaymentMethodType } from "@/lib/types/financial"
+
+export interface PsychologyReportPaymentSummary {
+  price: number
+  currency: CurrencyCode
+  is_paid: boolean
+  payment_method?: PaymentMethodType | null
+  payment_reference?: string | null
+  partner_id?: string | null
+  paid_at?: string | null
+}
+
+export interface RecordPsychologyReportPaymentInput {
+  reportId: string
+  price: number
+  currency: CurrencyCode
+  isPaid: boolean
+  paymentMethod: PaymentMethodType
+  paymentReference?: string | null
+  partnerId?: string | null
+}
+
+function createAdminClient(): SupabaseClient<any> | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) return null
+  return createSupabaseAdminClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+}
 
 function normalizeNullableText(value?: string | null): string | null {
   if (value === null || value === undefined) return null
@@ -293,7 +335,7 @@ export async function createPsychologyReportAction(
     ? (
         await supabase
           .from("psychology_reports")
-          .select("id, practitioner_id, report_code")
+          .select("id, practitioner_id, report_code, record_snapshot")
           .eq("id", input.id)
           .eq("patient_id", input.patient_id)
           .maybeSingle()
@@ -342,6 +384,12 @@ export async function createPsychologyReportAction(
     regulatory_body: regulatoryBody,
     signed_at: signedAt,
   }
+
+  const existingSnapshot =
+    existingReport?.record_snapshot &&
+    typeof existingReport.record_snapshot === "object"
+      ? (existingReport.record_snapshot as Record<string, unknown>)
+      : {}
 
   // Compute canonical SHA-256 over normalized plaintext before encrypting fields at rest
   const signatureHash =
@@ -426,6 +474,7 @@ export async function createPsychologyReportAction(
     recommendations: encryptStringList(input.recommendations),
     intervention_areas: encryptStringMap(input.intervention_areas),
     professional_signature: professionalSignature,
+    record_snapshot: existingSnapshot,
     signed_at: signedAt,
     signature_hash: signatureHash,
     status: input.status,
@@ -493,4 +542,171 @@ export async function createPsychologyReportAction(
   revalidatePath("/dashboard")
 
   return { success: true, reportId: persistedReportId, signatureHash }
+}
+
+/**
+ * Settles or updates payment metadata for an individual psychology session/evaluation report
+ * against `financial_transactions` (`reference_id = report.id`) and records a lightweight
+ * `billing` summary on `record_snapshot`.
+ */
+export async function recordPsychologyReportPaymentAction(
+  input: RecordPsychologyReportPaymentInput
+) {
+  const supabase = await createClient()
+  const { actor } = await requireActiveActor()
+
+  const { data: report, error: reportError } = await supabase
+    .from("psychology_reports")
+    .select(
+      "id, report_code, psychology_record_id, patient_id, practitioner_id, session_number, report_type, record_snapshot"
+    )
+    .eq("id", input.reportId)
+    .is("deleted_at", null)
+    .maybeSingle()
+
+  if (reportError || !report) {
+    throw new Error("Psychology report not found.")
+  }
+
+  const scope = resolveCrudScope(actor, "PSYCHOLOGY_SUITE", {
+    ownerPractitionerId: report.practitioner_id,
+    isAssignedToPatient: true,
+    recordSpecialty: "PSYCHOLOGY",
+  })
+
+  const normalizedRole = String(actor.role ?? "")
+    .trim()
+    .toUpperCase()
+  const isPrivileged =
+    hasExecutiveClinicalAccess(actor) || normalizedRole === "FINANCE_ADMIN"
+
+  if (!scope.canUpdate && !isPrivileged) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.FORBIDDEN_ACCESS,
+        targetTable: "psychology_reports",
+        targetRecordId: report.id,
+        ipAddress: actor.ip_address,
+        metadata: { deniedOperation: "psychology_report_payment_write" },
+      },
+      actor.ip_address
+    )
+    throw new Error(
+      "Forbidden: insufficient privileges to settle this report payment."
+    )
+  }
+
+  const normalizedPrice =
+    Number.isFinite(Number(input.price)) && Number(input.price) >= 0
+      ? Number(input.price)
+      : 0
+
+  const serviceType: ServiceType =
+    String(report.report_type ?? "").toUpperCase() === "SESSION_REPORT"
+      ? "THERAPIES"
+      : "CLINICAL_REPORT"
+
+  const ledgerResult = await processServiceCompletionAction({
+    serviceType,
+    referenceId: report.id,
+    practitionerId: report.practitioner_id,
+    price: normalizedPrice,
+    currency: input.currency,
+    isPaid: Boolean(input.isPaid),
+    paymentMethod: input.paymentMethod,
+    paymentReference:
+      input.paymentMethod === "CASH"
+        ? null
+        : input.paymentReference?.trim() || null,
+    partnerId: input.partnerId ?? null,
+    metadata: {
+      session_number: report.session_number,
+      reference_label: `${report.report_code} · Session #${report.session_number}`,
+      concept: `${report.report_code} · Session #${report.session_number}`,
+    },
+  })
+
+  const writeClient: SupabaseClient<any> =
+    createAdminClient() ?? (supabase as unknown as SupabaseClient<any>)
+
+  const existingSnapshot =
+    report.record_snapshot && typeof report.record_snapshot === "object"
+      ? (report.record_snapshot as Record<string, unknown>)
+      : {}
+
+  const billingSummary: PsychologyReportPaymentSummary = {
+    price: normalizedPrice,
+    currency: ledgerResult.currency,
+    is_paid: Boolean(input.isPaid),
+    payment_method: input.paymentMethod,
+    payment_reference: ledgerResult.paymentReference,
+    partner_id: input.partnerId ?? null,
+    paid_at: input.isPaid ? new Date().toISOString() : null,
+  }
+
+  await writeClient
+    .from("psychology_reports")
+    .update({
+      record_snapshot: {
+        ...existingSnapshot,
+        billing: billingSummary,
+      },
+    })
+    .eq("id", report.id)
+
+  if (input.isPaid) {
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.SETTLE_PAYMENT,
+        targetTable: "financial_transactions",
+        targetRecordId: report.id,
+        ipAddress: actor.ip_address,
+        metadata: {
+          domain: "PSYCHOLOGY_REPORT",
+          reportId: report.id,
+          reportCode: report.report_code,
+          sessionNumber: report.session_number,
+          patientId: report.patient_id,
+          practitionerId: report.practitioner_id,
+          amount: normalizedPrice,
+          currency: ledgerResult.currency,
+          paymentMethod: input.paymentMethod,
+          paymentReference: ledgerResult.paymentReference,
+          partnerId: input.partnerId ?? null,
+        },
+      },
+      actor.ip_address
+    )
+
+    const patientUserId = await resolvePatientPortalUserId(
+      supabase,
+      report.patient_id
+    )
+
+    await dispatchDomainEvent({
+      supabase,
+      eventType: "PAYMENT_SETTLED",
+      recipientUserIds: [patientUserId, report.practitioner_id],
+      actorUserId: actor.id,
+      params: {
+        amountLabel: `${ledgerResult.currency} ${normalizedPrice.toFixed(2)}`,
+        paymentMethod: input.paymentMethod,
+      },
+      actionUrl: `/dashboard/patients/${report.patient_id}/psychology`,
+      referenceTable: "psychology_reports",
+      referenceId: report.id,
+      dedupeKey: `psych-report:payment:${report.id}:${ledgerResult.currency}:${normalizedPrice.toFixed(2)}`,
+    })
+  }
+
+  revalidatePath(`/dashboard/patients/${report.patient_id}/psychology`)
+  revalidatePath(`/dashboard/patients/${report.patient_id}`)
+  revalidatePath("/dashboard/invoices")
+
+  return {
+    success: true,
+    billing: billingSummary,
+  }
 }

@@ -10,6 +10,7 @@
  *    - Two-Party Digital Informed Consents (Violet)
  *    - Dental Treatment Budgets / Quotes (Emerald)
  *    - Own Invoices with line items & discounts/vouchers/donations (Indigo)
+ *    - Feedback & Help (Amber)
  *    - My Profile & Partner Coverage (Teal / Emerald)
  */
 
@@ -47,6 +48,7 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { VitalisIcon } from "@/components/ui/vitalis-icon"
+import { cn } from "@/lib/utils"
 import type { PatientPortalData } from "@/lib/api/patient-portal-server"
 import type { User } from "@/lib/types/user"
 
@@ -56,12 +58,7 @@ interface PatientPortalViewProps {
 }
 
 type PortalTabKey =
-  | "appointments"
-  | "consents"
-  | "quotes"
-  | "invoices"
-  | "feedback"
-  | "profile"
+  "appointments" | "consents" | "quotes" | "invoices" | "feedback" | "profile"
 
 const HASH_TO_TAB: Record<string, PortalTabKey> = {
   "#portal-appointments": "appointments",
@@ -87,6 +84,77 @@ function getAppointmentStatusBadgeClass(status: string) {
     default:
       return "border-border bg-muted text-muted-foreground"
   }
+}
+
+interface PortalKpiCardProps {
+  label: string
+  value: number
+  subtitle: string
+  subtitleHighlight?: boolean
+  iconSrc: string
+  accentBorderClass: string
+  activeRingClass: string
+  activeTintClass: string
+  isActive: boolean
+  onSelect: () => void
+}
+
+function PortalKpiCard({
+  label,
+  value,
+  subtitle,
+  subtitleHighlight = false,
+  iconSrc,
+  accentBorderClass,
+  activeRingClass,
+  activeTintClass,
+  isActive,
+  onSelect,
+}: PortalKpiCardProps) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="min-w-0 rounded-xl text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+    >
+      <Card
+        className={cn(
+          "h-full border-t-2 shadow-2xs transition-colors hover:bg-muted/35",
+          accentBorderClass,
+          isActive && cn("ring-1", activeRingClass, activeTintClass)
+        )}
+      >
+        <CardContent className="flex items-start justify-between gap-3 p-4">
+          <div className="min-w-0 space-y-1">
+            <p className="truncate text-[11px] font-medium text-muted-foreground uppercase">
+              {label}
+            </p>
+            <p className="text-2xl font-bold text-foreground tabular-nums">
+              {value}
+            </p>
+            <p
+              className={cn(
+                "truncate text-[11px]",
+                subtitleHighlight
+                  ? "font-semibold text-amber-700 dark:text-amber-300"
+                  : "text-muted-foreground"
+              )}
+            >
+              {subtitle}
+            </p>
+          </div>
+          <img
+            src={iconSrc}
+            alt=""
+            width={36}
+            height={36}
+            aria-hidden="true"
+            className="h-9 w-9 shrink-0"
+          />
+        </CardContent>
+      </Card>
+    </button>
+  )
 }
 
 export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
@@ -118,7 +186,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
   } | null>(null)
 
   useEffect(() => {
-    const applyHash = () => {
+    const applyHashAndQuery = () => {
       const mapped = HASH_TO_TAB[window.location.hash]
       if (mapped) {
         setActiveTab(mapped)
@@ -132,9 +200,9 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
         setActiveTab("feedback")
       }
     }
-    applyHash()
-    window.addEventListener("hashchange", applyHash)
-    return () => window.removeEventListener("hashchange", applyHash)
+    applyHashAndQuery()
+    window.addEventListener("hashchange", applyHashAndQuery)
+    return () => window.removeEventListener("hashchange", applyHashAndQuery)
   }, [])
 
   const dateTimeFormatter = useMemo(
@@ -236,11 +304,11 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       {/* Top Welcome Header */}
-      <Card className="border-t-2 border-t-sky-500/70 bg-linear-to-br from-sky-500/6 via-card to-card shadow-2xs">
+      <Card className="border-t-2 border-t-primary/70 bg-linear-to-br from-primary/5 via-card to-card shadow-2xs">
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3.5">
+          <div className="flex min-w-0 items-start gap-3.5">
             <img
               src="/icons/module-portal.svg"
               alt=""
@@ -249,14 +317,14 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
               aria-hidden="true"
               className="h-11 w-11 shrink-0"
             />
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                   {fullName || t("defaultTitle")}
                 </h1>
                 <Badge
                   variant="outline"
-                  className="border-sky-500/35 bg-sky-500/10 font-mono text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+                  className="border-primary/35 bg-primary/10 font-mono text-[10px] font-semibold text-primary"
                 >
                   {user.role}
                 </Badge>
@@ -270,7 +338,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                   </Badge>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground sm:text-sm">
+              <p className="truncate text-xs text-muted-foreground sm:text-sm">
                 {user.email}
               </p>
             </div>
@@ -281,10 +349,13 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
               asChild
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-lg border-sky-500/30 bg-background/80 text-xs font-medium text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
+              className="h-8 gap-1.5 rounded-lg border-border/80 bg-background/90 text-xs font-medium text-foreground hover:bg-muted/60"
             >
               <Link href="/dashboard/appointments">
-                <Calendar className="h-3.5 w-3.5" aria-hidden />
+                <Calendar
+                  className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400"
+                  aria-hidden
+                />
                 <span>{t("actions.openAppointmentsPage")}</span>
                 <ArrowUpRight className="h-3 w-3 opacity-70" aria-hidden />
               </Link>
@@ -293,10 +364,13 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
               asChild
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-lg border-indigo-500/30 bg-background/80 text-xs font-medium text-indigo-700 hover:bg-indigo-500/10 dark:text-indigo-300"
+              className="h-8 gap-1.5 rounded-lg border-border/80 bg-background/90 text-xs font-medium text-foreground hover:bg-muted/60"
             >
               <Link href="/dashboard/invoices">
-                <FileText className="h-3.5 w-3.5" aria-hidden />
+                <FileText
+                  className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400"
+                  aria-hidden
+                />
                 <span>{t("actions.openInvoicesPage")}</span>
                 <ArrowUpRight className="h-3 w-3 opacity-70" aria-hidden />
               </Link>
@@ -305,7 +379,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
               asChild
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-lg border-primary/30 bg-background/80 text-xs font-medium text-primary hover:bg-primary/10"
+              className="h-8 gap-1.5 rounded-lg border-border/80 bg-background/90 text-xs font-medium text-foreground hover:bg-muted/60"
             >
               <Link href="/dashboard/notifications">
                 <VitalisIcon name="notifications" size="xs" />
@@ -319,178 +393,83 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
 
       {/* Interactive KPI Summary Strip */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <button
-          type="button"
-          onClick={() => setActiveTab("appointments")}
-          className="text-left focus-visible:outline-none"
-        >
-          <Card
-            className={`h-full border-t-2 border-t-sky-500/70 shadow-2xs transition-all hover:bg-sky-500/3 ${
-              activeTab === "appointments" ? "ring-1 ring-sky-500/40" : ""
-            }`}
-          >
-            <CardContent className="flex items-start justify-between gap-3 p-4">
-              <div className="space-y-1">
-                <p className="text-[11px] font-medium text-muted-foreground uppercase">
-                  {t("kpis.appointmentsLabel")}
-                </p>
-                <p className="text-2xl font-bold text-foreground tabular-nums">
-                  {appointments.length}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {scheduledAppointmentsCount > 0
-                    ? t("kpis.appointmentsScheduled", {
-                        count: scheduledAppointmentsCount,
-                      })
-                    : t("kpis.appointmentsAllSettled")}
-                </p>
-              </div>
-              <img
-                src="/icons/module-appointments.svg"
-                alt=""
-                width={36}
-                height={36}
-                aria-hidden="true"
-                className="h-9 w-9 shrink-0"
-              />
-            </CardContent>
-          </Card>
-        </button>
+        <PortalKpiCard
+          label={t("kpis.appointmentsLabel")}
+          value={appointments.length}
+          subtitle={
+            scheduledAppointmentsCount > 0
+              ? t("kpis.appointmentsScheduled", {
+                  count: scheduledAppointmentsCount,
+                })
+              : t("kpis.appointmentsAllSettled")
+          }
+          iconSrc="/icons/module-appointments.svg"
+          accentBorderClass="border-t-sky-500/75"
+          activeRingClass="ring-sky-500/45"
+          activeTintClass="bg-sky-500/[0.04]"
+          isActive={activeTab === "appointments"}
+          onSelect={() => setActiveTab("appointments")}
+        />
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("consents")}
-          className="text-left focus-visible:outline-none"
-        >
-          <Card
-            className={`h-full border-t-2 border-t-violet-500/70 shadow-2xs transition-all hover:bg-violet-500/3 ${
-              activeTab === "consents" ? "ring-1 ring-violet-500/40" : ""
-            }`}
-          >
-            <CardContent className="flex items-start justify-between gap-3 p-4">
-              <div className="space-y-1">
-                <p className="text-[11px] font-medium text-muted-foreground uppercase">
-                  {t("kpis.consentsLabel")}
-                </p>
-                <p className="text-2xl font-bold text-foreground tabular-nums">
-                  {portal.consents.length}
-                </p>
-                <p
-                  className={
-                    pendingConsentsCount > 0
-                      ? "text-[11px] font-semibold text-amber-700 dark:text-amber-300"
-                      : "text-[11px] text-muted-foreground"
-                  }
-                >
-                  {pendingConsentsCount > 0
-                    ? t("consents.pendingBanner", {
-                        count: pendingConsentsCount,
-                      })
-                    : t("kpis.consentsAllSigned")}
-                </p>
-              </div>
-              <img
-                src="/icons/module-consents.svg"
-                alt=""
-                width={36}
-                height={36}
-                aria-hidden="true"
-                className="h-9 w-9 shrink-0"
-              />
-            </CardContent>
-          </Card>
-        </button>
+        <PortalKpiCard
+          label={t("kpis.consentsLabel")}
+          value={portal.consents.length}
+          subtitle={
+            pendingConsentsCount > 0
+              ? t("consents.pendingBanner", { count: pendingConsentsCount })
+              : t("kpis.consentsAllSigned")
+          }
+          subtitleHighlight={pendingConsentsCount > 0}
+          iconSrc="/icons/module-consents.svg"
+          accentBorderClass="border-t-violet-500/75"
+          activeRingClass="ring-violet-500/45"
+          activeTintClass="bg-violet-500/[0.04]"
+          isActive={activeTab === "consents"}
+          onSelect={() => setActiveTab("consents")}
+        />
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("quotes")}
-          className="text-left focus-visible:outline-none"
-        >
-          <Card
-            className={`h-full border-t-2 border-t-emerald-500/70 shadow-2xs transition-all hover:bg-emerald-500/3 ${
-              activeTab === "quotes" ? "ring-1 ring-emerald-500/40" : ""
-            }`}
-          >
-            <CardContent className="flex items-start justify-between gap-3 p-4">
-              <div className="space-y-1">
-                <p className="text-[11px] font-medium text-muted-foreground uppercase">
-                  {t("kpis.quotesLabel")}
-                </p>
-                <p className="text-2xl font-bold text-foreground tabular-nums">
-                  {portal.quotes.length}
-                </p>
-                <p
-                  className={
-                    proposedQuotesCount > 0
-                      ? "text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
-                      : "text-[11px] text-muted-foreground"
-                  }
-                >
-                  {proposedQuotesCount > 0
-                    ? t("kpis.quotesProposed", { count: proposedQuotesCount })
-                    : t("kpis.quotesNonePending")}
-                </p>
-              </div>
-              <img
-                src="/icons/module-benefits.svg"
-                alt=""
-                width={36}
-                height={36}
-                aria-hidden="true"
-                className="h-9 w-9 shrink-0"
-              />
-            </CardContent>
-          </Card>
-        </button>
+        <PortalKpiCard
+          label={t("kpis.quotesLabel")}
+          value={portal.quotes.length}
+          subtitle={
+            proposedQuotesCount > 0
+              ? t("kpis.quotesProposed", { count: proposedQuotesCount })
+              : t("kpis.quotesNonePending")
+          }
+          iconSrc="/icons/module-benefits.svg"
+          accentBorderClass="border-t-emerald-500/75"
+          activeRingClass="ring-emerald-500/45"
+          activeTintClass="bg-emerald-500/[0.04]"
+          isActive={activeTab === "quotes"}
+          onSelect={() => setActiveTab("quotes")}
+        />
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("invoices")}
-          className="text-left focus-visible:outline-none"
-        >
-          <Card
-            className={`h-full border-t-2 border-t-indigo-500/70 shadow-2xs transition-all hover:bg-indigo-500/3 ${
-              activeTab === "invoices" ? "ring-1 ring-indigo-500/40" : ""
-            }`}
-          >
-            <CardContent className="flex items-start justify-between gap-3 p-4">
-              <div className="space-y-1">
-                <p className="text-[11px] font-medium text-muted-foreground uppercase">
-                  {t("kpis.invoicesLabel")}
-                </p>
-                <p className="text-2xl font-bold text-foreground tabular-nums">
-                  {portal.invoices.length}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {t("kpis.invoicesSub")}
-                </p>
-              </div>
-              <img
-                src="/icons/module-ledger.svg"
-                alt=""
-                width={36}
-                height={36}
-                aria-hidden="true"
-                className="h-9 w-9 shrink-0"
-              />
-            </CardContent>
-          </Card>
-        </button>
+        <PortalKpiCard
+          label={t("kpis.invoicesLabel")}
+          value={portal.invoices.length}
+          subtitle={t("kpis.invoicesSub")}
+          iconSrc="/icons/module-ledger.svg"
+          accentBorderClass="border-t-indigo-500/75"
+          activeRingClass="ring-indigo-500/45"
+          activeTintClass="bg-indigo-500/[0.04]"
+          isActive={activeTab === "invoices"}
+          onSelect={() => setActiveTab("invoices")}
+        />
       </div>
 
       {/* Color-Coded Portal Sections Tabs */}
       <Tabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as PortalTabKey)}
-        className="space-y-4"
+        className="min-w-0 space-y-4"
       >
         <TabsList
           aria-label={t("sectionsNavAria")}
-          className="flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-xl border border-border/70 bg-muted/40 p-1.5"
+          className="flex h-auto w-full min-w-0 flex-wrap justify-start gap-1.5 rounded-xl border border-border/70 bg-muted/40 p-1.5"
         >
           <TabsTrigger
             value="appointments"
-            className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-sky-500/30 data-[state=active]:bg-sky-500/15 data-[state=active]:text-sky-700 data-[state=active]:shadow-none dark:data-[state=active]:text-sky-300"
+            className="gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors data-[state=active]:border-sky-500/35 data-[state=active]:bg-sky-500/15 data-[state=active]:text-sky-700 data-[state=active]:shadow-none sm:px-3 dark:data-[state=active]:text-sky-300"
           >
             <img
               src="/icons/module-appointments.svg"
@@ -511,7 +490,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
 
           <TabsTrigger
             value="consents"
-            className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-violet-500/30 data-[state=active]:bg-violet-500/15 data-[state=active]:text-violet-700 data-[state=active]:shadow-none dark:data-[state=active]:text-violet-300"
+            className="gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors data-[state=active]:border-violet-500/35 data-[state=active]:bg-violet-500/15 data-[state=active]:text-violet-700 data-[state=active]:shadow-none sm:px-3 dark:data-[state=active]:text-violet-300"
           >
             <img
               src="/icons/module-consents.svg"
@@ -541,7 +520,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
 
           <TabsTrigger
             value="quotes"
-            className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-emerald-500/30 data-[state=active]:bg-emerald-500/15 data-[state=active]:text-emerald-700 data-[state=active]:shadow-none dark:data-[state=active]:text-emerald-300"
+            className="gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors data-[state=active]:border-emerald-500/35 data-[state=active]:bg-emerald-500/15 data-[state=active]:text-emerald-700 data-[state=active]:shadow-none sm:px-3 dark:data-[state=active]:text-emerald-300"
           >
             <img
               src="/icons/module-benefits.svg"
@@ -571,7 +550,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
 
           <TabsTrigger
             value="invoices"
-            className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-indigo-500/30 data-[state=active]:bg-indigo-500/15 data-[state=active]:text-indigo-700 data-[state=active]:shadow-none dark:data-[state=active]:text-indigo-300"
+            className="gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors data-[state=active]:border-indigo-500/35 data-[state=active]:bg-indigo-500/15 data-[state=active]:text-indigo-700 data-[state=active]:shadow-none sm:px-3 dark:data-[state=active]:text-indigo-300"
           >
             <img
               src="/icons/module-ledger.svg"
@@ -592,7 +571,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
 
           <TabsTrigger
             value="feedback"
-            className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-amber-500/30 data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-800 data-[state=active]:shadow-none dark:data-[state=active]:text-amber-300"
+            className="gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors data-[state=active]:border-amber-500/35 data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-800 data-[state=active]:shadow-none sm:px-3 dark:data-[state=active]:text-amber-300"
           >
             <img
               src="/icons/module-activity.svg"
@@ -607,7 +586,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
 
           <TabsTrigger
             value="profile"
-            className="gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors data-[state=active]:border-teal-500/30 data-[state=active]:bg-teal-500/15 data-[state=active]:text-teal-700 data-[state=active]:shadow-none dark:data-[state=active]:text-teal-300"
+            className="gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors data-[state=active]:border-teal-500/35 data-[state=active]:bg-teal-500/15 data-[state=active]:text-teal-700 data-[state=active]:shadow-none sm:px-3 dark:data-[state=active]:text-teal-300"
           >
             <img
               src="/icons/module-settings.svg"
@@ -627,7 +606,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             {/* Related Appointments */}
             <Card
               id="portal-appointments"
-              className="scroll-mt-20 border-t-2 border-t-sky-500/70 shadow-2xs lg:col-span-2"
+              className="min-w-0 scroll-mt-20 border-t-2 border-t-sky-500/75 shadow-2xs lg:col-span-2"
             >
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
                 <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
@@ -691,14 +670,17 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                           className="space-y-2.5 rounded-xl border border-border/70 bg-muted/20 p-3.5 text-xs transition-colors hover:bg-muted/35"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="space-y-1">
+                            <div className="min-w-0 space-y-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <p className="font-semibold text-foreground">
                                   {formattedSchedule} · {apt.practitionerName}
                                 </p>
                                 <Badge
                                   variant="outline"
-                                  className={`text-[10px] font-semibold ${getAppointmentStatusBadgeClass(apt.status)}`}
+                                  className={cn(
+                                    "text-[10px] font-semibold",
+                                    getAppointmentStatusBadgeClass(apt.status)
+                                  )}
                                 >
                                   {apt.status}
                                 </Badge>
@@ -715,7 +697,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                                   : ""}
                               </p>
                             </div>
-                            <div className="text-right tabular-nums">
+                            <div className="shrink-0 text-right tabular-nums">
                               {apt.status === "CANCELLED" ? (
                                 <>
                                   <p className="font-medium text-muted-foreground line-through">
@@ -758,7 +740,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                                   {t("appointments.breakdownTitle")}
                                 </p>
                                 {summary.appointment_base_price > 0 && (
-                                  <div className="flex justify-between text-muted-foreground tabular-nums">
+                                  <div className="flex justify-between gap-2 text-muted-foreground tabular-nums">
                                     <span>
                                       {t("appointments.appointmentBaseLabel")}
                                     </span>
@@ -777,13 +759,13 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                                   .map((item, idx) => (
                                     <div
                                       key={item.id ?? `${apt.id}-item-${idx}`}
-                                      className="flex justify-between text-muted-foreground tabular-nums"
+                                      className="flex justify-between gap-2 text-muted-foreground tabular-nums"
                                     >
-                                      <span>
+                                      <span className="truncate">
                                         {item.code} · {item.description} ×{" "}
                                         {item.quantity}
                                       </span>
-                                      <span>
+                                      <span className="shrink-0">
                                         {Number(item.line_total ?? 0).toFixed(
                                           2
                                         )}{" "}
@@ -851,7 +833,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             {/* Assigned Care Team / Specialists */}
             <Card
               id="portal-specialists"
-              className="scroll-mt-20 border-t-2 border-t-teal-500/70 shadow-2xs"
+              className="min-w-0 scroll-mt-20 border-t-2 border-t-teal-500/75 shadow-2xs"
             >
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
@@ -933,7 +915,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
         <TabsContent value="invoices" className="mt-0">
           <Card
             id="portal-invoices"
-            className="scroll-mt-20 border-t-2 border-t-indigo-500/70 shadow-2xs"
+            className="min-w-0 scroll-mt-20 border-t-2 border-t-indigo-500/75 shadow-2xs"
           >
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
               <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
@@ -981,7 +963,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                         className="space-y-2 rounded-xl border border-border/70 bg-muted/20 p-4 text-xs"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="space-y-0.5">
+                          <div className="min-w-0 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-mono font-semibold text-foreground">
                                 {inv.invoiceNumber}
@@ -1009,7 +991,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                               })}
                             </p>
                           </div>
-                          <div className="text-right tabular-nums">
+                          <div className="shrink-0 text-right tabular-nums">
                             <p className="text-sm font-bold text-foreground">
                               {inv.totalAmount.toFixed(2)} {inv.currency}
                             </p>
@@ -1033,7 +1015,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                                   {adj.label}
                                   {adj.code ? ` (${adj.code})` : ""}
                                 </span>
-                                <span className="font-semibold">
+                                <span className="shrink-0 font-semibold">
                                   -{Number(adj.amount_deducted ?? 0).toFixed(2)}{" "}
                                   {inv.currency}
                                 </span>
@@ -1055,7 +1037,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                                 <span className="truncate">
                                   {line.description} × {line.quantity}
                                 </span>
-                                <span className="font-medium text-foreground">
+                                <span className="shrink-0 font-medium text-foreground">
                                   {Number(line.line_total ?? 0).toFixed(2)}{" "}
                                   {inv.currency}
                                 </span>
@@ -1078,7 +1060,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
             {/* Update Own Main Profile Data */}
             <Card
               id="portal-profile"
-              className="scroll-mt-20 border-t-2 border-t-teal-500/70 shadow-2xs"
+              className="min-w-0 scroll-mt-20 border-t-2 border-t-teal-500/75 shadow-2xs"
             >
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
@@ -1181,7 +1163,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
 
             {/* Partner Organization (shown if linked) */}
             {portal.partner && (
-              <Card className="border-t-2 border-t-emerald-500/70 shadow-2xs">
+              <Card className="min-w-0 border-t-2 border-t-emerald-500/75 shadow-2xs">
                 <CardHeader className="pb-3">
                   <CardTitle className="flex items-center gap-2.5 text-sm font-semibold">
                     <img
@@ -1198,7 +1180,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
 
                 <CardContent>
                   <div className="grid gap-4 text-xs sm:grid-cols-2">
-                    <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                    <div className="min-w-0 rounded-lg border border-border/60 bg-muted/20 p-3">
                       <span className="text-[11px] text-muted-foreground">
                         {t("partner.organization")}
                       </span>
@@ -1206,7 +1188,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                         {portal.partner.name}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                    <div className="min-w-0 rounded-lg border border-border/60 bg-muted/20 p-3">
                       <span className="text-[11px] text-muted-foreground">
                         {t("partner.entityType")}
                       </span>
@@ -1214,7 +1196,7 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                         {portal.partner.entityType}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                    <div className="min-w-0 rounded-lg border border-border/60 bg-muted/20 p-3">
                       <span className="text-[11px] text-muted-foreground">
                         {t("partner.affiliationCode")}
                       </span>
@@ -1222,11 +1204,11 @@ export function PatientPortalView({ user, portal }: PatientPortalViewProps) {
                         {portal.partner.affiliationCode || "—"}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                    <div className="min-w-0 rounded-lg border border-border/60 bg-muted/20 p-3">
                       <span className="text-[11px] text-muted-foreground">
                         {t("partner.contact")}
                       </span>
-                      <p className="mt-1 font-medium text-foreground">
+                      <p className="mt-1 truncate font-medium text-foreground">
                         {portal.partner.contactEmail ||
                           portal.partner.contactPhone ||
                           portal.partner.taxId ||

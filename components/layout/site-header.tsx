@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl"
 import { buttonVariants } from "@/components/ui/button"
 import { BrandLogo } from "@/components/layout/brand-logo"
 import { LanguageSwitcher } from "@/components/layout/language-switcher"
+import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { cn } from "@/lib/utils"
 
 interface SiteHeaderProps {
@@ -63,6 +64,8 @@ export function SiteHeader({
         )}
 
         <div className="flex items-center gap-2 md:gap-3">
+          <ThemeToggle />
+
           <LanguageSwitcher />
 
           {actions ?? (

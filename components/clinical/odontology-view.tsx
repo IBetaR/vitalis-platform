@@ -3,7 +3,8 @@
 /**
  * @file odontology-view.tsx
  * @description Modular Clinical Odontology & Orthodontics workspace orchestrator.
- * Composes `DentalContextStrip`, `DentalSuiteTabsBar`, and 5 separated tab views:
+ * Composes `DentalContextStrip`, `DentalSuiteTabsBar`, `DentalReportFormDialog`,
+ * and 5 separated tab views:
  * - Tab 1: `DentalOdontogramTab` (FDI Odontogram + `DentalSessionBillingCard` + `DentalSavedSessionsCard`)
  * - Tab 2: `SessionComparator` (lazy)
  * - Tab 3: `OrthodonticWorkupForm` (lazy)
@@ -21,6 +22,8 @@ import React, {
   useTransition,
 } from "react"
 import { useLocale, useTranslations } from "next-intl"
+import { FilePlus2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
@@ -28,6 +31,10 @@ import { VitalisIcon, type VitalisIconName } from "@/components/ui/vitalis-icon"
 import { DentalContextStrip } from "@/components/dental/dental-context-strip"
 import { DentalSuiteTabsBar } from "@/components/dental/dental-suite-tabs-bar"
 import { DentalOdontogramTab } from "@/components/dental/dental-odontogram-tab"
+import {
+  DentalReportFormDialog,
+  type DentalReportSessionSeed,
+} from "@/components/dental/dental-report-form-dialog"
 import {
   roundCurrency,
   toOdontologyCurrency,
@@ -251,6 +258,11 @@ export function OdontologyView({
   const [resolvedLicenseCode, setResolvedLicenseCode] = useState<string>(
     practitionerLicenseCode
   )
+
+  const [reportDialog, setReportDialog] = useState<{
+    open: boolean
+    seed: DentalReportSessionSeed | null
+  }>({ open: false, seed: null })
 
   useEffect(() => {
     if (appointmentId) setSelectedAppointmentId(appointmentId)
@@ -917,6 +929,54 @@ export function OdontologyView({
     return created.data.id
   }
 
+  const handleOpenNewReport = async (
+    session?: OdontogramSessionRecord | null
+  ) => {
+    if (!patientId) return
+    if (!canMutate) {
+      setFeedback({
+        type: "err",
+        msg:
+          locale === "es"
+            ? "No tienes permisos para crear informes."
+            : "You do not have permission to create reports.",
+      })
+      return
+    }
+
+    const dentalRecordId = await handleEnsureRecord()
+    if (!dentalRecordId) {
+      setFeedback(
+        (prev) =>
+          prev ?? {
+            type: "err",
+            msg:
+              locale === "es"
+                ? "No se pudo inicializar el expediente odontológico."
+                : "Could not initialize dental record.",
+          }
+      )
+      return
+    }
+
+    const nextSessionNumber =
+      session?.session_number ?? (sessions[0]?.session_number ?? 0) + 1
+    const defaultSpecialty =
+      record?.specialty === "ORTHODONTICS" ? "ORTHODONTICS" : "DENTISTRY"
+
+    setReportDialog({
+      open: true,
+      seed: {
+        session: session ?? null,
+        sessionNumber: nextSessionNumber,
+        defaultSpecialty,
+        practiceId: selectedPracticeId || session?.practice_id || null,
+        appointmentId:
+          session?.appointment_id ?? (selectedAppointmentId || null),
+      },
+    })
+  }
+
   const handleCreateAndLinkAppointment = async () => {
     if (!patientId || !canMutate || creatingAppointment) return
     setCreatingAppointment(true)
@@ -1065,6 +1125,11 @@ export function OdontologyView({
   const isInitialLoading =
     loadingSuite && sessions.length === 0 && conditions.length === 0
 
+  const savedSessionsCardExtraProps = {
+    onCreateReportForSession: (sess: OdontogramSessionRecord) =>
+      void handleOpenNewReport(sess),
+  }
+
   return (
     <div className="min-w-0 space-y-5 text-sm text-foreground">
       {/* Quick Clinical Context Strip */}
@@ -1083,15 +1148,31 @@ export function OdontologyView({
           }
           className="w-full min-w-0 space-y-4 border-t border-border pt-4"
         >
-          <DentalSuiteTabsBar
-            canMutate={canMutate}
-            loadingSuite={loadingSuite}
-            counts={{
-              odontogram: sessions.length,
-              quotes: quotes.length,
-              consents: record?.consents?.length ?? 0,
-            }}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <DentalSuiteTabsBar
+              canMutate={canMutate}
+              loadingSuite={loadingSuite}
+              counts={{
+                odontogram: sessions.length,
+                quotes: quotes.length,
+                consents: record?.consents?.length ?? 0,
+              }}
+            />
+
+            {canMutate && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isPending || loadingSuite}
+                onClick={() => void handleOpenNewReport(null)}
+                className="h-8 gap-1.5 rounded-xl border-sky-500/35 bg-sky-500/10 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
+              >
+                <FilePlus2 className="h-3.5 w-3.5" aria-hidden />
+                <span>{locale === "es" ? "Nuevo informe" : "New report"}</span>
+              </Button>
+            )}
+          </div>
 
           {isInitialLoading ? (
             <OdontogramSuiteSkeleton />
@@ -1201,16 +1282,21 @@ export function OdontologyView({
                     isPending,
                     onSaveSession: handleSaveSession,
                   }}
-                  savedSessionsCardProps={{
-                    patientId,
-                    selectedPracticeId,
-                    sessions,
-                    partners,
-                    canMutate,
-                    dateFormatter,
-                    onFeedback: setFeedback,
-                    onUpdated: () => hydrateSuite(),
-                  }}
+                  savedSessionsCardProps={
+                    {
+                      patientId,
+                      selectedPracticeId,
+                      sessions,
+                      partners,
+                      canMutate,
+                      dateFormatter,
+                      onFeedback: setFeedback,
+                      onUpdated: () => hydrateSuite(),
+                      ...savedSessionsCardExtraProps,
+                    } as React.ComponentProps<
+                      typeof DentalOdontogramTab
+                    >["savedSessionsCardProps"]
+                  }
                 />
               </TabsContent>
 
@@ -1316,6 +1402,38 @@ export function OdontologyView({
             </div>
           )}
         </Tabs>
+      )}
+
+      {/* DENTAL / ORTHODONTIC REPORT COMPOSER MODAL */}
+      {patientId && (record?.id || reportDialog.open) && (
+        <DentalReportFormDialog
+          open={reportDialog.open}
+          onOpenChange={(open) =>
+            setReportDialog((prev) => ({
+              open,
+              seed: open ? prev.seed : null,
+            }))
+          }
+          dentalRecordId={record?.id ?? ""}
+          patientId={patientId}
+          patientName={resolvedPatientName}
+          locale={locale}
+          seed={reportDialog.seed}
+          onCreated={(reportId, signatureHash) => {
+            setFeedback({
+              type: "ok",
+              msg:
+                locale === "es"
+                  ? signatureHash
+                    ? `Informe firmado y guardado (${reportId.slice(0, 8)}).`
+                    : `Borrador de informe guardado (${reportId.slice(0, 8)}).`
+                  : signatureHash
+                    ? `Report signed and saved (${reportId.slice(0, 8)}).`
+                    : `Report draft saved (${reportId.slice(0, 8)}).`,
+            })
+            void hydrateSuite()
+          }}
+        />
       )}
     </div>
   )

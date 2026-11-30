@@ -17,6 +17,8 @@ export type ServiceType =
   | "RECRUITMENT_HR"
   | "APPOINTMENT"
   | "CLINICAL_REPORT"
+  | "ODONTOLOGY"
+  | "ORTHODONTICS"
 
 export interface PsychologyReportMetadata {
   report_code?: string // e.g. INF-2026-0001

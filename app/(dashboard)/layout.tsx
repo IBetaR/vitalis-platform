@@ -25,7 +25,7 @@ export default async function DashboardLayout({
   }
 
   return (
-    <div className="flex h-svh overflow-hidden bg-background">
+    <div className="flex h-svh overflow-hidden bg-background font-sans text-sm leading-relaxed text-foreground">
       <AppSidebar
         className="hidden lg:flex"
         userRole={fullUser.role}

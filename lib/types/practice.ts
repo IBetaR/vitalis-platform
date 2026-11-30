@@ -8,11 +8,7 @@
 import type { CurrencyCode } from "@/lib/types/financial"
 
 export type PracticeRole =
-  | "OWNER"
-  | "DIRECTOR"
-  | "ASSOCIATE"
-  | "SPECIALIST"
-  | "ASSISTANT"
+  "OWNER" | "DIRECTOR" | "ASSOCIATE" | "SPECIALIST" | "ASSISTANT"
 
 export type InventoryCategory =
   | "ORTHODONTICS"
@@ -72,6 +68,30 @@ export interface PracticeRecord {
   updated_at: string
   practitioners?: PracticePractitionerLink[]
 }
+
+/**
+ * Lightweight summary projection of a `PracticeRecord` used by selectors,
+ * headers, and the reusable `PracticeFormDialog` create/edit modal.
+ */
+export type PracticeSummary = Pick<
+  PracticeRecord,
+  | "id"
+  | "code"
+  | "name"
+  | "tax_id"
+  | "specialty_focus"
+  | "country_code"
+  | "city"
+  | "default_currency"
+  | "default_session_overhead_cost"
+  | "is_active"
+> &
+  Partial<
+    Pick<
+      PracticeRecord,
+      "legal_name" | "address" | "phone" | "email" | "practitioners"
+    >
+  >
 
 export interface PracticePractitionerLink {
   id: string

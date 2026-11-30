@@ -165,7 +165,7 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-background text-foreground overflow-x-clip;
+    @apply overflow-x-clip bg-background text-foreground;
   }
   h1,
   h2,
@@ -176,6 +176,50 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+}
+@layer base {
+  *,
+  *::before,
+  *::after {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  html[data-scroll-behavior="smooth"] {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply overflow-x-clip bg-background text-foreground;
+    max-width: 100%;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Prevent long hashes, IDs, or emails from pushing mobile layouts horizontally */
+  :is(p, span, div, h1, h2, h3, h4, td, th) {
+    overflow-wrap: anywhere;
+  }
+
+  /* Keep embedded media & charts within their container width */
+  :is(img, svg, video, canvas) {
+    max-width: 100%;
+  }
+
+  /* Keep sticky headers from covering anchored sections on jump links */
+  :is(section, [id^="portal-"], [data-anchor]) {
+    scroll-margin-top: 5rem;
   }
 }
 

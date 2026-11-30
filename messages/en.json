@@ -355,7 +355,9 @@
     "paymentInfoCorporateLinked": "Corporate Agreement ({currency}): Routed to the linked partner organization for consolidated invoicing and billing in {currency}.",
     "paymentInfoCorporateUnlinked": "Corporate Agreement ({currency}): Intended for B2B / partner-billed sessions in {currency}. Link a partner organization if corporate invoicing applies.",
     "paymentInfoCash": "Cash ({currency}): Direct in-person settlement recorded in {currency} on the financial transaction ledger.",
-    "partnerBillingTitle": "Partner Billing"
+    "partnerBillingTitle": "Partner Billing",
+    "paymentDetailsTrigger": "Payment Details",
+    "settlePaymentTrigger": "Settle Payment"
   },
   "ClinicalActions": {
     "buttonLabel": "AI & Report Actions",
@@ -1632,7 +1634,8 @@
     "defaultTestsSummary": "Clinical evaluation instruments applied per protocol.",
     "defaultDiagnosis": "Pending diagnostic integration",
     "defaultConclusion": "Clinical evaluation completed.",
-    "defaultRecommendation": "Continue scheduled follow-up sessions."
+    "defaultRecommendation": "Continue scheduled follow-up sessions.",
+    "notAvailable": "Not available"
   },
   "Users": {
     "title": "User & Specialist Management",
@@ -2096,7 +2099,9 @@
     "migrationNoticeTitle": "Database migration pending — run the command below to activate Practices, Inventory & Discounts:",
     "activePracticeLabel": "Active practice",
     "common": {
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "save": "Save changes"
     },
     "tabs": {
       "practices": "Practices & Specialists",
@@ -2141,7 +2146,10 @@
       "countryLabel": "Country",
       "currencyLabel": "Default Currency",
       "overheadLabel": "Default Session Chairside Overhead",
-      "submitButton": "Create Practice"
+      "submitButton": "Create Practice",
+      "editTitle": "Edit practice or clinic",
+      "editDescription": "Update details, base currency, and session overhead for this clinic.",
+      "updateButton": "Save practice"
     },
     "practitionersPanel": {
       "title": "Linked Specialists & Chairs",
@@ -2250,7 +2258,8 @@
       "colBenefit": "Benefit",
       "colUsage": "Usage",
       "fullWaiverBadge": "100% Waived ($0)",
-      "redemptionsCount": "Used {used} / {max}"
+      "redemptionsCount": "Used {used} / {max}",
+      "validUntilLabel": "Valid until"
     },
     "categories": {
       "ORTHODONTICS": "Orthodontics",
@@ -2600,5 +2609,24 @@
   },
   "PsychologySuite": {
     "readOnlyAuditBadge": "Read-Only Audit Scope"
+  },
+  "ThemeToggle": {
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode",
+    "switchToLight": "Switch to light mode",
+    "switchToDark": "Switch to dark mode"
+  },
+  "PatientWorkspaceTabs": {
+    "tablistAriaLabel": "Patient Clinical Workspaces",
+    "psychologyBannerTitle": "Longitudinal Psychology Record & F.P.V. Reports",
+    "openPsychologyWorkspace": "Open Psychology Workspace",
+    "accessFullCrud": "Full CRUD Enabled",
+    "accessReadOnly": "Read-Only Audit",
+    "badgeCrud": "CRUD",
+    "badgeReadOnly": "Read-Only",
+    "historyOverviewTitle": "Specialty Clinical History",
+    "historyOverviewFull": "Browse, filter by specialty, and audit all session evolutions, psychological reports, medical consultations, and billing records issued for this patient.",
+    "historyOverviewScoped": "Browse and audit the session evolutions and clinical records authorized for your specialty on this patient.",
+    "dentalOverviewDescription": "Chart the interactive FDI odontogram, compare longitudinal session deltas, complete orthodontic cephalometric workups (Ricketts/McNamara/VTO), and issue SHA-256 signed consents and treatment quotes."
   }
 }

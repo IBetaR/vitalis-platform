@@ -25,6 +25,55 @@ export interface PatientFeedbackHubProps {
   linkedAppointmentId?: string | null
 }
 
+function getPurposeVisuals(purpose: string) {
+  switch (purpose) {
+    case "SATISFACTION":
+      return {
+        icon: (
+          <Star
+            className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+            aria-hidden
+          />
+        ),
+        activeClass:
+          "border-amber-500/45 bg-amber-500/10 ring-1 ring-amber-500/25 shadow-2xs",
+      }
+    case "FAQ_TRIAGE":
+      return {
+        icon: (
+          <HelpCircle
+            className="size-3.5 shrink-0 text-sky-600 dark:text-sky-400"
+            aria-hidden
+          />
+        ),
+        activeClass:
+          "border-sky-500/45 bg-sky-500/10 ring-1 ring-sky-500/25 shadow-2xs",
+      }
+    case "COMPLAINT":
+      return {
+        icon: (
+          <AlertTriangle
+            className="size-3.5 shrink-0 text-rose-600 dark:text-rose-400"
+            aria-hidden
+          />
+        ),
+        activeClass:
+          "border-rose-500/45 bg-rose-500/10 ring-1 ring-rose-500/25 shadow-2xs",
+      }
+    default:
+      return {
+        icon: (
+          <Send
+            className="size-3.5 shrink-0 text-teal-600 dark:text-teal-400"
+            aria-hidden
+          />
+        ),
+        activeClass:
+          "border-teal-500/45 bg-teal-500/10 ring-1 ring-teal-500/25 shadow-2xs",
+      }
+  }
+}
+
 export function PatientFeedbackHub({
   patientId,
   primaryPractitionerId,
@@ -60,41 +109,33 @@ export function PatientFeedbackHub({
     Boolean(linkedAppointmentId) &&
     activeDefinition?.slug === "post-appointment-csat"
 
-  const getIcon = (purpose: string) => {
-    switch (purpose) {
-      case "SATISFACTION":
-        return <Star className="size-3.5 text-amber-600" aria-hidden />
-      case "FAQ_TRIAGE":
-        return <HelpCircle className="size-3.5 text-sky-600" aria-hidden />
-      case "COMPLAINT":
-        return <AlertTriangle className="size-3.5 text-rose-600" aria-hidden />
-      default:
-        return <Send className="size-3.5 text-teal-600" aria-hidden />
-    }
-  }
-
   return (
-    <div id="portal-feedback" className="scroll-mt-20 space-y-5">
+    <div id="portal-feedback" className="min-w-0 scroll-mt-20 space-y-5">
       <PatientLoyaltyCard loyalty={loyalty} />
 
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {presets.map((preset) => {
           const isSelected = preset.slug === activeDefinition?.slug
+          const visuals = getPurposeVisuals(preset.purpose)
+
           return (
             <button
               key={preset.slug}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => setActiveSlug(preset.slug)}
               className={cn(
-                "flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors",
+                "flex min-w-0 flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 isSelected
-                  ? "border-teal-500/45 bg-teal-500/10 shadow-2xs"
+                  ? visuals.activeClass
                   : "border-border/70 bg-card hover:bg-muted/40"
               )}
             >
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                {getIcon(preset.purpose)}
-                <span>{t(`purposes.${preset.purpose}`)}</span>
+              <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
+                {visuals.icon}
+                <span className="truncate">
+                  {t(`purposes.${preset.purpose}`)}
+                </span>
               </div>
               <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
                 {preset.title}

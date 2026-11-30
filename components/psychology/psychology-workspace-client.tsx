@@ -1,11 +1,12 @@
+"use client"
+
 /**
  * @file psychology-workspace-client.tsx
  * @description Psychologist-context client workspace for managing the patient's
- * longitudinal psychology record, creating/editing F.P.V.-structured reports, and
- * inspecting the complete report via PsychologyReportView.
+ * longitudinal psychology record, creating/editing F.P.V.-structured reports,
+ * settling per-report/session payments, and inspecting complete reports via
+ * PsychologyReportView.
  */
-
-"use client"
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -44,6 +45,8 @@ import {
 } from "@/components/ui/select"
 
 import { PsychologyReportView } from "@/components/clinical/psychology-report-view"
+import { extractReportBillingSummary } from "@/components/psychology/psychology-report-payment-dialog"
+import { PsychologyReportPaymentTrigger } from "@/components/psychology/psychology-report-payment-trigger"
 import {
   createPsychologyReportSchema,
   PSYCHOLOGY_RECORD_STATUSES,
@@ -59,6 +62,7 @@ import {
   createPsychologyReportAction,
   upsertPsychologyRecordAction,
 } from "@/app/actions/psychology"
+import { cn } from "@/lib/utils"
 import type { CrudScope } from "@/lib/auth/permissions"
 import type { PsychologyReportMetadata } from "@/lib/types/dashboard"
 import type {
@@ -239,6 +243,11 @@ export function PsychologyWorkspaceClient({
     if (reports.length === 0) return null
     return reports.find((r) => r.id === selectedPreviewReportId) ?? reports[0]
   }, [reports, selectedPreviewReportId])
+
+  const activePreviewBilling = useMemo(() => {
+    if (!activePreviewReport) return null
+    return extractReportBillingSummary(activePreviewReport)
+  }, [activePreviewReport])
 
   // --- Longitudinal Record Form ---
   const [recordSaving, setRecordSaving] = useState(false)
@@ -476,13 +485,21 @@ export function PsychologyWorkspaceClient({
   }
 
   const defaultRegulatoryBody = t("defaults.regulatoryBody")
-  const toggleKey = "reportForm.registeredReportsToggle" as never
   const registeredReportsHeading =
     translateDynamic("reportForm.registeredReportsToggle", {
       count: reports.length,
     }) ?? `${t("reportForm.registeredReportsTitle")} (${reports.length})`
+
+  const recordFormErrors = Object.values(recordForm.formState.errors)
+    .map((e) => e?.message)
+    .filter((m): m is string => Boolean(m))
+
+  const reportFormErrors = Object.values(reportForm.formState.errors)
+    .map((e) => e?.message)
+    .filter((m): m is string => Boolean(m))
+
   return (
-    <div className="flex w-full flex-col gap-3.5 sm:gap-4">
+    <div className="flex w-full min-w-0 flex-col gap-3.5 sm:gap-4">
       {/* Compact Patient Context Header */}
       <div className="flex flex-col gap-2.5 rounded-2xl border bg-card px-4 py-3 shadow-2xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
@@ -525,7 +542,7 @@ export function PsychologyWorkspaceClient({
       <Tabs
         value={activeTab}
         onValueChange={(v) => setActiveTab(v as WorkspaceTab)}
-        className="w-full space-y-3.5"
+        className="w-full min-w-0 space-y-3.5"
       >
         {/* Distinct, Calm Tab Palette */}
         <TabsList className="h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-xl border bg-muted/40 p-1 sm:w-fit">
@@ -580,13 +597,23 @@ export function PsychologyWorkspaceClient({
             {recordMessage && (
               <div
                 role="alert"
-                className={
+                className={cn(
+                  "rounded-lg border px-3.5 py-2 text-xs font-medium",
                   recordMessage.type === "success"
-                    ? "rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300"
-                    : "rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-xs font-medium text-destructive"
-                }
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "border-destructive/30 bg-destructive/10 text-destructive"
+                )}
               >
                 {recordMessage.text}
+              </div>
+            )}
+
+            {recordFormErrors.length > 0 && (
+              <div
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-xs text-destructive"
+              >
+                {recordFormErrors.join(" · ")}
               </div>
             )}
 
@@ -872,13 +899,14 @@ export function PsychologyWorkspaceClient({
                     return (
                       <li
                         key={rep.id}
-                        className={`flex flex-col justify-between gap-2 rounded-xl border p-2.5 transition-colors ${
+                        className={cn(
+                          "flex flex-col justify-between gap-2 rounded-xl border p-2.5 transition-colors",
                           isSelected
                             ? "border-teal-600/40 bg-teal-600/10"
                             : "border-border/70 bg-background hover:bg-muted/40"
-                        }`}
+                        )}
                       >
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex items-center justify-between gap-2">
                             <span className="truncate font-mono text-[11px] font-semibold text-foreground">
                               {t("reportForm.sessionPrefix", {
@@ -904,7 +932,7 @@ export function PsychologyWorkspaceClient({
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1.5 pt-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                           <Button
                             type="button"
                             variant="outline"
@@ -925,6 +953,13 @@ export function PsychologyWorkspaceClient({
                             >
                               {t("reportForm.editReportButton")}
                             </Button>
+                          )}
+                          {canWrite && (
+                            <PsychologyReportPaymentTrigger
+                              report={rep}
+                              onSettled={() => router.refresh()}
+                              className="h-6 rounded-lg px-2 py-0.5 text-[10px]"
+                            />
                           )}
                         </div>
                       </li>
@@ -996,13 +1031,23 @@ export function PsychologyWorkspaceClient({
             {reportMessage && (
               <div
                 role="alert"
-                className={
+                className={cn(
+                  "rounded-lg border px-3.5 py-2 text-xs font-medium",
                   reportMessage.type === "success"
-                    ? "rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300"
-                    : "rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-xs font-medium text-destructive"
-                }
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "border-destructive/30 bg-destructive/10 text-destructive"
+                )}
               >
                 {reportMessage.text}
+              </div>
+            )}
+
+            {reportFormErrors.length > 0 && (
+              <div
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-xs text-destructive"
+              >
+                {reportFormErrors.join(" · ")}
               </div>
             )}
 
@@ -1301,35 +1346,44 @@ export function PsychologyWorkspaceClient({
         {/* --- TAB 3: FULL PSYCHOLOGY REPORT PREVIEW --- */}
         <TabsContent value="preview" className="mt-0 space-y-3">
           <div className="flex flex-col gap-2.5 rounded-2xl border border-amber-600/25 bg-card px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <Eye
                 className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
                 aria-hidden
               />
-              <span className="text-xs font-semibold text-foreground sm:text-sm">
+              <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
                 {t("previewTab.selectorLabel")}
               </span>
             </div>
 
             {reports.length > 0 && activePreviewReport && (
-              <Select
-                value={activePreviewReport.id}
-                onValueChange={(val) => setSelectedPreviewReportId(val)}
-              >
-                <SelectTrigger className="h-8 w-full text-xs sm:w-80">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {reports.map((rep) => (
-                    <SelectItem key={rep.id} value={rep.id}>
-                      {t("reportForm.sessionPrefix", {
-                        session: rep.session_number,
-                      })}{" "}
-                      · {rep.report_code} ({formatReportType(rep.report_type)})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex flex-wrap items-center gap-2">
+                {canWrite && (
+                  <PsychologyReportPaymentTrigger
+                    report={activePreviewReport}
+                    onSettled={() => router.refresh()}
+                  />
+                )}
+                <Select
+                  value={activePreviewReport.id}
+                  onValueChange={(val) => setSelectedPreviewReportId(val)}
+                >
+                  <SelectTrigger className="h-8 w-full text-xs sm:w-80">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {reports.map((rep) => (
+                      <SelectItem key={rep.id} value={rep.id}>
+                        {t("reportForm.sessionPrefix", {
+                          session: rep.session_number,
+                        })}{" "}
+                        · {rep.report_code} ({formatReportType(rep.report_type)}
+                        )
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             )}
           </div>
 
@@ -1341,6 +1395,8 @@ export function PsychologyWorkspaceClient({
                 specialty={record?.specialty ?? "PSYCHOLOGY"}
                 serviceType={activePreviewReport.report_type}
                 status={activePreviewReport.status}
+                price={activePreviewBilling?.price}
+                isPaid={activePreviewBilling?.is_paid}
                 metadata={mapReportToViewMetadata(
                   activePreviewReport,
                   patient,

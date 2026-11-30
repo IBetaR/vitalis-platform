@@ -39,6 +39,18 @@ import {
 import type { DentalInformedConsent } from "@/lib/types/dental"
 import type { DentalActionResult } from "@/app/actions/dental-records"
 
+const DENTAL_CONSENT_ROLES = new Set([
+  "DENTIST",
+  "ORTHODONTIST",
+  "ODONTOLOGIST",
+])
+
+const DENTAL_CONSENT_SPECIALTIES = new Set([
+  "DENTISTRY",
+  "ODONTOLOGY",
+  "ORTHODONTICS",
+])
+
 async function assertPractitionerConsentAccess(
   patientId: string,
   dentalRecordId: string
@@ -59,7 +71,17 @@ async function assertPractitionerConsentAccess(
       auditDenied: true,
     })
 
-    if (!hasExecutiveClinicalAccess(auth.actor)) {
+    const roleUpper = String(auth.actor.role ?? "")
+      .trim()
+      .toUpperCase()
+    const specialtyUpper = String(auth.actor.specialty ?? "")
+      .trim()
+      .toUpperCase()
+    const isDentalPractitioner =
+      DENTAL_CONSENT_ROLES.has(roleUpper) ||
+      DENTAL_CONSENT_SPECIALTIES.has(specialtyUpper)
+
+    if (!hasExecutiveClinicalAccess(auth.actor) && !isDentalPractitioner) {
       const { data: assignment } = await auth.supabase
         .from("patient_assignments")
         .select("id")
