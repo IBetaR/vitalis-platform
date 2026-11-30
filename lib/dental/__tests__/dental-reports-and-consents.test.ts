@@ -458,7 +458,7 @@ describe("Dental reports, two-party dental E-Consent, and signature verification
     expect(payRes.billing.price).toBe(45000)
     expect(processServiceCompletionAction).toHaveBeenCalledWith(
       expect.objectContaining({
-        serviceType: "ODONTOLOGY",
+        serviceType: "DENTAL_PROCEDURE",
         referenceId: "88888888-8888-4888-8888-888888888888",
         price: 45000,
         currency: "ARS",
@@ -530,7 +530,6 @@ describe("Dental reports, two-party dental E-Consent, and signature verification
           }
         }
         if (table === "patient_assignments") {
-          // Simulate no explicit assignment row
           return {
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),

@@ -37,6 +37,7 @@ import type {
   AppointmentPatientOption,
   AppointmentPractitionerOption,
 } from "@/lib/types/appointments"
+import type { ServiceType } from "@/lib/types/clinical"
 import type { CreateAppointmentInput } from "@/lib/schemas/appointments"
 
 interface AppointmentsManagementClientProps {
@@ -57,6 +58,17 @@ const STATUS_OPTIONS = [
   "NO_SHOW",
 ] as const
 
+const SERVICE_TYPE_OPTIONS: readonly ServiceType[] = [
+  "APPOINTMENT",
+  "DENTAL_PROCEDURE",
+  "ORTHODONTIC_TREATMENT",
+  "THERAPIES",
+  "CLINICAL_REPORT",
+  "ADVISORY",
+  "MENTORSHIP",
+  "RECRUITMENT_HR",
+]
+
 export function AppointmentsManagementClient({
   initialAppointments = [],
   patientOptions = [],
@@ -76,6 +88,7 @@ export function AppointmentsManagementClient({
   const tIntegrations = useTranslations("Appointments.integrations")
   const tDetail = useTranslations("Appointments.detailDialog")
   const tNew = useTranslations("Appointments.newDialog")
+  const tServiceTypes = useTranslations("Appointments.serviceTypes")
   const tFeedback = useTranslations("Appointments.feedback")
 
   const [appointments, setAppointments] =
@@ -103,6 +116,15 @@ export function AppointmentsManagementClient({
   useEffect(() => {
     setAppointments(initialAppointments)
   }, [initialAppointments])
+
+  const serviceTypeSelectOptions = useMemo(
+    () =>
+      SERVICE_TYPE_OPTIONS.map((value) => ({
+        value,
+        label: tServiceTypes(value),
+      })),
+    [tServiceTypes]
+  )
 
   const uniquePractitionerFilters = useMemo(() => {
     const map = new Map<string, string>()
@@ -560,6 +582,7 @@ export function AppointmentsManagementClient({
           appointment={selectedAppointment}
           patientOptions={patientOptions}
           practitionerOptions={practitionerOptions}
+          serviceTypeOptions={serviceTypeSelectOptions}
           canSelectAnyPractitioner={canSelectAnyPractitioner}
           actorId={actorId}
           statusOptions={STATUS_OPTIONS}

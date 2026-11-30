@@ -12,7 +12,6 @@ import {
   createClient as createSupabaseAdminClient,
   type SupabaseClient,
 } from "@supabase/supabase-js"
-import { createClient } from "@/lib/supabase/server"
 import {
   AUDIT_ACTIONS,
   logAuditEvent,
@@ -471,8 +470,7 @@ export async function listPatientDentalReportsAction(
 export async function recordDentalReportPaymentAction(
   input: RecordDentalReportPaymentInput
 ) {
-  const supabase = await createClient()
-  const { actor } = await requireActiveActor()
+  const { supabase, actor } = await requireActiveActor()
 
   const { data: report, error: reportError } = await supabase
     .from("dental_reports")
@@ -511,7 +509,9 @@ export async function recordDentalReportPaymentAction(
       : 0
 
   const serviceType: ServiceType =
-    report.specialty === "ORTHODONTICS" ? "ORTHODONTICS" : "ODONTOLOGY"
+    report.specialty === "ORTHODONTICS"
+      ? "ORTHODONTIC_TREATMENT"
+      : "DENTAL_PROCEDURE"
 
   const ledgerResult = await processServiceCompletionAction({
     serviceType,

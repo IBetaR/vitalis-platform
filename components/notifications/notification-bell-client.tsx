@@ -3,8 +3,9 @@
 /**
  * @file notification-bell-client.tsx
  * @description Mobile-first, real-time Notification Bell popover mounted inside
- * `AppHeader.notificationsSlot`. Built on shadcn/ui AI Elements (`MessageScroller`,
- * `Message`, `Bubble`, and `Marker` Checkpoint) with Supabase Realtime updates.
+ * `AppHeader.notificationsSlot`. Built on shadcn/ui (`Popover`, `Badge`,
+ * `Button`, `Separator`) + AI Elements (`MessageScroller`, `Message`, `Bubble`,
+ * `Marker`) with Supabase Realtime updates, prop sync, and responsive sizing.
  */
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
@@ -85,6 +86,12 @@ export function NotificationBellClient({
   const [unreadCount, setUnreadCount] = useState<number>(initialUnreadCount)
   const [isPending, startTransition] = useTransition()
 
+  // Keep local state synchronized when parent RSC re-renders (e.g., router.refresh())
+  useEffect(() => {
+    setItems(initialItems)
+    setUnreadCount(initialUnreadCount)
+  }, [initialItems, initialUnreadCount])
+
   const timeFormatter = useMemo(
     () =>
       new Intl.DateTimeFormat(locale === "es" ? "es-AR" : "en-US", {
@@ -133,6 +140,16 @@ export function NotificationBellClient({
     }
   }, [userId, refreshFeed])
 
+  const actionRequiredCount = useMemo(
+    () =>
+      items.filter(
+        (i) =>
+          !i.read_at &&
+          (i.severity === "ACTION_REQUIRED" || i.severity === "CRITICAL")
+      ).length,
+    [items]
+  )
+
   const filteredItems = useMemo(() => {
     if (filter === "unread") return items.filter((i) => !i.read_at)
     if (filter === "action") {
@@ -152,19 +169,8 @@ export function NotificationBellClient({
     [filteredItems, locale, t]
   )
 
-  const hasUrgentUnread = useMemo(
-    () =>
-      items.some(
-        (i) =>
-          !i.read_at &&
-          (i.severity === "CRITICAL" || i.severity === "ACTION_REQUIRED")
-      ),
-    [items]
-  )
-
   const handleOpenItem = (item: NotificationItem) => {
-    const wasUnread = !item.read_at
-    if (wasUnread) {
+    if (!item.read_at) {
       const nowIso = new Date().toISOString()
       setItems((prev) =>
         prev.map((row) =>
@@ -197,6 +203,20 @@ export function NotificationBellClient({
 
   const badgeLabel = unreadCount > 99 ? "99+" : String(unreadCount)
 
+  const filterOptions: ReadonlyArray<{
+    key: BellFilter
+    label: string
+    count?: number
+  }> = [
+    { key: "all", label: t("filters.all") },
+    { key: "unread", label: t("filters.unread"), count: unreadCount },
+    {
+      key: "action",
+      label: t("filters.actionRequired"),
+      count: actionRequiredCount,
+    },
+  ]
+
   return (
     <Popover
       open={open}
@@ -211,14 +231,14 @@ export function NotificationBellClient({
           variant="ghost"
           size="icon"
           aria-label={t("bellAriaLabel", { count: unreadCount })}
-          className="relative h-9 w-9 rounded-lg"
+          className="relative size-9 rounded-lg"
         >
-          <Bell className="h-4.5 w-4.5 text-foreground/80" aria-hidden />
+          <Bell className="size-4.5 text-foreground/80" aria-hidden />
           {unreadCount > 0 && (
             <span
               className={cn(
                 "absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold text-white shadow-xs",
-                hasUrgentUnread ? "bg-rose-600" : "bg-teal-600"
+                actionRequiredCount > 0 ? "bg-rose-600" : "bg-teal-600"
               )}
             >
               {badgeLabel}
@@ -230,17 +250,17 @@ export function NotificationBellClient({
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-[min(calc(100vw-1rem),25rem)] overflow-hidden rounded-xl border border-border p-0 shadow-lg"
+        className="w-[min(calc(100vw-1rem),26rem)] overflow-hidden rounded-xl border border-border p-0 shadow-lg"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/25 px-3.5 py-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <VitalisIcon name="activity" size="sm" />
             <div>
               <p className="text-sm leading-none font-semibold text-foreground">
                 {t("bellTitle")}
               </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-[11px] leading-none text-muted-foreground">
                 {unreadCount > 0
                   ? t("unreadCountLabel", { count: unreadCount })
                   : t("allCaughtUp")}
@@ -257,57 +277,71 @@ export function NotificationBellClient({
               onClick={handleMarkAllRead}
               className="gap-1 text-teal-700 hover:bg-teal-500/10 dark:text-teal-300"
             >
-              <CheckCheck className="h-3 w-3" aria-hidden />
+              <CheckCheck className="size-3.5" aria-hidden />
               <span>{t("markAllRead")}</span>
             </Button>
           )}
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex items-center justify-between gap-1.5 border-b border-border/60 bg-background px-3 py-2">
-          <div className="flex items-center gap-1">
-            {(
-              [
-                ["all", t("filters.all")],
-                ["unread", t("filters.unread")],
-                ["action", t("filters.actionRequired")],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setFilter(key)}
-                className={cn(
-                  "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
-                  filter === key
-                    ? "bg-teal-600/15 text-teal-800 dark:text-teal-200"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-              >
-                {label}
-              </button>
-            ))}
+        {/* Filter Pills & Realtime Status */}
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-background px-3 py-2">
+          <div
+            role="group"
+            aria-label={t("bellTitle")}
+            className="flex items-center gap-1"
+          >
+            {filterOptions.map(({ key, label, count }) => {
+              const isActive = filter === key
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setFilter(key)}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                    isActive
+                      ? "bg-teal-600/15 text-teal-800 dark:text-teal-200"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  <span>{label}</span>
+                  {typeof count === "number" && count > 0 && (
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-px font-mono text-[10px] leading-none tabular-nums",
+                        isActive
+                          ? "bg-teal-600/20 text-teal-900 dark:text-teal-100"
+                          : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {count > 99 ? "99+" : count}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
           </div>
 
-          <Marker className="w-auto gap-1 text-[10px] text-emerald-700 dark:text-emerald-400">
+          <Marker className="w-auto shrink-0 gap-1 text-[10px] text-emerald-700 dark:text-emerald-400">
             <MarkerIcon>
-              <Radio className="size-3 animate-pulse" />
+              <Radio className="size-3 animate-pulse" aria-hidden />
             </MarkerIcon>
             <MarkerContent className="sr-only sm:not-sr-only">
-              Live
+              {locale === "es" ? "En vivo" : "Live"}
             </MarkerContent>
           </Marker>
         </div>
 
-        {/* Chat / MessageScroller Feed */}
+        {/* MessageScroller Feed */}
         <MessageScrollerProvider>
-          <MessageScroller className="h-88">
+          <MessageScroller className="h-[min(22rem,55dvh)]">
             <MessageScrollerViewport className="px-3 py-2.5">
               <MessageScrollerContent className="gap-3">
                 {filteredItems.length === 0 ? (
                   <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
                     <Inbox
-                      className="h-7 w-7 text-muted-foreground/50"
+                      className="size-7 text-muted-foreground/50"
                       aria-hidden
                     />
                     <p className="text-xs font-medium text-muted-foreground">
@@ -364,11 +398,11 @@ export function NotificationBellClient({
                                 <MessageAvatar className="mt-0.5 self-start bg-transparent">
                                   <VitalisIcon name={iconName} size="md" />
                                 </MessageAvatar>
-                                <MessageContent className="gap-1">
+                                <MessageContent className="min-w-0 gap-1">
                                   <MessageHeader className="justify-between gap-2 px-1">
                                     <span
                                       className={cn(
-                                        "truncate text-[11px] text-foreground",
+                                        "truncate text-xs text-foreground",
                                         isUnread
                                           ? "font-semibold"
                                           : "font-medium"
@@ -379,20 +413,20 @@ export function NotificationBellClient({
                                     {isUnread && (
                                       <span
                                         aria-hidden
-                                        className="h-2 w-2 shrink-0 rounded-full bg-teal-600"
+                                        className="size-2 shrink-0 rounded-full bg-teal-600"
                                       />
                                     )}
                                   </MessageHeader>
 
                                   <Bubble
                                     variant={bubbleVariant}
-                                    className="w-full max-w-full"
+                                    className="w-full max-w-full transition-opacity hover:opacity-90"
                                   >
                                     <BubbleContent asChild className="w-full">
                                       <button
                                         type="button"
                                         onClick={() => handleOpenItem(item)}
-                                        className="w-full cursor-pointer text-left"
+                                        className="w-full cursor-pointer rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                       >
                                         <p className="line-clamp-2 text-[11px] leading-relaxed">
                                           {body || title}
@@ -452,7 +486,7 @@ export function NotificationBellClient({
           >
             <Link href="/dashboard/notifications">
               <span>{t("viewAllButton")}</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              <ExternalLink className="size-3.5" aria-hidden />
             </Link>
           </Button>
         </div>

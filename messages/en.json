@@ -1891,13 +1891,28 @@
       "dateTime": "Date & Time",
       "status": "Status",
       "serviceType": "Service Type",
+      "serviceTypePlaceholder": "Select service type",
+      "specialtyMismatchNotice": "This service type does not match the practitioner's dental/orthodontic specialty.",
       "price": "Fee / Price",
       "currency": "Currency",
       "markAsPaid": "Mark appointment as paid",
       "cancel": "Cancel",
       "saveAction": "Create Appointment",
       "saving": "Saving...",
-      "selectPatientAndDateError": "Please select a patient and date/time."
+      "selectPatientAndDateError": "Please select a patient and date/time.",
+      "pastDateTimeError": "Cannot schedule an active appointment in the past. Choose a future time or set status to Completed / No-show to log a past visit.",
+      "pastDateTimePatientError": "Please choose a future date and time for your appointment.",
+      "retroactiveLogNotice": "This time is in the past and will be recorded as a retroactive visit log."
+    },
+    "serviceTypes": {
+      "APPOINTMENT": "General Consultation",
+      "DENTAL_PROCEDURE": "Dental Procedure",
+      "ORTHODONTIC_TREATMENT": "Orthodontic Treatment",
+      "THERAPIES": "Therapies",
+      "CLINICAL_REPORT": "Clinical Report",
+      "ADVISORY": "Advisory",
+      "MENTORSHIP": "Mentorship",
+      "RECRUITMENT_HR": "Recruitment & HR"
     },
     "detailDialog": {
       "title": "Appointment Details",

@@ -60,11 +60,44 @@ const PRACTITIONER_ROLES = new Set([
   "CLINICAL_ASSISTANT",
 ])
 
+const RETROACTIVE_ALLOWED_STATUSES = new Set(["COMPLETED", "NO_SHOW"])
+const PAST_GRACE_MS = 15 * 60 * 1000 // 15-minute walk-in arrival grace window
+
 function normalizeCurrency(raw: unknown): AppointmentCurrency {
   const upper = String(raw ?? "USD")
     .trim()
     .toUpperCase()
   return CURRENCY_SET.has(upper) ? (upper as AppointmentCurrency) : "USD"
+}
+
+function validatePastAppointmentRules(params: {
+  scheduledIso: string
+  status: string
+  isPatient: boolean
+  t: Awaited<ReturnType<typeof getTranslations<"Appointments">>>
+}): string | null {
+  const scheduledMs = Date.parse(params.scheduledIso)
+  if (Number.isNaN(scheduledMs)) {
+    return params.t("errors.invalidDateTime")
+  }
+
+  if (scheduledMs >= Date.now() - PAST_GRACE_MS) {
+    return null
+  }
+
+  if (params.isPatient) {
+    return params.t("errors.pastDateTimePatientError")
+  }
+
+  const normalizedStatus = String(params.status ?? "SCHEDULED")
+    .trim()
+    .toUpperCase()
+
+  if (!RETROACTIVE_ALLOWED_STATUSES.has(normalizedStatus)) {
+    return params.t("errors.pastDateTimeError")
+  }
+
+  return null
 }
 
 function mapDbAppointmentError(
@@ -75,6 +108,18 @@ function mapDbAppointmentError(
   errorCode: AppointmentConflictCode
 } {
   const msg = String(rawMessage ?? "")
+  if (msg.includes("APPOINTMENT_PAST_TIMESTAMP_PATIENT")) {
+    return {
+      errorCode: "UNKNOWN_ERROR",
+      error: t("errors.pastDateTimePatientError"),
+    }
+  }
+  if (msg.includes("APPOINTMENT_PAST_TIMESTAMP")) {
+    return {
+      errorCode: "UNKNOWN_ERROR",
+      error: t("errors.pastDateTimeError"),
+    }
+  }
   if (msg.includes("PATIENT_APPOINTMENT_OVERLAP")) {
     return {
       errorCode: "PATIENT_APPOINTMENT_OVERLAP",
@@ -278,11 +323,16 @@ export async function createAppointmentAction(
     .trim()
     .toUpperCase()
   const isExecutive = hasExecutiveClinicalAccess(actor)
+  const isPatientOrViewer = role === "PATIENT" || role === "CLIENT_VIEWER"
 
   const targetPractitionerId =
-    isExecutive && parsed.data.practitionerId
+    (isExecutive || isPatientOrViewer) && parsed.data.practitionerId
       ? parsed.data.practitionerId
       : actor.id
+
+  if (isPatientOrViewer && !parsed.data.practitionerId) {
+    return { success: false, error: t("errors.invalidDetails") }
+  }
 
   const allowedPatient = await canActorAccessPatient(
     supabase,
@@ -315,6 +365,22 @@ export async function createAppointmentAction(
     }
   }
 
+  const scheduledIso = new Date(parsed.data.scheduledAt).toISOString()
+  if (Number.isNaN(Date.parse(scheduledIso))) {
+    return { success: false, error: t("errors.invalidDateTime") }
+  }
+
+  const effectiveStatus = isPatientOrViewer ? "SCHEDULED" : parsed.data.status
+  const pastValidationError = validatePastAppointmentRules({
+    scheduledIso,
+    status: effectiveStatus,
+    isPatient: isPatientOrViewer,
+    t,
+  })
+  if (pastValidationError) {
+    return { success: false, error: pastValidationError }
+  }
+
   const { data: patientRow } = await supabase
     .from("patients")
     .select("id, full_name, document_number, partner_id")
@@ -331,22 +397,18 @@ export async function createAppointmentAction(
       ? parsed.data.partnerId
       : (patientRow.partner_id ?? null)
 
-  const scheduledIso = new Date(parsed.data.scheduledAt).toISOString()
-  if (Number.isNaN(Date.parse(scheduledIso))) {
-    return { success: false, error: t("errors.invalidDateTime") }
-  }
-
   const normalizedCurrency = normalizeCurrency(parsed.data.currency)
-  const paidAtIso = parsed.data.isPaid ? new Date().toISOString() : null
+  const effectiveIsPaid = isPatientOrViewer ? false : parsed.data.isPaid
+  const paidAtIso = effectiveIsPaid ? new Date().toISOString() : null
 
   const baseInsert = {
     patient_id: parsed.data.patientId,
     practitioner_id: targetPractitionerId,
     service_type: parsed.data.serviceType,
-    status: parsed.data.status,
-    price: parsed.data.price,
+    status: effectiveStatus,
+    price: isPatientOrViewer ? 0 : parsed.data.price,
     currency: normalizedCurrency,
-    is_paid: parsed.data.isPaid,
+    is_paid: effectiveIsPaid,
     paid_at: paidAtIso,
     partner_id: resolvedPartnerId,
     scheduled_at: scheduledIso,
@@ -385,14 +447,16 @@ export async function createAppointmentAction(
     }
   }
 
-  await supabase.from("patient_assignments").upsert(
-    {
-      patient_id: parsed.data.patientId,
-      practitioner_id: targetPractitionerId,
-      specialty: actor.specialty || "GENERAL_PRACTICE",
-    },
-    { onConflict: "patient_id,practitioner_id,specialty" }
-  )
+  if (!isPatientOrViewer) {
+    await supabase.from("patient_assignments").upsert(
+      {
+        patient_id: parsed.data.patientId,
+        practitioner_id: targetPractitionerId,
+        specialty: actor.specialty || "GENERAL_PRACTICE",
+      },
+      { onConflict: "patient_id,practitioner_id,specialty" }
+    )
+  }
 
   await syncAppointmentFinancialTransaction(supabase, {
     appointmentId: created.id,
@@ -474,7 +538,7 @@ export async function createAppointmentAction(
       scheduledAt: created.scheduled_at,
       createdAt: created.created_at,
       isAssignedToActor: true,
-      canManage: true,
+      canManage: !isPatientOrViewer,
     },
   }
 }
@@ -578,6 +642,21 @@ export async function updateAppointmentAction(
       if (Number.isNaN(Date.parse(iso))) {
         return { success: false, error: t("errors.invalidDateTime") }
       }
+      const prevMs = existing.scheduled_at
+        ? Date.parse(String(existing.scheduled_at))
+        : Number.NaN
+      const nextMs = Date.parse(iso)
+      if (Number.isNaN(prevMs) || prevMs !== nextMs) {
+        const pastValidationError = validatePastAppointmentRules({
+          scheduledIso: iso,
+          status: String(parsed.data.status ?? existing.status ?? "SCHEDULED"),
+          isPatient: false,
+          t,
+        })
+        if (pastValidationError) {
+          return { success: false, error: pastValidationError }
+        }
+      }
       patch.scheduled_at = iso
     }
     if (parsed.data.isPaid !== undefined) {
@@ -660,7 +739,9 @@ export async function updateAppointmentAction(
     : Number.NaN
   const nextScheduledIso =
     typeof patch.scheduled_at === "string" ? patch.scheduled_at : null
-  const nextTimeMs = nextScheduledIso ? Date.parse(nextScheduledIso) : Number.NaN
+  const nextTimeMs = nextScheduledIso
+    ? Date.parse(nextScheduledIso)
+    : Number.NaN
   const dateChanged =
     !Number.isNaN(nextTimeMs) &&
     (Number.isNaN(previousTimeMs) || nextTimeMs !== previousTimeMs)

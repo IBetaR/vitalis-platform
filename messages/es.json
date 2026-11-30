@@ -1891,13 +1891,28 @@
       "dateTime": "Fecha y Hora",
       "status": "Estado",
       "serviceType": "Tipo de Servicio",
+      "serviceTypePlaceholder": "Seleccionar tipo de servicio",
+      "specialtyMismatchNotice": "Este tipo de servicio no coincide con la especialidad odontológica o de ortodoncia del profesional.",
       "price": "Tarifa / Precio",
       "currency": "Moneda",
       "markAsPaid": "Marcar cita como pagada",
       "cancel": "Cancelar",
       "saveAction": "Crear Cita",
       "saving": "Guardando...",
-      "selectPatientAndDateError": "Seleccione un paciente y una fecha y hora."
+      "selectPatientAndDateError": "Seleccione un paciente y una fecha y hora.",
+      "pastDateTimeError": "No se puede programar una cita activa en el pasado. Elija un horario futuro o cambie el estado a Completada / Ausente para registrar una atención pasada.",
+      "pastDateTimePatientError": "Por favor, seleccione una fecha y hora futura para su cita.",
+      "retroactiveLogNotice": "Este horario ya pasó y se registrará como atención retroactiva."
+    },
+    "serviceTypes": {
+      "APPOINTMENT": "Consulta general",
+      "DENTAL_PROCEDURE": "Procedimiento odontológico",
+      "ORTHODONTIC_TREATMENT": "Tratamiento de ortodoncia",
+      "THERAPIES": "Terapias",
+      "CLINICAL_REPORT": "Informe clínico",
+      "ADVISORY": "Asesoría",
+      "MENTORSHIP": "Mentoría",
+      "RECRUITMENT_HR": "Selección y RR. HH."
     },
     "detailDialog": {
       "title": "Detalles de la Cita",
