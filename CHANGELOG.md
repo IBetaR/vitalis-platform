@@ -2,7 +2,11 @@
 
 All notable changes to **Vitalis Platform** follow [SemVer 2.0.0](https://semver.org/) and [Conventional Commits](https://www.conventionalcommits.org/).
 
+<<<<<<< HEAD
 ## [v0.1.0] - 2026-11-30
+=======
+## [v0.1.0-alpha.5] - 2026-11-30
+>>>>>>> dbb13bb (feat(release): enhance CI workflow with manual trigger inputs for release channel and version bump type)
 
 ### Features
 - feat(release): configure git user for automated commits and rebase before push (`3c78409`)

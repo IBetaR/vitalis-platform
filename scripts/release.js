@@ -71,10 +71,74 @@ function computeNextVersion(currentVersion, target) {
   }
 
   if (target === "minor") {
+    if (v.prereleaseChannel !== null && v.patch === 0) {
+      return `${v.major}.${v.minor}.0`
+    }
     return `${v.major}.${v.minor + 1}.0`
   }
 
+  if (v.prereleaseChannel !== null && v.minor === 0 && v.patch === 0) {
+    return `${v.major}.0.0`
+  }
   return `${v.major + 1}.0.0`
+}
+
+function ensureGitAuthorIdentity() {
+  try {
+    const name = execFileSync("git", ["config", "user.name"], {
+      cwd: repoRoot,
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .toString()
+      .trim()
+    if (!name) {
+      execFileSync("git", ["config", "user.name", "github-actions[bot]"], {
+        cwd: repoRoot,
+        stdio: "ignore",
+      })
+    }
+  } catch {
+    execFileSync("git", ["config", "user.name", "github-actions[bot]"], {
+      cwd: repoRoot,
+      stdio: "ignore",
+    })
+  }
+
+  try {
+    const email = execFileSync("git", ["config", "user.email"], {
+      cwd: repoRoot,
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .toString()
+      .trim()
+    if (!email) {
+      execFileSync(
+        "git",
+        [
+          "config",
+          "user.email",
+          "41898282+github-actions[bot]@users.noreply.github.com",
+        ],
+        {
+          cwd: repoRoot,
+          stdio: "ignore",
+        }
+      )
+    }
+  } catch {
+    execFileSync(
+      "git",
+      [
+        "config",
+        "user.email",
+        "41898282+github-actions[bot]@users.noreply.github.com",
+      ],
+      {
+        cwd: repoRoot,
+        stdio: "ignore",
+      }
+    )
+  }
 }
 
 function gitTagExists(tagName) {
@@ -238,6 +302,7 @@ function main() {
   )
 
   if (shouldTag) {
+    ensureGitAuthorIdentity()
     const tagName = `v${nextVersion}`
     if (gitTagExists(tagName)) {
       console.log(`Git tag ${tagName} already exists; skipping tag creation.`)

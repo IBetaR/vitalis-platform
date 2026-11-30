@@ -1,6 +1,10 @@
 {
   "name": "vitalis-platform",
+<<<<<<< HEAD
   "version": "0.1.0",
+=======
+  "version": "0.1.0-alpha.5",
+>>>>>>> dbb13bb (feat(release): enhance CI workflow with manual trigger inputs for release channel and version bump type)
   "type": "module",
   "private": true,
   "scripts": {
