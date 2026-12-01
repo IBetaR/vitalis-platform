@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { Geist_Mono, Instrument_Sans, Oxanium } from "next/font/google"
+import { Geist_Mono, Oxanium } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -58,28 +58,11 @@ export const viewport: Viewport = {
 }
 
 /**
- * Geometric clinical-tech display face for headings, section titles, and KPI callouts.
+ * Unified clinical-tech typeface powering headings, controls, and UI copy.
  */
-const oxaniumHeading = Oxanium({
+const oxanium = Oxanium({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-heading",
-  display: "swap",
-  fallback: [
-    "system-ui",
-    "-apple-system",
-    "BlinkMacSystemFont",
-    "Segoe UI",
-    "sans-serif",
-  ],
-})
-
-/**
- * High-legibility humanist sans-serif for clinical notes, patient consent disclosures,
- * odontogram forms, and long-shift EHR readability.
- */
-const instrumentSans = Instrument_Sans({
-  subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
   fallback: [
@@ -87,7 +70,6 @@ const instrumentSans = Instrument_Sans({
     "-apple-system",
     "BlinkMacSystemFont",
     "Segoe UI",
-    "Roboto",
     "sans-serif",
   ],
 })
@@ -124,10 +106,10 @@ export default async function RootLayout({
       data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={cn(
-        "antialiased font-sans",
-        instrumentSans.variable,
-        oxaniumHeading.variable,
-        fontMono.variable
+        "antialiased",
+        fontMono.variable,
+        "font-sans",
+        oxanium.variable
       )}
     >
       <body className="min-h-svh bg-background text-foreground selection:bg-primary/20">

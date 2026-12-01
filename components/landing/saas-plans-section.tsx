@@ -55,9 +55,9 @@ export async function SaasPlansSection({ className }: { className?: string }) {
     <div
       id="plans"
       aria-labelledby="plans-heading"
-      className={cn("scroll-mt-20 space-y-6 lg:space-y-8", className)}
+      className={cn("scroll-mt-20 space-y-5 lg:space-y-6", className)}
     >
-      <div className="mx-auto max-w-3xl space-y-2.5 text-center">
+      <div className="mx-auto max-w-3xl space-y-2 text-center">
         <Badge
           variant="outline"
           className="gap-1.5 border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300"
@@ -67,16 +67,16 @@ export async function SaasPlansSection({ className }: { className?: string }) {
         </Badge>
         <h2
           id="plans-heading"
-          className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl"
+          className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl"
         >
           {t("sectionTitle")}
         </h2>
-        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base lg:text-lg">
+        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
           {t("sectionSubtitle")}
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
         {SAAS_PLANS.map((plan) => {
           const features = [
             t(`${plan.key}.f1`),
@@ -95,10 +95,10 @@ export async function SaasPlansSection({ className }: { className?: string }) {
                 plan.highlighted && "bg-linear-to-b from-primary/5 via-card to-card"
               )}
             >
-              <CardContent className="flex h-full flex-col justify-between gap-5 p-6">
-                <div className="space-y-4">
+              <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
+                <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <VitalisIcon name={plan.iconName} size="lg" />
+                    <VitalisIcon name={plan.iconName} size="md" />
                     <Badge
                       variant={plan.highlighted ? "default" : "secondary"}
                       className={cn(
@@ -110,16 +110,16 @@ export async function SaasPlansSection({ className }: { className?: string }) {
                     </Badge>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <h3 className="text-lg font-bold text-foreground sm:text-xl">
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold text-foreground sm:text-lg">
                       {t(`${plan.key}.title`)}
                     </h3>
-                    <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    <p className="text-xs leading-relaxed text-muted-foreground">
                       {t(`${plan.key}.audience`)}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2.5">
+                  <div className="rounded-xl border border-border/70 bg-muted/30 px-3 py-2">
                     <p className="font-mono text-xs font-semibold text-foreground">
                       {t(`${plan.key}.deploymentMode`)}
                     </p>
@@ -128,7 +128,7 @@ export async function SaasPlansSection({ className }: { className?: string }) {
                     </p>
                   </div>
 
-                  <ul className="space-y-2.5 border-t border-border/60 pt-4">
+                  <ul className="space-y-1.5 border-t border-border/60 pt-3">
                     {features.map((feat, idx) => (
                       <li
                         key={idx}

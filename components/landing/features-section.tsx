@@ -67,9 +67,9 @@ export async function FeaturesSection() {
     <div
       id="features"
       aria-labelledby="features-heading"
-      className="scroll-mt-20 space-y-6 lg:space-y-8"
+      className="scroll-mt-20 space-y-5 lg:space-y-6"
     >
-      <div className="mx-auto max-w-3xl space-y-2.5 text-center">
+      <div className="mx-auto max-w-3xl space-y-2 text-center">
         <Badge
           variant="outline"
           className="gap-1.5 border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
@@ -79,16 +79,16 @@ export async function FeaturesSection() {
         </Badge>
         <h2
           id="features-heading"
-          className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl"
+          className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl"
         >
           {t("sectionTitle")}
         </h2>
-        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base lg:text-lg">
+        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
           {t("sectionSubtitle")}
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
         {FEATURES.map((f) => (
           <FeatureCard
             key={f.key}

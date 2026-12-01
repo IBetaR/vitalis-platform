@@ -7,18 +7,9 @@
 
 import { z } from "zod"
 import type { CurrencyCode, PaymentMethodType } from "@/lib/types/financial"
-import { FDI_QUADRANTS } from "@/lib/types/dental"
+import { ISO_3950_VALID_CODES } from "@/lib/dental/iso3950"
 
-const ALL_VALID_FDI_TEETH = new Set<number>([
-  ...FDI_QUADRANTS.PERMANENT.upperRight,
-  ...FDI_QUADRANTS.PERMANENT.upperLeft,
-  ...FDI_QUADRANTS.PERMANENT.lowerRight,
-  ...FDI_QUADRANTS.PERMANENT.lowerLeft,
-  ...FDI_QUADRANTS.DECIDUOUS.upperRight,
-  ...FDI_QUADRANTS.DECIDUOUS.upperLeft,
-  ...FDI_QUADRANTS.DECIDUOUS.lowerRight,
-  ...FDI_QUADRANTS.DECIDUOUS.lowerLeft,
-])
+const ALL_VALID_FDI_TEETH = ISO_3950_VALID_CODES
 
 const CURRENCY_CODES = [
   "USD",
@@ -103,7 +94,53 @@ export const odontogramEntrySchema = z.object({
   surface: toothSurfaceSchema.default("WHOLE"),
   condition_id: z.uuid(),
   status: dentalFindingStatusSchema.default("DIAGNOSED"),
+  icd10_code: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]\d{2}(\.\d)?$/, "Invalid WHO ICD-10-DA code")
+    .optional()
+    .nullable(),
   notes: z.string().trim().max(255).optional().nullable(),
+})
+
+const probingTripleSchema = z.tuple([
+  z.number().int().min(1).max(12),
+  z.number().int().min(1).max(12),
+  z.number().int().min(1).max(12),
+])
+
+export const periodontalToothSchema = z.object({
+  toothFdi: z
+    .number()
+    .int()
+    .refine(
+      (v) =>
+        (v >= 11 && v <= 18) ||
+        (v >= 21 && v <= 28) ||
+        (v >= 31 && v <= 38) ||
+        (v >= 41 && v <= 48),
+      "Permanent ISO 3950 tooth (11–48) required for periodontogram"
+    ),
+  pdBuccal: probingTripleSchema,
+  pdLingual: probingTripleSchema,
+  recessionMm: z.number().int().min(0).max(10),
+  bleedingOnProbing: z.boolean(),
+  plaquePresent: z.boolean(),
+  mobilityGrade: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  furcationGrade: z.union([
+    z.literal(0),
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+  ]),
+})
+
+export const savePeriodontalChartSchema = z.object({
+  patientId: z.uuid(),
+  dentalRecordId: z.uuid().optional().nullable(),
+  notes: z.string().trim().max(4000).optional().nullable(),
+  records: z.array(periodontalToothSchema).min(1).max(32),
 })
 
 /** Zod schema for a billing adjustment (referral, family/friends, courtesy voucher, or pro-bono donation). */

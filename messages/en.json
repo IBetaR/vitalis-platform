@@ -776,6 +776,7 @@
     "odontogramTab": "FDI Odontogram",
     "comparatorTab": "Session Comparator",
     "orthodonticsTab": "Orthodontic Workup",
+    "periodontogramTab": "Periodontogram",
     "consentsQuotesTab": "Consents & Quotes",
     "saveSession": "Save Session & Snapshot",
     "tooth": "Tooth",
@@ -1351,7 +1352,7 @@
   "Landing": {
     "badge": "Multi-Professional Clinical SaaS · Privacy by Design & Zero-PHI Governance",
     "headline": "One governed clinical SaaS for independent specialists, multi-specialty clinics, and health networks",
-    "subheadline": "Run odontology, orthodontics, psychology, and medical practices in isolated workspaces—complete with interactive charting, specialty inventory & 3D scanner costing, SHA-256 consents, Zero-PHI notifications, automated post-visit CSAT loyalty vouchers, and 6-currency ledgers.",
+    "subheadline": "Run odontology, orthodontics, periodontics, psychology, and medical practices in isolated workspaces—complete with ISO 3950 charting, 2017 AAP/EFP periodontograms, ICD-10-DA & HL7 FHIR R4 exports, specialty inventory & 3D scanner costing, SHA-256 consents, Zero-PHI notifications, and 6-currency ledgers.",
     "ctaPrimary": "Explore Role Workspaces",
     "ctaSecondary": "View SaaS Plans",
     "trust": {
@@ -1363,7 +1364,7 @@
     "security": {
       "badge": "Clinical Privacy, Encryption & Zero-PHI Architecture",
       "sectionTitle": "Built for Strict Clinical Confidentiality and Verifiable Governance",
-      "sectionSubtitle": "Health professionals and patients share one platform without ever leaking clinical data across disciplines, notification channels, or billing offices.",
+      "sectionSubtitle": "Health professionals and patients share one platform with strict specialty-level isolation, Zero-PHI notification allowlists, and separation between clinical records and billing offices.",
       "isolation": {
         "title": "PostgreSQL RLS & 12-Role RBAC",
         "description": "Every database query is enforced by Row-Level Security. Dentists, psychologists, finance admins, and patients only see records within their explicit care assignment and discipline.",
@@ -1376,7 +1377,7 @@
       },
       "zeroPhi": {
         "title": "Zero-PHI Notification Allowlists",
-        "description": "Real-time bells and external outbox payloads (Email, Web Push, WhatsApp) pass strict allowlist validation—zero diagnoses, notes, or clinical data ever leave the vault.",
+        "description": "Real-time bells and external outbox payloads (Email, Web Push, WhatsApp) enforce strict allowlists designed to keep diagnoses, notes, and clinical narratives inside the encrypted vault.",
         "tag": "Zero-PHI Dispatch Engine"
       },
       "auditConsents": {
@@ -1403,7 +1404,7 @@
         "audience": "For independent odontologists, orthodontists, psychologists, or physicians seeking a turnkey digital practice.",
         "deploymentMode": "1 Specialist · Full Clinical & Portal Suite",
         "deploymentHint": "Launch in minutes with specialty-scoped tools and zero IT overhead.",
-        "f1": "Specialty workspace (FDI odontogram & orthodontics, or AES-256 psychology vault)",
+        "f1": "Specialty workspace (ISO 3950 odontogram, 2017 AAP/EFP periodontogram & orthodontics, or AES-256 psychology vault)",
         "f2": "Overlap-protected scheduling with automatic 0.00 cancelled balance sync",
         "f3": "Self-service Patient Portal with SHA-256 digital informed consents",
         "f4": "Zero-PHI real-time notifications & post-visit Thank-You CSAT invitations",
@@ -1488,8 +1489,8 @@
       },
       "dentalOdontogram": {
         "badge": "Dental",
-        "title": "Odontology & Orthodontics Suite",
-        "description": "Interactive FDI odontogram, longitudinal session comparator, orthodontic cephalometrics (Ricketts, McNamara, VTO), and live budget sync."
+        "title": "Odontology, Periodontics & Orthodontics Suite",
+        "description": "Interactive ISO 3950 odontogram, 6-point periodontogram (2017 AAP/EFP), cephalometrics (Ricketts, McNamara, VTO), WHO ICD-10-DA coding, and HL7 FHIR R4 export."
       },
       "clinicInventory": {
         "badge": "Operations",
@@ -1504,7 +1505,7 @@
       "digitalConsents": {
         "badge": "Legal",
         "title": "Two-Party SHA-256 E-Consents",
-        "description": "Legally auditable informed consents with patient or legal guardian signing, revocation trails, and cryptographic SHA-256 integrity seals."
+        "description": "Auditable, traceable informed consents with patient or legal guardian signing, revocation trails, and cryptographic SHA-256 integrity seals."
       },
       "zeroPhiNotifications": {
         "badge": "Zero-PHI",
@@ -1520,20 +1521,20 @@
     "highlights": {
       "badge": "Multi-Specialty Depth",
       "sectionTitle": "Specialized Workspaces Across Clinical & Operational Fronts",
-      "sectionSubtitle": "Every profession gets native clinical workflows inside strict specialty isolation—without forcing clinics to stitch together disconnected apps.",
+      "sectionSubtitle": "Every profession works with native clinical workflows inside strict specialty isolation, unifying clinical care and daily operations in one cohesive environment.",
       "clinical": {
-        "title": "Odontology, Orthodontics & Digital Dentistry",
-        "description": "End-to-end dental charting, cephalometric workups, proposed treatment budgets, and automatic consumable & 3D scanner allocation.",
-        "p1": "Interactive FDI odontogram and longitudinal comparator synced to session fees",
-        "p2": "Proposed treatment budgets with B2B partner coverage splits and online approval",
+        "title": "Odontology, Periodontics, Orthodontics & Digital Dentistry",
+        "description": "ISO 3950 dental charting, 6-point periodontograms (2017 AAP/EFP), cephalometric workups, CDT treatment budgets, and HL7 FHIR R4 interoperability export.",
+        "p1": "Interactive ISO 3950 odontogram, 2017 AAP/EFP periodontogram, and session comparator synced to fees",
+        "p2": "CDT treatment budgets with B2B partner coverage splits, WHO ICD-10-DA coding, and online approval",
         "p3": "Automatic deduction of composites, brackets, and amortized 3D scanner costs"
       },
       "psychotherapy": {
         "title": "Psychology, Neurodevelopment & Clinical Reports",
-        "description": "Privacy-first mental health and educational care isolated strictly by specialty and active practitioner assignment.",
+        "description": "Privacy-focused mental health and educational care isolated strictly by specialty and active practitioner assignment.",
         "p1": "AES-256-GCM encrypted clinical notes, longitudinal follow-ups, and signed F.P.V. reports",
         "p2": "Specialty-scoped psychometric protocols, telepsychology, and confidential family guidance",
-        "p3": "Zero cross-discipline visibility enforced at the PostgreSQL Row-Level Security layer"
+        "p3": "Cross-discipline visibility isolation enforced at the PostgreSQL Row-Level Security layer"
       },
       "organizational": {
         "title": "Clinic Operations, Inventory & Multi-Currency Billing",
@@ -2643,5 +2644,163 @@
     "historyOverviewFull": "Browse, filter by specialty, and audit all session evolutions, psychological reports, medical consultations, and billing records issued for this patient.",
     "historyOverviewScoped": "Browse and audit the session evolutions and clinical records authorized for your specialty on this patient.",
     "dentalOverviewDescription": "Chart the interactive FDI odontogram, compare longitudinal session deltas, complete orthodontic cephalometric workups (Ricketts/McNamara/VTO), and issue SHA-256 signed consents and treatment quotes."
+  },
+  "DentalGlossary": {
+    "FDI": {
+      "code": "FDI",
+      "title": "Fédération Dentaire Internationale Two-Digit Notation",
+      "desc": "International tooth numbering system: 11–48 permanent teeth, 51–85 deciduous teeth, 00–08 oral cavity/arches/sextants, and 99 supernumerary.",
+      "standard": "ISO 3950:2016"
+    },
+    "PD": {
+      "code": "PD",
+      "title": "Probing Depth",
+      "desc": "Millimeter distance (1–12 mm) from the gingival margin to the base of the periodontal pocket. 1–3 mm healthy, 4–5 mm moderate, ≥6 mm deep.",
+      "standard": "2017 AAP/EFP"
+    },
+    "CAL": {
+      "code": "CAL",
+      "title": "Clinical Attachment Level",
+      "desc": "Total loss of periodontal support calculated as Probing Depth + Gingival Recession (CAL = PD + Rec). Primary metric for Periodontitis staging.",
+      "standard": "2017 AAP/EFP"
+    },
+    "BOP": {
+      "code": "BoP",
+      "title": "Bleeding on Probing",
+      "desc": "Percentage of evaluated teeth presenting gingival bleeding upon gentle probing. BoP ≥ 10% with PD ≤ 3 mm indicates clinical gingivitis.",
+      "standard": "2017 AAP/EFP"
+    },
+    "OLEARY_PI": {
+      "code": "O'Leary PI",
+      "title": "O'Leary Plaque Index",
+      "desc": "Percentage of evaluated teeth with visible bacterial plaque biofilm. Used to monitor patient oral hygiene adherence over time.",
+      "standard": "Periodontics"
+    },
+    "MB_B_DB": {
+      "code": "MB / B / DB",
+      "title": "Mesiobuccal, Buccal & Distobuccal Sites",
+      "desc": "The 3 outer (cheek/lip-facing) periodontal probing points measured along the vestibular aspect of each tooth.",
+      "standard": "6-Point Charting"
+    },
+    "ML_L_DL": {
+      "code": "ML / L / DL",
+      "title": "Mesiolingual, Lingual/Palatal & Distolingual Sites",
+      "desc": "The 3 inner (tongue or palate-facing) periodontal probing points measured along the lingual/palatal aspect of each tooth.",
+      "standard": "6-Point Charting"
+    },
+    "MILLER": {
+      "code": "M0–M3",
+      "title": "Miller Tooth Mobility Index",
+      "desc": "M0: physiological; M1: <1 mm horizontal movement; M2: ≥1 mm horizontal movement; M3: horizontal plus vertical depressibility.",
+      "standard": "Miller Index"
+    },
+    "GLICKMAN": {
+      "code": "F0–F4",
+      "title": "Glickman Furcation Involvement Index",
+      "desc": "Interradicular bone loss in multi-rooted teeth: F0 none, F1 incipient, F2 cul-de-sac, F3 through-and-through covered, F4 visible through-and-through.",
+      "standard": "Glickman Index"
+    },
+    "AAP_EFP": {
+      "code": "AAP/EFP",
+      "title": "2017 AAP / EFP World Workshop Classification",
+      "desc": "Global periodontal consensus classifying Health, Gingivitis, and Periodontitis by severity/complexity (Stages I–IV) and progression rate (Grades A–C).",
+      "standard": "AAP / EFP 2017"
+    },
+    "ICD10_DA": {
+      "code": "ICD-10-DA",
+      "title": "WHO International Classification of Diseases — Dentistry",
+      "desc": "Standardized oral & maxillofacial diagnostic codes (K00–K14, S02.5) used for clinical reports, insurance authorizations, and FHIR interoperability.",
+      "standard": "WHO ICD-10-DA"
+    },
+    "SNODENT": {
+      "code": "SNODENT",
+      "title": "Systematized Nomenclature of Dentistry",
+      "desc": "ADA/SNOMED CT clinical dental terminology capturing granular anatomical findings, diagnoses, and interventions for electronic health records.",
+      "standard": "ADA / SNOMED"
+    },
+    "CDT": {
+      "code": "CDT",
+      "title": "Current Dental Terminology",
+      "desc": "Standardized ADA procedure billing codes (D0100–D9999) mapped alongside regional tariffs (CORA, CUPS, TUSS, COV).",
+      "standard": "ADA CDT"
+    },
+    "CBCT": {
+      "code": "CBCT",
+      "title": "Cone Beam Computed Tomography",
+      "desc": "3D maxillofacial dental radiographic imaging used for implants, impacted teeth, endodontics, and orthodontic cephalometry.",
+      "standard": "Radiology"
+    },
+    "VTO": {
+      "code": "VTO",
+      "title": "Visual Treatment Objective",
+      "desc": "Ricketts projected skeletal and dentoalveolar orthodontic treatment target guiding anchorage, extractions, and facial esthetics.",
+      "standard": "Ricketts Ortho"
+    },
+    "APO": {
+      "code": "A-Po",
+      "title": "Point A – Pogonion Reference Plane",
+      "desc": "Ricketts cephalometric plane measuring lower incisor anteroposterior position and arch space balance in millimeters.",
+      "standard": "Ricketts Ortho"
+    },
+    "VERT": {
+      "code": "VERT",
+      "title": "Vertical Growth Index (Biotype)",
+      "desc": "Composite Ricketts facial growth index: ≥ +0.5 Brachyfacial (horizontal), ≤ -0.5 Dolichofacial (vertical), between them Mesofacial (balanced).",
+      "standard": "Ricketts Ortho"
+    },
+    "IPR": {
+      "code": "IPR",
+      "title": "Interproximal Reduction (Stripping)",
+      "desc": "Controlled enamel slenderizing between adjacent teeth to gain arch space and resolve mild-to-moderate crowding.",
+      "standard": "Orthodontics"
+    },
+    "COA_COGN": {
+      "code": "Co–A / Co–Gn",
+      "title": "McNamara Effective Maxillary & Mandibular Lengths",
+      "desc": "Skeletal lengths from Condylion to Point A (maxilla) and Gnathion (mandible); their difference evaluates Class II/III skeletal balance.",
+      "standard": "McNamara 1984"
+    },
+    "ANS_ME": {
+      "code": "ANS–Me",
+      "title": "Lower Anterior Facial Height",
+      "desc": "McNamara vertical skeletal distance in millimeters from Anterior Nasal Spine to Menton.",
+      "standard": "McNamara 1984"
+    },
+    "E_PLANE": {
+      "code": "E-Plane",
+      "title": "Ricketts Esthetic Plane",
+      "desc": "Soft-tissue reference line from nasal tip to soft-tissue pogonion evaluating upper and lower lip prominence.",
+      "standard": "Ricketts Ortho"
+    },
+    "FHIR_R4": {
+      "code": "FHIR R4",
+      "title": "HL7 Fast Healthcare Interoperability Resources (R4)",
+      "desc": "International JSON health data exchange bundle containing Patient, ICD-10 Conditions, ISO 3950 Odontogram, Periodontogram, Orthodontics, and SHA-256 Consents.",
+      "standard": "HL7 FHIR R4"
+    },
+    "PHI": {
+      "code": "PHI / AES-256",
+      "title": "Protected Health Information (Encrypted at Rest)",
+      "desc": "Sensitive clinical narratives are encrypted with AES-256-GCM before database storage and protected by PostgreSQL Row-Level Security.",
+      "standard": "HIPAA / ISO 27001"
+    },
+    "WHOLE": {
+      "code": "WHOLE",
+      "title": "Whole Tooth or Oral Area",
+      "desc": "Applies a clinical finding to the entire tooth unit (crown, implant, endodontics, extraction) or an ISO 3950 arch/sextant code (00–08, 99).",
+      "standard": "ISO 3950"
+    },
+    "SURFACES_VBF": {
+      "code": "V / B / F",
+      "title": "Vestibular / Buccal / Facial Surface",
+      "desc": "Outer tooth surface facing the lips (Facial on anteriors) or cheeks (Buccal on posteriors). Stored canonically as V in ISO/FDI.",
+      "standard": "ISO 1942 / ADA"
+    },
+    "SURFACES_LP": {
+      "code": "L / P",
+      "title": "Lingual / Palatal Surface",
+      "desc": "Inner tooth surface facing the tongue (Lingual on mandibular teeth) or palate (Palatal on maxillary teeth).",
+      "standard": "ISO 1942 / ADA"
+    }
   }
 }

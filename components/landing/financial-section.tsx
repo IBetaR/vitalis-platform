@@ -188,9 +188,9 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
     <div
       id="financials"
       aria-labelledby="financial-heading"
-      className={cn("scroll-mt-20 space-y-6 lg:space-y-8", className)}
+      className={cn("scroll-mt-20 space-y-5 lg:space-y-5", className)}
     >
-      <div className="mx-auto max-w-3xl space-y-2.5 text-center">
+      <div className="mx-auto max-w-3xl space-y-2 text-center">
         <Badge
           variant="outline"
           className="gap-1.5 border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300"
@@ -200,17 +200,17 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
         </Badge>
         <h2
           id="financial-heading"
-          className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl"
+          className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl"
         >
           {t("sectionTitle")}
         </h2>
-        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base lg:text-lg">
+        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
           {t("sectionSubtitle")}
         </p>
       </div>
 
       {/* 4 Financial Pillars */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
         {FINANCIAL_PILLARS.map((item) => (
           <Card
             key={item.key}
@@ -219,19 +219,19 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
               item.accentClass
             )}
           >
-            <CardContent className="flex h-full flex-col justify-between p-5">
-              <div className="space-y-3">
-                <VitalisIcon name={item.iconName} size="lg" />
-                <h3 className="text-base font-bold text-foreground">
+            <CardContent className="flex h-full flex-col justify-between p-4">
+              <div className="space-y-2">
+                <VitalisIcon name={item.iconName} size="md" />
+                <h3 className="text-sm font-bold text-foreground sm:text-base">
                   {t(`${item.key}.title`)}
                 </h3>
-                <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   {t(`${item.key}.description`)}
                 </p>
               </div>
               <div
                 className={cn(
-                  "mt-4 flex items-center gap-1 font-mono text-[11px] font-semibold tracking-wider uppercase",
+                  "mt-3 flex items-center gap-1 font-mono text-[11px] font-semibold tracking-wider uppercase",
                   item.tagColorClass
                 )}
               >
@@ -245,8 +245,8 @@ export async function FinancialSection({ className }: FinancialSectionProps) {
 
       {/* Decoupled Settlement Flow */}
       <Card className="bg-muted/35 shadow-2xs">
-        <CardContent className="p-5 sm:p-6">
-          <div className="mb-4 flex flex-col justify-between gap-3 border-b border-border/60 pb-3 sm:flex-row sm:items-center">
+        <CardContent className="p-4 sm:p-5">
+          <div className="mb-3 flex flex-col justify-between gap-2.5 border-b border-border/60 pb-2.5 sm:flex-row sm:items-center">
             <div>
               <h3 className="text-sm font-bold text-foreground sm:text-base">
                 {t("flow.title")}

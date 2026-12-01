@@ -36,6 +36,76 @@ export type DentalQuoteItemStatus =
 /** Tooth surface codes including whole-tooth overlays. */
 export type ToothSurface = "V" | "L" | "P" | "M" | "D" | "O" | "I" | "WHOLE"
 
+/** Chairside surface display notation (`ISO_FDI` vs `ADA_UNIVERSAL`). */
+export type SurfaceNotationStandard = "ISO_FDI" | "ADA_UNIVERSAL"
+
+/** Five-zone anatomical surface orientation for a tooth diagram. */
+export interface ToothSurfaceOrientation {
+  top: ToothSurface
+  bottom: ToothSurface
+  left: ToothSurface
+  right: ToothSurface
+  center: ToothSurface
+}
+
+/** Angle anteroposterior molar/canine occlusion classification. */
+export type AngleClass =
+  | "CLASS_I"
+  | "CLASS_II_DIV_1"
+  | "CLASS_II_DIV_2"
+  | "CLASS_III"
+
+/** Ricketts VERT facial growth biotype. */
+export type FacialBiotype = "Brachyfacial" | "Mesofacial" | "Dolichofacial"
+
+/** Miller Tooth Mobility Index (0 = physiological to 3 = vertical depressibility). */
+export type MillerMobilityGrade = 0 | 1 | 2 | 3
+
+/** Glickman Furcation Involvement Index (0 = none to 4 = through-and-through visible). */
+export type GlickmanFurcationGrade = 0 | 1 | 2 | 3 | 4
+
+/** Per-tooth 6-site periodontal probing record (permanent dentition 11–48). */
+export interface PeriodontalToothRecord {
+  toothFdi: number
+  pdBuccal: [number, number, number]
+  pdLingual: [number, number, number]
+  recessionMm: number
+  bleedingOnProbing: boolean
+  plaquePresent: boolean
+  mobilityGrade: MillerMobilityGrade
+  furcationGrade: GlickmanFurcationGrade
+}
+
+/** Computed 2017 AAP/EFP Periodontal Staging & Grading summary. */
+export interface PeriodontalSummaryClassification {
+  stageLabelEn: string
+  stageLabelEs: string
+  gradeLabel: string
+  maxPdMm: number
+  maxCalMm: number
+  bopPercentage: number
+  plaquePercentage: number
+  sitesAtOrAbove4Mm: number
+}
+
+/** Persisted 6-point periodontogram chart with its per-tooth records. */
+export interface PeriodontalChartRecord {
+  id: string
+  patient_id: string
+  dental_record_id?: string | null
+  practitioner_id: string
+  recorded_at: string
+  stage_label: string
+  grade_label: string
+  max_pd_mm: number
+  max_cal_mm: number
+  bop_percentage: number
+  plaque_percentage: number
+  sites_gte_4mm: number
+  notes?: string | null
+  records: PeriodontalToothRecord[]
+}
+
 /** Clinical progression status of an odontogram finding. */
 export type DentalFindingStatus = "DIAGNOSED" | "IN_PROGRESS" | "COMPLETED"
 
@@ -79,6 +149,8 @@ export interface DentalCondition {
   color_hex: string
   applies_to_surface: boolean
   default_procedure_code?: string | null
+  default_icd10_code?: string | null
+  palette_key?: string | null
   is_active: boolean
 }
 
@@ -195,6 +267,14 @@ export interface DentalFacialType {
   cephalometric_discrepancy: number
   cephalometric_discrepancy_notes?: string | null
   total_discrepancy?: number
+  molar_class_right?: AngleClass | null
+  molar_class_left?: AngleClass | null
+  canine_class_right?: AngleClass | null
+  canine_class_left?: AngleClass | null
+  overjet_mm?: number | null
+  overbite_mm?: number | null
+  midline_deviation?: string | null
+  crossbite_present?: boolean | null
   updated_at?: string
 }
 
@@ -537,13 +617,10 @@ export function getDentalWorkspaceAccess(
  * @param fdi - ISO 3950 tooth number (11–48 permanent, 51–85 deciduous).
  * @returns Surface codes mapped to top, bottom, left, right, and center zones.
  */
-export function getToothSurfaceOrientation(fdi: number): {
-  top: ToothSurface
-  bottom: ToothSurface
-  left: ToothSurface
-  right: ToothSurface
-  center: ToothSurface
-} {
+export function getToothSurfaceOrientation(fdi: number): ToothSurfaceOrientation {
+  if (fdi < 11 || fdi === 99) {
+    return { top: "V", bottom: "L", left: "D", right: "M", center: "O" }
+  }
   const quadrant = Math.floor(fdi / 10)
   const unit = fdi % 10
   const isAnterior = unit >= 1 && unit <= 3

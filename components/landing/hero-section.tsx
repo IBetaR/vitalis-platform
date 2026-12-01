@@ -51,7 +51,7 @@ export async function HeroSection({
     >
       <Badge
         variant="secondary"
-        className="gap-2 border-primary/30 bg-primary/10 px-3.5 py-1.5 text-xs font-medium text-primary sm:text-sm"
+        className="h-auto gap-2 whitespace-normal border-primary/30 bg-primary/10 px-3.5 py-1.5 text-center text-xs font-medium text-primary sm:whitespace-nowrap sm:text-sm"
       >
         <VitalisIcon name={badgeIconName} size="xs" />
         <span>{badgeLabel ?? t("badge")}</span>

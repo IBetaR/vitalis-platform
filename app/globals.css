@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-heading);
+  --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 
@@ -155,42 +155,15 @@
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  html {
-    @apply font-sans;
-  }
-  html[data-scroll-behavior="smooth"] {
-    scroll-behavior: smooth;
-  }
-  body {
-    @apply overflow-x-clip bg-background text-foreground;
-  }
-  h1,
-  h2,
-  h3 {
-    font-family: var(--font-heading);
-    letter-spacing: -0.02em;
-  }
-  button:not(:disabled),
-  [role="button"]:not(:disabled) {
-    cursor: pointer;
-  }
-}
-@layer base {
   *,
   *::before,
   *::after {
     @apply border-border outline-ring/50;
   }
   html {
-    @apply font-sans;
+    @apply font-sans scroll-smooth;
     max-width: 100%;
     overflow-x: clip;
-  }
-  html[data-scroll-behavior="smooth"] {
-    scroll-behavior: smooth;
   }
   body {
     @apply overflow-x-clip bg-background text-foreground;
@@ -220,6 +193,59 @@
   /* Keep sticky headers from covering anchored sections on jump links */
   :is(section, [id^="portal-"], [data-anchor]) {
     scroll-margin-top: 5rem;
+  }
+}
+
+/* ==========================================================================
+   VITALIS GLOBAL DESIGN TOKENS (single source of truth)
+   --------------------------------------------------------------------------
+   Mobile-first: values below are MOBILE defaults; the >= 40rem (sm) block
+   tightens them for desktop density. UI primitives consume them via
+   `h-(--control-h)`, `p-(--overlay-padding)`, etc.
+
+   NOTE: do not add custom `--text-*` theme sizes. The `cn` merge helper
+   treats unknown `text-<name>` classes as colors and silently drops them
+   next to `text-muted-foreground`. Use the semantic classes below instead.
+   ========================================================================== */
+
+:root {
+  /* Interactive control heights (buttons, inputs, selects) */
+  --control-h-xs: 2rem; /* 32px */
+  --control-h-sm: 2.25rem; /* 36px */
+  --control-h: 2.5rem; /* 40px — default touch target */
+  --control-h-lg: 2.75rem; /* 44px */
+
+  /* Overlays (Dialog, AlertDialog, Sheet) */
+  --overlay-gutter: 1rem;
+  --overlay-padding: 1.25rem;
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --control-h-xs: 1.75rem; /* 28px */
+    --control-h-sm: 2rem; /* 32px */
+    --control-h: 2.25rem; /* 36px */
+    --control-h-lg: 2.5rem; /* 40px */
+    --overlay-padding: 1.5rem;
+  }
+}
+
+@layer components {
+  /* Dashboard page <h1>: 24px semibold */
+  .page-title {
+    @apply font-heading text-2xl font-semibold tracking-tight;
+  }
+  /* Subtitle under page-title: 14px muted */
+  .page-subtitle {
+    @apply text-sm text-muted-foreground;
+  }
+  /* Section heading inside a page: 16px -> 18px */
+  .section-title {
+    @apply font-heading text-base font-semibold tracking-tight sm:text-lg;
+  }
+  /* Secondary metadata (ids, timestamps, sub-lines): 12px -> 14px, never smaller */
+  .meta-text {
+    @apply text-xs text-muted-foreground sm:text-sm;
   }
 }
 

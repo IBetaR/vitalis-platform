@@ -15,6 +15,7 @@ export type SuiteTab =
   | "odontogram"
   | "comparator"
   | "orthodontics"
+  | "periodontogram"
   | "quotes"
   | "consents"
 

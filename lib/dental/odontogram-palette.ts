@@ -37,8 +37,38 @@ export const INTERNATIONAL_DENTAL_PALETTE: Record<
   },
   crown: {
     key: "crown",
-    fillHex: "#eab308", // Bright Gold-Yellow (crown / CROWN_REQ)
+    fillHex: "#eab308", // Bright Gold-Yellow (crown / prosthesis)
     strokeHex: "#a16207",
+  },
+  crownRequired: {
+    key: "crownRequired",
+    fillHex: "#f59e0b", // Amber Gold (dashed crown required)
+    strokeHex: "#b45309",
+  },
+  bridge: {
+    key: "bridge",
+    fillHex: "#0284c7", // Sky Blue (fixed bridge / pontic)
+    strokeHex: "#0369a1",
+  },
+  orthoBracket: {
+    key: "orthoBracket",
+    fillHex: "#4f46e5", // Indigo (orthodontic bracket / archwire)
+    strokeHex: "#3730a3",
+  },
+  impacted: {
+    key: "impacted",
+    fillHex: "#9333ea", // Vivid Purple (impacted / unerupted tooth)
+    strokeHex: "#6b21a8",
+  },
+  rootRemnant: {
+    key: "rootRemnant",
+    fillHex: "#be123c", // Crimson Rose (retained root / fracture)
+    strokeHex: "#881337",
+  },
+  diastema: {
+    key: "diastema",
+    fillHex: "#0d9488", // Teal (diastema / spacing)
+    strokeHex: "#115e59",
   },
   endodontics: {
     key: "endodontics",
@@ -131,6 +161,33 @@ export function resolveDentalConditionColor(
     }
 
     return INTERNATIONAL_DENTAL_PALETTE.resin
+  }
+
+  if (code.includes("ROOT_REM") || code.includes("REMNANT")) {
+    return INTERNATIONAL_DENTAL_PALETTE.rootRemnant
+  }
+
+  if (code.includes("IMPACTED") || code.includes("RETEN")) {
+    return INTERNATIONAL_DENTAL_PALETTE.impacted
+  }
+
+  if (code.includes("BRIDGE") || code.includes("PONTIC") || code.includes("PUENTE")) {
+    return INTERNATIONAL_DENTAL_PALETTE.bridge
+  }
+
+  if (code.includes("ORTHO") || code.includes("BRK") || code.includes("BRACKET")) {
+    return INTERNATIONAL_DENTAL_PALETTE.orthoBracket
+  }
+
+  if (code.includes("DIASTEMA") || code.includes("SPACING")) {
+    return INTERNATIONAL_DENTAL_PALETTE.diastema
+  }
+
+  if (
+    code.includes("CRN_REQ") ||
+    (code.includes("CRN") && (code.includes("REQ") || code.includes("PLAN")))
+  ) {
+    return INTERNATIONAL_DENTAL_PALETTE.crownRequired
   }
 
   if (

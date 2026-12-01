@@ -30,6 +30,8 @@ import {
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
+import { WHO_ICD10_DENTAL_CATALOG } from "@/lib/dental/standards-catalog"
+import { ClinicalAcronymTooltip } from "@/components/dental/clinical-acronym-tooltip"
 import { createDentalReportAction } from "@/app/actions/dental-reports"
 import {
   DENTAL_REPORT_SPECIALTIES,
@@ -127,12 +129,6 @@ export function DentalReportFormDialog({
     setSnodentInput("")
     setChiefComplaint("")
     setSubjectiveNotes(s?.session_notes ?? "")
-    setAssessmentDiagnosis(
-      s?.billing_summary?.quote_number
-        ? `${isEs ? "Presupuesto" : "Quote"} ${s.billing_summary.quote_number}`
-        : ""
-    )
-    setTreatmentPlan(s?.session_notes ?? "")
     setObjectiveFindings(
       s?.entries?.length
         ? s.entries
@@ -367,8 +363,11 @@ export function DentalReportFormDialog({
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
-              <Label className="text-[11px] text-muted-foreground">
-                {isEs ? "Piezas FDI (ISO 3950)" : "FDI Teeth (ISO 3950)"}
+              <Label className="text-xs text-muted-foreground">
+                <ClinicalAcronymTooltip
+                  acronym="FDI"
+                  label={isEs ? "Piezas FDI (ISO 3950)" : "FDI Teeth (ISO 3950)"}
+                />
               </Label>
               <Input
                 value={fdiInput}
@@ -377,9 +376,12 @@ export function DentalReportFormDialog({
                 className="h-9 font-mono text-xs"
               />
             </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] text-muted-foreground">
-                {isEs ? "Códigos CIE-10" : "ICD-10 Codes"}
+            <div className="space-y-1.5">
+              <Label className="text-xs text-muted-foreground">
+                <ClinicalAcronymTooltip
+                  acronym="ICD10_DA"
+                  label={isEs ? "Códigos CIE-10-AO (OMS)" : "WHO ICD-10-DA Codes"}
+                />
               </Label>
               <Input
                 value={icd10Input}
@@ -387,10 +389,42 @@ export function DentalReportFormDialog({
                 placeholder="K02.1, K07.2"
                 className="h-9 font-mono text-xs uppercase"
               />
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {WHO_ICD10_DENTAL_CATALOG.slice(0, 8).map((item) => {
+                  const activeCodes = icd10Input
+                    .split(",")
+                    .map((c) => c.trim().toUpperCase())
+                    .filter(Boolean)
+                  const isSelected = activeCodes.includes(item.code)
+                  return (
+                    <button
+                      key={item.code}
+                      type="button"
+                      title={isEs ? item.titleEs : item.titleEn}
+                      onClick={() => {
+                        const next = isSelected
+                          ? activeCodes.filter((c) => c !== item.code)
+                          : [...activeCodes, item.code]
+                        setIcd10Input(next.join(", "))
+                      }}
+                      className={`rounded-md border px-1.5 py-0.5 font-mono text-xs transition-colors ${
+                        isSelected
+                          ? "border-primary bg-primary/15 font-semibold text-primary"
+                          : "border-border/70 bg-muted/40 text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {item.code}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] text-muted-foreground">
-                {isEs ? "Códigos SNODENT" : "SNODENT Codes"}
+              <Label className="text-xs text-muted-foreground">
+                <ClinicalAcronymTooltip
+                  acronym="SNODENT"
+                  label={isEs ? "Códigos SNODENT" : "SNODENT Codes"}
+                />
               </Label>
               <Input
                 value={snodentInput}

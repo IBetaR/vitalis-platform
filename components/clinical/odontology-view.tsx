@@ -22,13 +22,14 @@ import React, {
   useTransition,
 } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { FilePlus2 } from "lucide-react"
+import { Download, FilePlus2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { VitalisIcon, type VitalisIconName } from "@/components/ui/vitalis-icon"
 import { DentalContextStrip } from "@/components/dental/dental-context-strip"
+import { ClinicalAcronymTooltip } from "@/components/dental/clinical-acronym-tooltip"
 import { DentalSuiteTabsBar } from "@/components/dental/dental-suite-tabs-bar"
 import { DentalOdontogramTab } from "@/components/dental/dental-odontogram-tab"
 import {
@@ -100,6 +101,11 @@ const DentalQuotesPanel = lazy(() =>
 const DentalConsentsPanel = lazy(() =>
   import("@/components/dental/dental-consents-panel").then((m) => ({
     default: m.DentalConsentsPanel,
+  }))
+)
+const PeriodontogramPanel = lazy(() =>
+  import("@/components/dental/periodontogram-panel").then((m) => ({
+    default: m.PeriodontogramPanel,
   }))
 )
 
@@ -1159,19 +1165,43 @@ export function OdontologyView({
               }}
             />
 
-            {canMutate && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isPending || loadingSuite}
-                onClick={() => void handleOpenNewReport(null)}
-                className="h-8 gap-1.5 rounded-xl border-sky-500/35 bg-sky-500/10 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
-              >
-                <FilePlus2 className="h-3.5 w-3.5" aria-hidden />
-                <span>{locale === "es" ? "Nuevo informe" : "New report"}</span>
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5">
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-9 gap-1.5 rounded-xl px-3 text-xs font-medium"
+                >
+                  <a
+                    href={`/api/patients/${patientId}/fhir-bundle`}
+                    download
+                  >
+                    <Download className="size-3.5" aria-hidden />
+                    <span>FHIR R4</span>
+                  </a>
+                </Button>
+                <ClinicalAcronymTooltip
+                  acronym="FHIR_R4"
+                  label=""
+                  className="border-none text-muted-foreground"
+                />
+              </div>
+
+              {canMutate && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending || loadingSuite}
+                  onClick={() => void handleOpenNewReport(null)}
+                  className="min-h-9 gap-1.5 rounded-xl border-sky-500/35 bg-sky-500/10 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
+                >
+                  <FilePlus2 className="size-3.5" aria-hidden />
+                  <span>{locale === "es" ? "Nuevo informe" : "New report"}</span>
+                </Button>
+              )}
+            </div>
           </div>
 
           {isInitialLoading ? (
@@ -1337,6 +1367,19 @@ export function OdontologyView({
               </TabsContent>
 
               {/* TAB 4: TREATMENT QUOTES & COVERAGE */}
+              {/* TAB 4: 6-POINT PERIODONTOGRAM (2017 AAP/EFP) */}
+              <TabsContent value="periodontogram" className="mt-0 min-w-0">
+                <Suspense fallback={<SubTabSkeleton />}>
+                  <PeriodontogramPanel
+                    patientId={patientId}
+                    dentalRecordId={record?.id ?? null}
+                    canMutate={canMutate}
+                    locale={locale}
+                  />
+                </Suspense>
+              </TabsContent>
+
+              {/* TAB 5: TREATMENT QUOTES */}
               <TabsContent value="quotes" className="mt-0 min-w-0">
                 {record ? (
                   <Suspense fallback={<SubTabSkeleton />}>

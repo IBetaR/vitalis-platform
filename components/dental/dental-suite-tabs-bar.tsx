@@ -25,6 +25,7 @@ const SUITE_TABS: Array<{
     | "odontogramTab"
     | "comparatorTab"
     | "orthodonticsTab"
+    | "periodontogramTab"
     | "quotesTab"
     | "consentsTab"
   activeClass: string
@@ -49,6 +50,13 @@ const SUITE_TABS: Array<{
     labelKey: "orthodonticsTab",
     activeClass:
       "data-[state=active]:border-indigo-500/35 data-[state=active]:bg-indigo-500/12 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-300",
+  },
+  {
+    value: "periodontogram",
+    iconName: "odontology",
+    labelKey: "periodontogramTab",
+    activeClass:
+      "data-[state=active]:border-rose-500/35 data-[state=active]:bg-rose-500/12 data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-300",
   },
   {
     value: "quotes",

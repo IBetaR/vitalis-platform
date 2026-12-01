@@ -23,7 +23,7 @@ export type DentalReportSpecialty = (typeof DENTAL_REPORT_SPECIALTIES)[number]
 export type DentalReportType = (typeof DENTAL_REPORT_TYPES)[number]
 export type DentalReportStatus = (typeof DENTAL_REPORT_STATUSES)[number]
 
-const FDI_TOOTH_REGEX = /^[1-8][1-8]$/
+const FDI_TOOTH_REGEX = /^(0[0-8]|[1-8][1-8]|99)$/
 
 export const createDentalReportSchema = z.object({
   id: z.string().uuid().optional(),
