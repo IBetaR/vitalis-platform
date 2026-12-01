@@ -22,6 +22,7 @@ import {
 import {
   resolveCrudScope,
   hasExecutiveClinicalAccess,
+  isDentalSpecialist,
 } from "@/lib/auth/permissions"
 import { calculateBillingWithAdjustments } from "@/lib/financial/billing-adjustments"
 import {
@@ -71,8 +72,8 @@ export async function listDentalQuotesByPatientAction(
     actor = auth.actor
 
     const isExecutive = hasExecutiveClinicalAccess(actor)
-    let isAssignedToPatient = isExecutive
-    if (!isExecutive) {
+    let isAssignedToPatient = isExecutive || isDentalSpecialist(actor)
+    if (!isAssignedToPatient) {
       const { data: assignment } = await supabase
         .from("patient_assignments")
         .select("id")
@@ -175,7 +176,7 @@ export async function createDentalTreatmentQuoteAction(
     supabase = auth.supabase
     actor = auth.actor
 
-    if (!hasExecutiveClinicalAccess(actor)) {
+    if (!hasExecutiveClinicalAccess(actor) && !isDentalSpecialist(actor)) {
       const { data: assignment } = await supabase
         .from("patient_assignments")
         .select("id")
@@ -324,6 +325,20 @@ export async function createDentalTreatmentQuoteAction(
     return { success: false, error: itemsError.message }
   }
 
+  // Best-effort sync of patient_assignments so walk-in dental expedients stay linked to the practitioner
+  try {
+    await supabase.from("patient_assignments").upsert(
+      {
+        patient_id: values.patientId,
+        practitioner_id: actor.id,
+        specialty: actor.specialty || "DENTISTRY",
+      },
+      { onConflict: "patient_id,practitioner_id,specialty" }
+    )
+  } catch {
+    // Non-fatal if environment RLS restricts direct assignment upserts
+  }
+
   const patientUserId = await resolvePatientPortalUserId(
     supabase,
     values.patientId
@@ -410,8 +425,8 @@ export async function settleQuoteItemAction(
   }
 
   const isExecutive = hasExecutiveClinicalAccess(actor)
-  let isAssignedToPatient = isExecutive
-  if (!isExecutive) {
+  let isAssignedToPatient = isExecutive || isDentalSpecialist(actor)
+  if (!isAssignedToPatient) {
     const { data: assignment } = await supabase
       .from("patient_assignments")
       .select("id")
@@ -616,8 +631,8 @@ export async function updateDentalQuoteStatusAction(
     }
   } else {
     const isExecutive = hasExecutiveClinicalAccess(actor)
-    let isAssignedToPatient = isExecutive
-    if (!isExecutive) {
+    let isAssignedToPatient = isExecutive || isDentalSpecialist(actor)
+    if (!isAssignedToPatient) {
       const { data: assignment } = await supabase
         .from("patient_assignments")
         .select("id")

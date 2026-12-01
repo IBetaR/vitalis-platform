@@ -348,6 +348,19 @@ export async function upsertDentalRecordAction(
     }
   }
 
+  try {
+    await supabase.from("patient_assignments").upsert(
+      {
+        patient_id: values.patientId,
+        practitioner_id: practitionerId,
+        specialty: values.specialty || actor.specialty || "DENTISTRY",
+      },
+      { onConflict: "patient_id,practitioner_id,specialty" }
+    )
+  } catch {
+    // Non-fatal if environment RLS restricts direct assignment upserts
+  }
+
   revalidatePath(`/dashboard/patients/${values.patientId}`)
   revalidatePath("/dashboard/records")
   return {

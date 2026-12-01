@@ -4,6 +4,7 @@ import {
   updateDentalSessionBillingAction,
 } from "@/app/actions/dental-odontogram"
 import {
+  createDentalTreatmentQuoteAction,
   settleQuoteItemAction,
   updateDentalQuoteStatusAction,
 } from "@/app/actions/dental-quotes"
@@ -1197,6 +1198,117 @@ describe("Dental Session ↔ Appointment ↔ Quotes ↔ Financial Ledger Sync", 
       movement_type: "SESSION_REVERSAL",
       quantity_delta: 2,
       reference_id: SESSION_ID,
+    })
+  })
+
+  it("allows an ODONTOLOGIST to create a TreatmentQuote even without a pre-existing patient_assignments row", async () => {
+    const { createClient } = await import("@/lib/supabase/server")
+    let upsertedAssignment: Record<string, unknown> | null = null
+
+    const mockSupabase = {
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: {
+            user: { id: DENTIST_ID, email: "odontologist@vitalis.test" },
+          },
+          error: null,
+        }),
+      },
+      rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+      from: vi.fn((table: string) => {
+        if (table === "profiles") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: {
+                id: DENTIST_ID,
+                email: "odontologist@vitalis.test",
+                full_name: "Dra. Odontóloga",
+                role: "ODONTOLOGIST",
+                specialty: "ODONTOLOGY",
+                is_active: true,
+                is_department_head: false,
+              },
+              error: null,
+            }),
+          }
+        }
+        if (table === "practitioner_specialties") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockResolvedValue({ data: [], error: null }),
+          }
+        }
+        if (table === "patient_assignments") {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+            upsert: vi.fn((payload: Record<string, unknown>) => {
+              upsertedAssignment = payload
+              return Promise.resolve({ error: null })
+            }),
+          }
+        }
+        if (table === "dental_treatment_quotes") {
+          return {
+            insert: vi.fn((payload: Record<string, unknown>) => ({
+              select: vi.fn().mockReturnValue({
+                single: vi.fn().mockResolvedValue({
+                  data: { id: QUOTE_ID, ...payload },
+                  error: null,
+                }),
+              }),
+            })),
+          }
+        }
+        if (table === "dental_treatment_quote_items") {
+          return {
+            insert: vi.fn((items: unknown[]) => ({
+              select: vi.fn().mockResolvedValue({
+                data: items,
+                error: null,
+              }),
+            })),
+          }
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          is: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+        }
+      }),
+    }
+
+    vi.mocked(createClient).mockResolvedValue(mockSupabase as never)
+
+    const result = await createDentalTreatmentQuoteAction({
+      dentalRecordId: DENTAL_RECORD_ID,
+      patientId: PATIENT_ID,
+      currency: "USD",
+      isCorporateBilling: false,
+      adjustments: [],
+      items: [
+        {
+          procedureCode: "D2391",
+          description: "Resina compuesta 1 superficie",
+          toothFdi: 16,
+          surface: "O",
+          quantity: 1,
+          unitPrice: 85,
+          unitCost: 20,
+          coveragePct: 0,
+        },
+      ],
+    })
+
+    expect(result.success).toBe(true)
+    expect(result.data?.id).toBe(QUOTE_ID)
+    expect(upsertedAssignment).toMatchObject({
+      patient_id: PATIENT_ID,
+      practitioner_id: DENTIST_ID,
     })
   })
 })
