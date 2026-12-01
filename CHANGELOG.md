@@ -2,6 +2,16 @@
 
 All notable changes to **Vitalis Platform** follow [SemVer 2.0.0](https://semver.org/) and [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [v0.1.0-beta.4] - 2026-12-01
+
+### Features
+- feat: add interactive services workflow component with carousel functionality (`2428199`)
+- feat(ui): upgrade 3-tier clinical icon system, brand logos, and button/surface styles (`f655b36`)
+
+### Fixes
+- fix(user-menu): improve button styling and ensure proper translation usage (`c95eb23`)
+- fix(tests): update scheduledAt to use dynamic date for improved test reliability (`4a6f4ac`)
+
 ## [v0.1.0-beta.3] - 2026-12-01
 
 ### Features
