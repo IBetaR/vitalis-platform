@@ -2,6 +2,11 @@
 
 All notable changes to **Vitalis Platform** follow [SemVer 2.0.0](https://semver.org/) and [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [v0.1.0-beta.5] - 2026-12-01
+
+### Features
+- feat(dental): add sessions tab and related localization (`63631c8`)
+
 ## [v0.1.0-beta.4] - 2026-12-01
 
 ### Features
