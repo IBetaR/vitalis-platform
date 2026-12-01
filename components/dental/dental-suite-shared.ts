@@ -13,6 +13,7 @@ import type { PaymentMethodType } from "@/lib/types/financial"
 
 export type SuiteTab =
   | "odontogram"
+  | "sessions"
   | "comparator"
   | "orthodontics"
   | "periodontogram"

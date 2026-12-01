@@ -20,6 +20,7 @@ import {
 import {
   resolveCrudScope,
   hasExecutiveClinicalAccess,
+  isDentalSpecialist,
 } from "@/lib/auth/permissions"
 import { encryptClinicalData } from "@/lib/security/encryption"
 import {
@@ -519,8 +520,8 @@ export async function listOdontogramSessionsAction(
     actor = auth.actor
 
     const isExecutive = hasExecutiveClinicalAccess(actor)
-    let isAssignedToPatient = isExecutive
-    if (!isExecutive) {
+    let isAssignedToPatient = isExecutive || isDentalSpecialist(actor)
+    if (!isAssignedToPatient) {
       const { data: assignment } = await supabase
         .from("patient_assignments")
         .select("id")
@@ -706,8 +707,8 @@ export async function saveDentalSessionAction(input: unknown): Promise<
     }
 
     const isExecutive = hasExecutiveClinicalAccess(actor)
-    let isAssignedToPatient = isExecutive
-    if (!isExecutive) {
+    let isAssignedToPatient = isExecutive || isDentalSpecialist(actor)
+    if (!isAssignedToPatient) {
       const { data: assignment } = await supabase
         .from("patient_assignments")
         .select("id")
@@ -1186,8 +1187,8 @@ export async function updateDentalSessionBillingAction(input: unknown): Promise<
     null
 
   const isExecutive = hasExecutiveClinicalAccess(actor)
-  let isAssignedToPatient = isExecutive
-  if (!isExecutive) {
+  let isAssignedToPatient = isExecutive || isDentalSpecialist(actor)
+  if (!isAssignedToPatient) {
     const { data: assignment } = await supabase
       .from("patient_assignments")
       .select("id")

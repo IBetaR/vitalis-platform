@@ -23,6 +23,7 @@ const SUITE_TABS: Array<{
   iconName: VitalisIconName
   labelKey:
     | "odontogramTab"
+    | "sessionsTab"
     | "comparatorTab"
     | "orthodonticsTab"
     | "periodontogramTab"
@@ -36,6 +37,13 @@ const SUITE_TABS: Array<{
     labelKey: "odontogramTab",
     activeClass:
       "data-[state=active]:border-teal-500/35 data-[state=active]:bg-teal-500/12 data-[state=active]:text-teal-700 dark:data-[state=active]:text-teal-300",
+  },
+  {
+    value: "sessions",
+    iconName: "ledger",
+    labelKey: "sessionsTab",
+    activeClass:
+      "data-[state=active]:border-amber-500/35 data-[state=active]:bg-amber-500/12 data-[state=active]:text-amber-700 dark:data-[state=active]:text-amber-300",
   },
   {
     value: "comparator",

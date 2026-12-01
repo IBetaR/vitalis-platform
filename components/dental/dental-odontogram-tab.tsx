@@ -9,7 +9,7 @@
 
 import React, { useMemo } from "react"
 import { useTranslations } from "next-intl"
-import { X } from "lucide-react"
+import { ArrowRight, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -29,10 +29,6 @@ import {
   DentalSessionBillingCard,
   type DentalSessionBillingCardProps,
 } from "@/components/dental/dental-session-billing-card"
-import {
-  DentalSavedSessionsCard,
-  type DentalSavedSessionsCardProps,
-} from "@/components/dental/dental-saved-sessions-card"
 import type { SavePulseState } from "@/components/dental/dental-suite-shared"
 import type {
   DentalCondition,
@@ -64,7 +60,9 @@ export interface DentalOdontogramTabProps {
   onApplyFinding: () => void
   onRemoveEntry: (index: number) => void
   billingCardProps: DentalSessionBillingCardProps
-  savedSessionsCardProps: DentalSavedSessionsCardProps
+  sessionsCount: number
+  unpaidSessionsCount: number
+  onOpenSessionsTab: () => void
 }
 
 export function DentalOdontogramTab({
@@ -89,7 +87,9 @@ export function DentalOdontogramTab({
   onApplyFinding,
   onRemoveEntry,
   billingCardProps,
-  savedSessionsCardProps,
+  sessionsCount,
+  unpaidSessionsCount,
+  onOpenSessionsTab,
 }: DentalOdontogramTabProps) {
   const tDental = useTranslations("DentalSuite")
 
@@ -328,8 +328,38 @@ export function DentalOdontogramTab({
       {/* Session Summary & Itemized Billing Card */}
       {canMutate && <DentalSessionBillingCard {...billingCardProps} />}
 
-      {/* Saved Sessions & Billing Sync History Card */}
-      <DentalSavedSessionsCard {...savedSessionsCardProps} />
+      {/* Clean Shortcut Strip to Separated Sessions & Billing Tab */}
+      <Card className="border-l-2 border-l-indigo-500/70 bg-muted/20 shadow-2xs">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <VitalisIcon name="ledger" size="sm" />
+            <span className="font-semibold text-foreground">
+              {tDental("savedSessionsTitle", { count: sessionsCount })}
+            </span>
+            {unpaidSessionsCount > 0 && (
+              <Badge
+                variant="outline"
+                className="border-amber-500/35 bg-amber-500/12 text-xs font-semibold text-amber-700 dark:text-amber-300"
+              >
+                {tDental("sessionsManager.kpiUnpaidSessions", {
+                  count: unpaidSessionsCount,
+                })}
+              </Badge>
+            )}
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onOpenSessionsTab}
+            className="h-8 gap-1.5 text-xs font-semibold"
+          >
+            <span>{tDental("sessionsManager.openSessionsTabCta")}</span>
+            <ArrowRight className="size-3.5" />
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   )
 }

@@ -109,6 +109,11 @@ const PeriodontogramPanel = lazy(() =>
     default: m.PeriodontogramPanel,
   }))
 )
+const DentalSessionsManagerPanel = lazy(() =>
+  import("@/components/dental/dental-sessions-manager-panel").then((m) => ({
+    default: m.DentalSessionsManagerPanel,
+  }))
+)
 
 function OdontogramSuiteSkeleton() {
   return (
@@ -1132,9 +1137,62 @@ export function OdontologyView({
   const isInitialLoading =
     loadingSuite && sessions.length === 0 && conditions.length === 0
 
-  const savedSessionsCardExtraProps = {
-    onCreateReportForSession: (sess: OdontogramSessionRecord) =>
-      void handleOpenNewReport(sess),
+  const unpaidSessionsCount = useMemo(
+    () =>
+      sessions.filter(
+        (s) =>
+          !s.billing_summary?.is_paid && !s.billing_summary?.is_non_monetary
+      ).length,
+    [sessions]
+  )
+
+  const handleCreateAppointmentForSavedSession = async (
+    sess: OdontogramSessionRecord
+  ): Promise<string | null> => {
+    if (!patientId || !canMutate) return null
+    const summary = sess.billing_summary
+    const netAmount = Number(
+      summary?.net_billable_total ?? summary?.gross_total ?? 0
+    )
+    const created = await createAppointmentAction({
+      patientId,
+      serviceType: "APPOINTMENT",
+      status: "COMPLETED",
+      scheduledAt: sess.recorded_at || new Date().toISOString(),
+      price: netAmount,
+      currency: toOdontologyCurrency(summary?.currency ?? "USD"),
+      isPaid: Boolean(summary?.is_paid || summary?.is_non_monetary),
+      partnerId: sess.partner_id ?? summary?.partner_id ?? null,
+      practiceId:
+        sess.practice_id ?? summary?.practice_id ?? (selectedPracticeId || null),
+    })
+
+    if (!created.success || !created.data) {
+      setFeedback({
+        type: "err",
+        msg: created.error ?? tDental("createAppointmentError"),
+      })
+      return null
+    }
+
+    const newApt = created.data
+    setPatientAppointments((prev) => [
+      {
+        id: newApt.id,
+        scheduledAt: newApt.scheduledAt,
+        status: newApt.status,
+        serviceType: newApt.serviceType,
+        price: newApt.price,
+        currency: toOdontologyCurrency(newApt.currency),
+        isPaid: newApt.isPaid,
+      },
+      ...prev,
+    ])
+    setFeedback({
+      type: "ok",
+      msg: tDental("appointmentCreatedAndLinked"),
+    })
+    return newApt.id
   }
 
   return (
@@ -1160,7 +1218,7 @@ export function OdontologyView({
               canMutate={canMutate}
               loadingSuite={loadingSuite}
               counts={{
-                odontogram: sessions.length,
+                sessions: sessions.length,
                 quotes: quotes.length,
                 consents: record?.consents?.length ?? 0,
               }}
@@ -1313,22 +1371,41 @@ export function OdontologyView({
                     isPending,
                     onSaveSession: handleSaveSession,
                   }}
-                  savedSessionsCardProps={
-                    {
-                      patientId,
-                      selectedPracticeId,
-                      sessions,
-                      partners,
-                      canMutate,
-                      dateFormatter,
-                      onFeedback: setFeedback,
-                      onUpdated: () => hydrateSuite(),
-                      ...savedSessionsCardExtraProps,
-                    } as React.ComponentProps<
-                      typeof DentalOdontogramTab
-                    >["savedSessionsCardProps"]
-                  }
+                  sessionsCount={sessions.length}
+                  unpaidSessionsCount={unpaidSessionsCount}
+                  onOpenSessionsTab={() => setActiveTab("sessions")}
                 />
+              </TabsContent>
+
+              {/* TAB 2: SEPARATED SESSIONS, APPOINTMENTS & PAYMENT LEDGER */}
+              <TabsContent value="sessions" className="mt-0 min-w-0">
+                <Suspense fallback={<SubTabSkeleton />}>
+                  <DentalSessionsManagerPanel
+                    patientId={patientId}
+                    selectedPracticeId={selectedPracticeId}
+                    sessions={sessions}
+                    appointments={patientAppointments}
+                    quotes={quotes}
+                    partners={partners}
+                    conditions={conditions}
+                    canMutate={canMutate}
+                    locale={locale}
+                    dateFormatter={dateFormatter}
+                    onFeedback={setFeedback}
+                    onUpdated={() => hydrateSuite()}
+                    onLoadSessionIntoChart={(sess) => {
+                      setEntries(sess.entries ?? [])
+                      setDentitionType(sess.dentition_type)
+                      setActiveTab("odontogram")
+                    }}
+                    onCreateReportForSession={(sess) =>
+                      void handleOpenNewReport(sess)
+                    }
+                    onCreateAppointmentForSession={
+                      handleCreateAppointmentForSavedSession
+                    }
+                  />
+                </Suspense>
               </TabsContent>
 
               {/* TAB 2: SESSION COMPARATOR */}
