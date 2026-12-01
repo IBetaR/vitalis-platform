@@ -2,16 +2,34 @@
   <defs>
     <linearGradient id="vitalisTeal" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#14B8A6" />
+      <stop offset="55%" stop-color="#0D9488" />
       <stop offset="100%" stop-color="#0F766E" />
     </linearGradient>
+    <radialGradient id="vitalisGlow" cx="30%" cy="22%" r="70%">
+      <stop offset="0%" stop-color="#5EEAD4" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#0F766E" stop-opacity="0" />
+    </radialGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#vitalisTeal)" />
-  <path
-    d="M12 34h9l5-14 8 28 6-18 4 4h8"
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#vitalisTeal)" />
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#vitalisGlow)" />
+  <rect
+    x="3"
+    y="3"
+    width="58"
+    height="58"
+    rx="14"
     fill="none"
     stroke="#FFFFFF"
-    stroke-width="4.2"
+    stroke-opacity="0.24"
+    stroke-width="1.2"
+  />
+  <path
+    d="M11.5 34h9.5l5-14.5 7.8 26.5 5.8-17.5 3.9 5.5h9"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="4"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
+  <circle cx="26" cy="19.5" r="2.2" fill="#CCFBF1" />
 </svg>

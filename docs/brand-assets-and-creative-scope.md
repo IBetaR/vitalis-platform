@@ -2,6 +2,8 @@
 
 This document is the single source of truth for **Vitalis Platform's** visual identity, SVG brand/icon assets, OpenGraph & PWA metadata, product scope, Mermaid architecture flowcharts, presentation decks (diapositives), infographics, and bilingual (`en` / `es`) social & campaign materials.
 
+> **Related System Spec:** For the full **3-Tier Clinical Icon Architecture**, deterministic inline semantic SVGs (`CurrencyBadge`, `FileTypeIcon`, `RegionFlagIcon`), and mobile-first button/badge sizing tokens, see [`docs/vitalis_branding_icons_and_ui_system.md`](./vitalis_branding_icons_and_ui_system.md).
+
 ---
 
 ## 1. Repository Asset Inventory
@@ -92,7 +94,7 @@ Feed this JSON directly into Figma token plugins, Canva brand kits, slide genera
   "visualSystem": {
     "fonts": {
       "heading": "Oxanium",
-      "sans": "Instrument Sans",
+      "sans": "Oxanium",
       "mono": "Geist Mono"
     },
     "radiusBase": "10px (0.625rem)",

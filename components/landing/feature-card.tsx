@@ -28,7 +28,7 @@ export function FeatureCard({
   return (
     <Card
       className={cn(
-        "h-full shadow-2xs transition-all hover:border-border hover:shadow-xs",
+        "group h-full shadow-2xs transition-all hover:ring-primary/30 hover:shadow-sm",
         accentClass,
         className
       )}
@@ -36,7 +36,7 @@ export function FeatureCard({
       <CardContent className="flex h-full flex-col gap-2.5 p-4 sm:p-5">
         <div className="flex items-start justify-between gap-2">
           {iconName ? (
-            <VitalisIcon name={iconName} size="lg" />
+            <VitalisIcon name={iconName} size="lg" interactive />
           ) : iconSrc ? (
             <img
               src={iconSrc}

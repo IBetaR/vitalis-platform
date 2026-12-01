@@ -49,13 +49,13 @@ export function SiteHeader({
         {showNav && (
           <nav
             aria-label={t("nav.ariaLabel")}
-            className="hidden items-center gap-5 lg:flex"
+            className="hidden items-center gap-1 lg:flex"
           >
             {NAV_ANCHORS.map((item) => (
               <Link
                 key={item.key}
                 href={item.href}
-                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent/65 hover:text-foreground"
               >
                 {t(`nav.${item.key}`)}
               </Link>
@@ -63,7 +63,7 @@ export function SiteHeader({
           </nav>
         )}
 
-        <div className="flex items-center gap-2 md:gap-3">
+        <div className="flex items-center gap-2 md:gap-2.5">
           <ThemeToggle />
 
           <LanguageSwitcher />
@@ -78,13 +78,10 @@ export function SiteHeader({
               </Link>
               <Link
                 href="/profile-selector"
-                className={cn(
-                  buttonVariants({ size: "sm" }),
-                  "gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
-                )}
+                className={cn(buttonVariants({ size: "sm" }), "gap-1.5")}
               >
                 <span>{t("getStarted")}</span>
-                <ArrowRight className="ml-0.5 size-3.5" aria-hidden />
+                <ArrowRight className="size-3.5 transition-transform group-hover/button:translate-x-0.5" aria-hidden />
               </Link>
             </>
           )}

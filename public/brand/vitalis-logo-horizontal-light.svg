@@ -2,23 +2,31 @@
   <defs>
     <linearGradient id="vitalisTealH" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#14B8A6" />
+      <stop offset="55%" stop-color="#0D9488" />
       <stop offset="100%" stop-color="#0F766E" />
     </linearGradient>
+    <radialGradient id="vitalisGlowH" cx="30%" cy="22%" r="70%">
+      <stop offset="0%" stop-color="#5EEAD4" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#0F766E" stop-opacity="0" />
+    </radialGradient>
   </defs>
-  <rect x="4" y="6" width="52" height="52" rx="12" fill="url(#vitalisTealH)" />
+  <rect x="4" y="6" width="52" height="52" rx="13" fill="url(#vitalisTealH)" />
+  <rect x="4" y="6" width="52" height="52" rx="13" fill="url(#vitalisGlowH)" />
+  <rect x="5" y="7" width="50" height="50" rx="12" fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="1" />
   <path
-    d="M13 33.5h7.5l4.2-11.8 6.8 23.6 5-15.2 3.4 3.4H47"
+    d="M12.5 33.5h8l4.2-12 6.6 22.4 5-14.8 3.3 4.4H47.5"
     fill="none"
     stroke="#FFFFFF"
-    stroke-width="3.6"
+    stroke-width="3.4"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
+  <circle cx="24.7" cy="21.5" r="1.8" fill="#CCFBF1" />
   <text
     x="70"
     y="31"
     fill="#09090B"
-    font-family="'Instrument Sans', system-ui, -apple-system, sans-serif"
+    font-family="'Oxanium', system-ui, -apple-system, sans-serif"
     font-size="22"
     font-weight="700"
     letter-spacing="-0.02em"
@@ -26,10 +34,10 @@
   <text
     x="71"
     y="49"
-    fill="#71717A"
+    fill="#52525B"
     font-family="'Geist Mono', ui-monospace, SFMono-Regular, monospace"
     font-size="9.5"
     font-weight="500"
-    letter-spacing="0.11em"
+    letter-spacing="0.12em"
   >CLINICAL GOVERNANCE &amp; HEALTH</text>
 </svg>

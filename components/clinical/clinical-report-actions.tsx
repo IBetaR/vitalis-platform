@@ -10,14 +10,13 @@ import { useState } from "react"
 import { useTranslations } from "next-intl"
 import {
   Sparkles,
-  FileDown,
-  FileText,
   Printer,
   CloudSync,
   Loader2,
   ChevronDown,
 } from "lucide-react"
 
+import { FileTypeIcon } from "@/components/common/file-type-icon"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -128,7 +127,7 @@ export function ClinicalReportActions({
             onClick={() => handleAction("docx")}
             className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium"
           >
-            <FileText className="h-4 w-4 text-teal-600" />
+            <FileTypeIcon format="docx" size="sm" />
             <span>{t("exportDocx")}</span>
           </DropdownMenuItem>
 
@@ -136,7 +135,7 @@ export function ClinicalReportActions({
             onClick={() => handleAction("pdf")}
             className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium"
           >
-            <FileDown className="h-4 w-4 text-rose-500" />
+            <FileTypeIcon format="pdf" size="sm" />
             <span>{t("exportPdf")}</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>

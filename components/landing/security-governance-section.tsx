@@ -89,13 +89,13 @@ export async function SecurityGovernanceSection({
           <Card
             key={item.key}
             className={cn(
-              "h-full shadow-2xs transition-all hover:shadow-xs",
+              "group h-full shadow-2xs transition-all hover:ring-primary/30 hover:shadow-sm",
               item.accentClass
             )}
           >
             <CardContent className="flex h-full flex-col justify-between p-5">
               <div className="space-y-3">
-                <VitalisIcon name={item.iconName} size="lg" />
+                <VitalisIcon name={item.iconName} size="lg" interactive />
                 <h3 className="text-base font-bold text-foreground">
                   {t(`${item.key}.title`)}
                 </h3>

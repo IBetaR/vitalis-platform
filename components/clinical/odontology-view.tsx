@@ -22,7 +22,8 @@ import React, {
   useTransition,
 } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { Download, FilePlus2 } from "lucide-react"
+import { FilePlus2 } from "lucide-react"
+import { FileTypeIcon } from "@/components/common/file-type-icon"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -1177,7 +1178,7 @@ export function OdontologyView({
                     href={`/api/patients/${patientId}/fhir-bundle`}
                     download
                   >
-                    <Download className="size-3.5" aria-hidden />
+                    <FileTypeIcon format="fhir" size="sm" />
                     <span>FHIR R4</span>
                   </a>
                 </Button>

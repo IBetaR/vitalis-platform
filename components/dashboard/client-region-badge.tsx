@@ -135,13 +135,20 @@ export function detectClientRegion(defaultRegion: string): RegionInfo {
   }
 }
 
-function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
+export function RegionFlagIcon({
+  country,
+  className,
+}: {
+  country: RegionCountryCode
+  className?: string
+}) {
+  const flagClass = className ?? "h-3.5 w-5 shrink-0 rounded-xs ring-1 ring-black/10 dark:ring-white/15"
   switch (country) {
     case "AR":
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="24" height="16" fill="#74ACDF" />
@@ -153,7 +160,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="24" height="5.33" fill="#FFCC00" />
@@ -168,7 +175,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="24" height="8" fill="#FCD116" />
@@ -180,7 +187,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="24" height="16" fill="#B22234" />
@@ -194,7 +201,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="8" height="16" fill="#006847" />
@@ -207,7 +214,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="24" height="8" fill="#FFFFFF" />
@@ -220,7 +227,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="8" height="16" fill="#D91023" />
@@ -232,7 +239,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="24" height="16" fill="#FFFFFF" />
@@ -248,7 +255,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="24" height="5.33" fill="#D52B1E" />
@@ -261,7 +268,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="24" height="16" fill="#009C3B" />
@@ -273,7 +280,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="24" height="4" fill="#AA151B" />
@@ -285,7 +292,7 @@ function RegionFlagIcon({ country }: { country: RegionCountryCode }) {
       return (
         <svg
           viewBox="0 0 24 16"
-          className="h-3 w-4 shrink-0 rounded-xs ring-1 ring-black/15"
+          className={flagClass}
           aria-hidden="true"
         >
           <rect width="24" height="16" fill="#065F46" />

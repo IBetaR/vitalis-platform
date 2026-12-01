@@ -21,41 +21,46 @@ export function BrandLogo({
   subtitle = "Clinical Governance & Comprehensive Health",
 }: BrandLogoProps) {
   const containerSizes = {
-    sm: "h-7 w-7 rounded-md",
-    md: "h-9 w-9 rounded-lg",
-    lg: "h-11 w-11 rounded-xl",
+    sm: "size-7 rounded-lg",
+    md: "size-9 rounded-xl",
+    lg: "size-11 rounded-xl",
   }
 
   const content = (
     <div className={cn("group flex items-center gap-2.5", className)}>
       <div
         className={cn(
-          "flex shrink-0 items-center justify-center bg-linear-to-br from-teal-500 to-teal-700 text-white shadow-sm transition-transform group-hover:scale-105",
+          "relative flex shrink-0 items-center justify-center overflow-hidden bg-linear-to-br from-teal-400 via-teal-600 to-teal-700 text-white shadow-xs shadow-teal-600/25 ring-1 ring-inset ring-white/25 transition-all duration-150 group-hover:scale-[1.04] group-hover:shadow-sm group-hover:shadow-teal-600/35",
           containerSizes[size]
         )}
       >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(204,251,241,0.34),transparent_68%)]"
+        />
         <svg
           viewBox="0 0 64 64"
-          className="h-[72%] w-[72%]"
+          className="relative h-[74%] w-[74%]"
           fill="none"
           aria-hidden="true"
         >
           <path
-            d="M8 34h11l6-17 10 32 7-21 5 6h9"
+            d="M8.5 34h11l6-17 9.5 30.5 7-20.5 4.8 7h8.7"
             stroke="currentColor"
-            strokeWidth="5.2"
+            strokeWidth="5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
+          <circle cx="25.5" cy="17" r="2.6" fill="#CCFBF1" />
         </svg>
       </div>
       {showText && (
-        <div className="flex flex-col">
-          <span className="text-sm leading-none font-bold tracking-tight text-foreground sm:text-base">
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate font-heading text-sm leading-none font-bold tracking-tight text-foreground sm:text-base">
             {name}
           </span>
           {showSubtitle && subtitle && (
-            <span className="mt-0.5 text-[10px] tracking-wider text-muted-foreground uppercase">
+            <span className="mt-0.5 truncate font-mono text-[10px] tracking-[0.11em] text-muted-foreground uppercase">
               {subtitle}
             </span>
           )}
@@ -69,7 +74,7 @@ export function BrandLogo({
   return (
     <Link
       href={href}
-      className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+      className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
     >
       {content}
     </Link>

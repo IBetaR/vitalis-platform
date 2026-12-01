@@ -94,9 +94,9 @@ export function DentalSuiteTabsBar({
             <TabsTrigger
               key={tab.value}
               value={tab.value}
-              className={`min-h-9 gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:shadow-2xs ${tab.activeClass}`}
+              className={`group min-h-9 gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:shadow-2xs ${tab.activeClass}`}
             >
-              <VitalisIcon name={tab.iconName} size="sm" />
+              <VitalisIcon name={tab.iconName} size="sm" interactive />
               <span>{tDental(tab.labelKey)}</span>
               {typeof count === "number" && count > 0 && (
                 <Badge

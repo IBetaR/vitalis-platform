@@ -90,7 +90,7 @@ export async function SaasPlansSection({ className }: { className?: string }) {
             <Card
               key={plan.key}
               className={cn(
-                "flex h-full flex-col shadow-2xs transition-all hover:shadow-sm",
+                "group flex h-full flex-col shadow-2xs transition-all hover:shadow-sm",
                 plan.accentClass,
                 plan.highlighted && "bg-linear-to-b from-primary/5 via-card to-card"
               )}
@@ -98,7 +98,7 @@ export async function SaasPlansSection({ className }: { className?: string }) {
               <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <VitalisIcon name={plan.iconName} size="md" />
+                    <VitalisIcon name={plan.iconName} size="md" interactive active={plan.highlighted} />
                     <Badge
                       variant={plan.highlighted ? "default" : "secondary"}
                       className={cn(

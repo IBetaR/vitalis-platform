@@ -50,8 +50,8 @@ export async function HeroSection({
       )}
     >
       <Badge
-        variant="secondary"
-        className="h-auto gap-2 whitespace-normal border-primary/30 bg-primary/10 px-3.5 py-1.5 text-center text-xs font-medium text-primary sm:whitespace-nowrap sm:text-sm"
+        variant="clinical"
+        className="h-auto gap-2 whitespace-normal px-3.5 py-1.5 text-center text-xs font-medium shadow-2xs sm:whitespace-nowrap sm:text-sm"
       >
         <VitalisIcon name={badgeIconName} size="xs" />
         <span>{badgeLabel ?? t("badge")}</span>
@@ -70,31 +70,31 @@ export async function HeroSection({
           href={primaryCtaHref}
           className={cn(
             buttonVariants({ size: "lg" }),
-            "h-11 gap-2 bg-primary px-7 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 sm:h-12 sm:text-base"
+            "h-11 gap-2 px-7 text-sm font-semibold sm:h-12 sm:text-base"
           )}
         >
           <span>{primaryCtaLabel ?? t("ctaPrimary")}</span>
-          <ArrowRight className="size-4" aria-hidden />
+          <ArrowRight className="size-4 transition-transform group-hover/button:translate-x-0.5" aria-hidden />
         </Link>
 
         <Link
           href={secondaryCtaHref}
           className={cn(
             buttonVariants({ size: "lg", variant: "outline" }),
-            "h-11 bg-background/80 px-7 text-sm font-medium backdrop-blur-xs sm:h-12 sm:text-base"
+            "h-11 bg-background/85 px-7 text-sm font-medium backdrop-blur-xs sm:h-12 sm:text-base"
           )}
         >
           {secondaryCtaLabel ?? t("ctaSecondary")}
         </Link>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 border-t border-border/60 pt-5 text-xs text-muted-foreground sm:text-sm">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 border-t border-border/60 pt-5 text-xs text-muted-foreground sm:text-sm">
         {TRUST_ITEMS.map((item) => (
           <span
             key={item.key}
-            className="inline-flex items-center gap-2 font-medium text-foreground/80"
+            className="group inline-flex items-center gap-2 rounded-lg px-2 py-1 font-medium text-foreground/85 transition-colors hover:bg-accent/50"
           >
-            <VitalisIcon name={item.iconName} size="sm" />
+            <VitalisIcon name={item.iconName} size="sm" interactive />
             <span>{t(`trust.${item.key}`)}</span>
           </span>
         ))}
