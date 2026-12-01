@@ -612,7 +612,7 @@ describe("Critical Platform Edge Cases: Admin, Deletion, Licenses, Audit, Billin
         price: 50,
         currency: "USD",
         isPaid: false,
-        scheduledAt: "2026-12-01T14:00:00.000Z",
+        scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       })
 
       expect(res.success).toBe(false)
