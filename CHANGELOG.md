@@ -2,6 +2,12 @@
 
 All notable changes to **Vitalis Platform** follow [SemVer 2.0.0](https://semver.org/) and [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [v0.1.0-beta.3] - 2026-12-01
+
+### Features
+- feat(dental,ui): achieve ISO/Android dental suite parity, global design tokens, and viewport-fitted landing (`c4a82d9`)
+- feat(docs): add comprehensive release runbook for versioning and CI/CD processes (`2a39127`)
+
 ## [v0.1.0-beta.2] - 2026-11-30
 
 ### Features
