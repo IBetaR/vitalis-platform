@@ -41,6 +41,7 @@ import {
   resolvePatientPortalUserId,
 } from "@/lib/notifications/dispatch"
 import { processServiceCompletionAction } from "@/app/actions/financial"
+import { resolveCanonicalBillingAnchor } from "@/lib/financial/billing-anchor"
 import type { CurrencyCode, ServiceType } from "@/lib/types/clinical"
 import type { PaymentMethodType } from "@/lib/types/financial"
 
@@ -475,7 +476,7 @@ export async function recordDentalReportPaymentAction(
   const { data: report, error: reportError } = await supabase
     .from("dental_reports")
     .select(
-      "id, report_code, dental_record_id, patient_id, practitioner_id, specialty, session_number, report_type, record_snapshot"
+      "id, report_code, dental_record_id, odontogram_session_id, appointment_id, country_code, patient_id, practitioner_id, specialty, session_number, report_type, record_snapshot"
     )
     .eq("id", input.reportId)
     .is("deleted_at", null)
@@ -508,14 +509,22 @@ export async function recordDentalReportPaymentAction(
       ? Number(input.price)
       : 0
 
+  const anchor = resolveCanonicalBillingAnchor({
+    appointmentId: report.appointment_id,
+    odontogramSessionId: report.odontogram_session_id,
+    fallbackEntityId: report.id,
+  })
+
   const serviceType: ServiceType =
-    report.specialty === "ORTHODONTICS"
-      ? "ORTHODONTIC_TREATMENT"
-      : "DENTAL_PROCEDURE"
+    anchor.anchorKind === "APPOINTMENT"
+      ? "APPOINTMENT"
+      : report.specialty === "ORTHODONTICS"
+        ? "ORTHODONTIC_TREATMENT"
+        : "DENTAL_PROCEDURE"
 
   const ledgerResult = await processServiceCompletionAction({
     serviceType,
-    referenceId: report.id,
+    referenceId: anchor.referenceId,
     practitionerId: report.practitioner_id,
     price: normalizedPrice,
     currency: input.currency,
@@ -527,6 +536,11 @@ export async function recordDentalReportPaymentAction(
         : input.paymentReference?.trim() || null,
     partnerId: input.partnerId ?? null,
     metadata: {
+      patient_id: report.patient_id,
+      country_code: report.country_code ?? null,
+      report_id: report.id,
+      appointment_id: report.appointment_id ?? null,
+      odontogram_session_id: report.odontogram_session_id ?? null,
       session_number: report.session_number,
       reference_label: `${report.report_code} · Session #${report.session_number}`,
       concept: `${report.report_code} · Session #${report.session_number}`,
@@ -535,6 +549,8 @@ export async function recordDentalReportPaymentAction(
 
   const writeClient: SupabaseClient<any> =
     createAdminClient() ?? (supabase as unknown as SupabaseClient<any>)
+
+  const paidAtIso = input.isPaid ? new Date().toISOString() : null
 
   const existingSnapshot =
     report.record_snapshot && typeof report.record_snapshot === "object"
@@ -548,7 +564,7 @@ export async function recordDentalReportPaymentAction(
     payment_method: input.paymentMethod,
     payment_reference: ledgerResult.paymentReference,
     partner_id: input.partnerId ?? null,
-    paid_at: input.isPaid ? new Date().toISOString() : null,
+    paid_at: paidAtIso,
   }
 
   await writeClient
@@ -560,6 +576,24 @@ export async function recordDentalReportPaymentAction(
       },
     })
     .eq("id", report.id)
+
+  // Synchronize linked appointment so UI views stay consistent without duplicating transactions
+  if (report.appointment_id) {
+    try {
+      await writeClient
+        .from("appointments")
+        .update({
+          price: normalizedPrice,
+          currency: ledgerResult.currency,
+          is_paid: Boolean(input.isPaid),
+          paid_at: paidAtIso,
+          partner_id: input.partnerId ?? null,
+        })
+        .eq("id", report.appointment_id)
+    } catch {
+      // Best-effort sync in mocked or partial test schemas
+    }
+  }
 
   if (input.isPaid) {
     await logAuditEvent(

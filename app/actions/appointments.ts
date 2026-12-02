@@ -226,11 +226,17 @@ async function syncAppointmentFinancialTransaction(
 
   const { data: existingTx } = await supabase
     .from("financial_transactions")
-    .select("id")
+    .select("id, payment_method, payment_reference, paid_at")
     .eq("reference_id", appointmentId)
     .maybeSingle()
 
   if (existingTx) {
+    const preservedMethod = partnerId
+      ? "CORPORATE_AGREEMENT"
+      : existingTx.payment_method === "CORPORATE_AGREEMENT"
+        ? null
+        : (existingTx.payment_method ?? null)
+
     await supabase
       .from("financial_transactions")
       .update({
@@ -238,10 +244,16 @@ async function syncAppointmentFinancialTransaction(
         currency,
         status: txStatus,
         payment_status: paymentStatus,
-        paid_at: effectiveIsPaid ? (paidAt ?? new Date().toISOString()) : null,
+        paid_at: effectiveIsPaid
+          ? (paidAt ?? existingTx.paid_at ?? new Date().toISOString())
+          : null,
         is_corporate_billing: Boolean(partnerId),
         billed_to_partner_id: partnerId,
-        payment_method: partnerId ? "CORPORATE_AGREEMENT" : null,
+        payment_method: preservedMethod,
+        payment_reference:
+          preservedMethod === "CASH"
+            ? null
+            : (existingTx.payment_reference ?? null),
       })
       .eq("id", existingTx.id)
     return

@@ -17,7 +17,12 @@ export interface PersistedTransactionMetadata {
   practitioner_name?: string | null
   partner_name?: string | null
   reference_label?: string | null
+  patient_id?: string | null
   patient_name?: string | null
+  country_code?: string | null
+  report_id?: string | null
+  appointment_id?: string | null
+  odontogram_session_id?: string | null
   session_number?: number | null
   concept?: string | null
   invoice_id?: string | null

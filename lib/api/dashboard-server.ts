@@ -69,6 +69,7 @@ interface RawPsychologyReportRow {
   primary_diagnosis?: string | null
   general_conclusion?: string | null
   appointment_id?: string | null
+  record_snapshot?: unknown
 }
 
 interface RawDentalRecordSummaryRow {
@@ -234,7 +235,7 @@ export async function getDashboardData(
       ? supabase
           .from("psychology_reports")
           .select(
-            "id, patient_id, session_number, report_type, report_date, created_at, status, primary_diagnosis, general_conclusion, appointment_id, patients(full_name)"
+            "id, patient_id, session_number, report_type, report_date, created_at, status, primary_diagnosis, general_conclusion, appointment_id, record_snapshot, patients(full_name)"
           )
           .is("deleted_at", null)
           .order("report_date", { ascending: false })
@@ -374,17 +375,50 @@ export async function getDashboardData(
   }))
 
   const primaryCurrency: CurrencyCode = "USD"
-  const usdBucket = currencyMap.get(primaryCurrency) ?? balancesByCurrency[0]
+  const usdParityBuckets = balancesByCurrency.filter(
+    (b) => b.currency === "USD" || b.currency === "USDT" || b.currency === "USDC"
+  )
+
+  const consolidatedUsdBalance = usdParityBuckets.reduce(
+    (sum, b) => sum + b.balance_amount,
+    0
+  )
+  const consolidatedUsdPaidIncome = usdParityBuckets.reduce(
+    (sum, b) => sum + b.monthly_paid_income,
+    0
+  )
+  const consolidatedUsdPending = usdParityBuckets.reduce(
+    (sum, b) => sum + b.monthly_pending_amount,
+    0
+  )
+
+  const fallbackBucket = balancesByCurrency[0]
+  const hasUsdParity = usdParityBuckets.length > 0
 
   const financialSummary = {
-    total_balance: Number((usdBucket?.balance_amount ?? 0).toFixed(2)),
-    monthly_income: Number((usdBucket?.monthly_paid_income ?? 0).toFixed(2)),
+    total_balance: Number(
+      (hasUsdParity
+        ? consolidatedUsdBalance
+        : (fallbackBucket?.balance_amount ?? 0)
+      ).toFixed(2)
+    ),
+    monthly_income: Number(
+      (hasUsdParity
+        ? consolidatedUsdPaidIncome
+        : (fallbackBucket?.monthly_paid_income ?? 0)
+      ).toFixed(2)
+    ),
     monthly_expenses: 0,
     pending_receivables: Number(
-      (usdBucket?.monthly_pending_amount ?? 0).toFixed(2)
+      (hasUsdParity
+        ? consolidatedUsdPending
+        : (fallbackBucket?.monthly_pending_amount ?? 0)
+      ).toFixed(2)
     ),
-    currency:
-      (usdBucket?.currency as CurrencyCode | undefined) || primaryCurrency,
+    currency: hasUsdParity
+      ? primaryCurrency
+      : ((fallbackBucket?.currency as CurrencyCode | undefined) ||
+          primaryCurrency),
     balances_by_currency: balancesByCurrency,
   }
 
@@ -466,6 +500,20 @@ export async function getDashboardData(
         ? decryptNullableClinicalData(rep.general_conclusion)
         : null
 
+      const snapshotObj =
+        rep.record_snapshot &&
+        typeof rep.record_snapshot === "object" &&
+        !Array.isArray(rep.record_snapshot)
+          ? (rep.record_snapshot as Record<string, unknown>)
+          : {}
+      const billingObj =
+        snapshotObj.billing &&
+        typeof snapshotObj.billing === "object" &&
+        !Array.isArray(snapshotObj.billing)
+          ? (snapshotObj.billing as Record<string, unknown>)
+          : {}
+      const numericPrice = Number(billingObj.price)
+
       return {
         id: rep.id,
         patient_id: rep.patient_id,
@@ -478,10 +526,16 @@ export async function getDashboardData(
         date: rep.report_date || rep.created_at || new Date().toISOString(),
         diagnosis: decryptedDiag || decryptedConclusion || undefined,
         diagnosis_summary: decryptedConclusion || decryptedDiag || undefined,
-        price: 0,
-        currency: "USD",
-        is_paid: false,
-        partner_id: null,
+        price: Number.isFinite(numericPrice) ? numericPrice : 0,
+        currency:
+          typeof billingObj.currency === "string"
+            ? (billingObj.currency as CurrencyCode)
+            : "USD",
+        is_paid: Boolean(billingObj.is_paid),
+        partner_id:
+          typeof billingObj.partner_id === "string"
+            ? billingObj.partner_id
+            : null,
         appointment_id: rep.appointment_id ?? null,
       }
     })

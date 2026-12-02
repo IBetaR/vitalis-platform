@@ -27,11 +27,17 @@ import {
   hasExecutiveClinicalAccess,
 } from "@/lib/auth/permissions"
 import {
+  buildPennyReconciledInvoiceLines,
   calculateInvoiceAmounts,
   normalizeCountryCode,
   resolveInvoiceCountryCode,
   type PartyAddressInfo,
 } from "@/lib/financial/tax-compliance"
+import {
+  auditLedgerBalancesAgainstTransactions,
+  validatePartnerBatchCurrencies,
+  type CurrencyLedgerAuditRow,
+} from "@/lib/financial/billing-anchor"
 import type { CurrencyCode, ServiceType } from "@/lib/types/clinical"
 import type { PaymentMethodType } from "@/lib/types/financial"
 import type {
@@ -642,7 +648,24 @@ export async function generateTransactionInvoiceAction(
     tx.invoice_id as string | null
   )
 
-  if (existingInvoice) {
+  const txMeta = (tx.metadata ?? {}) as PersistedTransactionMetadata
+  const hasExplicitOverrides =
+    input.taxRateOverride !== undefined ||
+    input.pricesIncludeTax !== undefined ||
+    Boolean(input.concept?.trim()) ||
+    Boolean(input.lineItems && input.lineItems.length > 0)
+
+  const isTriggerStubInvoice =
+    Boolean(existingInvoice) &&
+    (!existingInvoice?.compliance_snapshot ||
+      Object.keys(existingInvoice.compliance_snapshot).length === 0)
+
+  const needsInvoiceEnrichment =
+    Boolean(existingInvoice) &&
+    (!existingInvoice?.patient_id ||
+      (isTriggerStubInvoice && hasExplicitOverrides))
+
+  if (existingInvoice && !needsInvoiceEnrichment) {
     if (tx.invoice_id !== existingInvoice.id) {
       await writeClient
         .from("financial_transactions")
@@ -675,7 +698,15 @@ export async function generateTransactionInvoiceAction(
 
   let recordRow: Record<string, unknown> | null = null
   let appointmentRow: Record<string, unknown> | null = null
-  let patientId: string | null = null
+  let explicitCountryCode: string | null =
+    typeof txMeta.country_code === "string" && txMeta.country_code.trim()
+      ? txMeta.country_code.trim()
+      : null
+  let originFallbackConcept: string | null = null
+  let patientId: string | null =
+    typeof txMeta.patient_id === "string" && txMeta.patient_id.trim()
+      ? txMeta.patient_id.trim()
+      : null
 
   if (tx.reference_id) {
     if (tx.service_type === "APPOINTMENT") {
@@ -685,15 +716,90 @@ export async function generateTransactionInvoiceAction(
         .eq("id", tx.reference_id)
         .maybeSingle()
       appointmentRow = (appt as Record<string, unknown> | null) ?? null
-      patientId = (appt?.patient_id as string | undefined) ?? null
+      patientId = patientId ?? ((appt?.patient_id as string | undefined) ?? null)
     } else {
       const { data: rec } = await writeClient
         .from("clinical_records")
         .select("*")
         .eq("id", tx.reference_id)
         .maybeSingle()
-      recordRow = (rec as Record<string, unknown> | null) ?? null
-      patientId = (rec?.patient_id as string | undefined) ?? null
+      if (rec) {
+        recordRow = rec as Record<string, unknown>
+        patientId =
+          patientId ?? ((rec.patient_id as string | undefined) ?? null)
+      }
+    }
+
+    // Resolve across Dental Sessions, Dental Reports, Psychology Reports & Quote Items when reference_id is not in clinical_records
+    if (!patientId || !explicitCountryCode) {
+      if (
+        tx.service_type === "DENTAL_PROCEDURE" ||
+        tx.service_type === "ORTHODONTIC_TREATMENT"
+      ) {
+        const [{ data: odoSess }, { data: dentRep }, { data: quoteItem }] =
+          await Promise.all([
+            writeClient
+              .from("odontogram_sessions")
+              .select("id, patient_id, session_number, session_notes")
+              .eq("id", tx.reference_id)
+              .maybeSingle(),
+            writeClient
+              .from("dental_reports")
+              .select("id, patient_id, country_code, report_code, session_number")
+              .eq("id", tx.reference_id)
+              .maybeSingle(),
+            writeClient
+              .from("dental_treatment_quote_items")
+              .select(
+                "id, procedure_code, description, dental_treatment_quotes(patient_id)"
+              )
+              .eq("id", tx.reference_id)
+              .maybeSingle(),
+          ])
+
+        if (odoSess) {
+          patientId = patientId ?? (odoSess.patient_id as string | null)
+          originFallbackConcept =
+            originFallbackConcept ??
+            ((typeof odoSess.session_notes === "string" &&
+              odoSess.session_notes.trim()) ||
+              `Odontogram Session #${odoSess.session_number ?? 1}`)
+        }
+        if (dentRep) {
+          patientId = patientId ?? (dentRep.patient_id as string | null)
+          explicitCountryCode =
+            explicitCountryCode ?? (dentRep.country_code as string | null)
+          originFallbackConcept =
+            originFallbackConcept ??
+            `${dentRep.report_code ?? "Dental Report"} · Session #${dentRep.session_number ?? 1}`
+        }
+        if (quoteItem) {
+          const parentQuote = Array.isArray(quoteItem.dental_treatment_quotes)
+            ? quoteItem.dental_treatment_quotes[0]
+            : quoteItem.dental_treatment_quotes
+          patientId =
+            patientId ??
+            ((parentQuote as { patient_id?: string } | null)?.patient_id ?? null)
+          originFallbackConcept =
+            originFallbackConcept ??
+            `${quoteItem.procedure_code ?? ""} ${quoteItem.description ?? ""}`.trim()
+        }
+      } else {
+        const { data: psychRep } = await writeClient
+          .from("psychology_reports")
+          .select("id, patient_id, country_code, report_code, session_number")
+          .eq("id", tx.reference_id)
+          .maybeSingle()
+
+        if (psychRep) {
+          patientId = patientId ?? (psychRep.patient_id as string | null)
+          explicitCountryCode =
+            explicitCountryCode ?? (psychRep.country_code as string | null)
+          originFallbackConcept =
+            originFallbackConcept ??
+            `${psychRep.report_code ?? "Psychology Report"} · Session #${psychRep.session_number ?? 1}`
+        }
+      }
     }
   }
 
@@ -706,8 +812,6 @@ export async function generateTransactionInvoiceAction(
       .maybeSingle()
     patientRow = (ptRow as Record<string, unknown> | null) ?? null
   }
-
-  const txMeta = (tx.metadata ?? {}) as PersistedTransactionMetadata
 
   const practitionerAddressLine =
     (practitionerRow?.address as string | undefined) ??
@@ -827,15 +931,23 @@ export async function generateTransactionInvoiceAction(
     : null
 
   const countryCode = resolveInvoiceCountryCode({
+    explicitCountryCode,
     partnerAddress,
     patientAddress,
     practitionerAddress,
     fallbackCountry: "AR",
   })
 
+  const rawPractitionerRegime =
+    (practitionerRow?.tax_regime as string | undefined) ?? null
+  const rawPractitionerCondition =
+    (practitionerRow?.tax_condition as string | undefined) ?? null
+
   const taxCalc = calculateInvoiceAmounts({
     amount: Number(tx.amount) || 0,
     countryCode,
+    taxRegime: rawPractitionerRegime,
+    taxCondition: rawPractitionerCondition,
     customTaxRate: input.taxRateOverride,
     pricesIncludeTax: Boolean(input.pricesIncludeTax),
   })
@@ -844,12 +956,15 @@ export async function generateTransactionInvoiceAction(
     CLINICAL_REPORT: "Clinical report and evaluation service",
     THERAPIES: "Specialized therapy session",
     APPOINTMENT: "Medical / clinical consultation",
+    DENTAL_PROCEDURE: "Dental clinical procedure",
+    ORTHODONTIC_TREATMENT: "Orthodontic clinical session",
   }
 
   const resolvedConcept =
     input.concept?.trim() ||
     txMeta.concept?.trim() ||
     txMeta.reference_label?.trim() ||
+    originFallbackConcept ||
     (typeof recordRow?.chief_complaint === "string" &&
       recordRow.chief_complaint.trim()) ||
     (typeof appointmentRow?.reason === "string" &&
@@ -857,41 +972,15 @@ export async function generateTransactionInvoiceAction(
     serviceFallbackMap[String(tx.service_type)] ||
     String(tx.service_type)
 
-  const rawItems =
-    input.lineItems && input.lineItems.length > 0
-      ? input.lineItems
-      : [
-          {
-            description: resolvedConcept,
-            quantity: 1,
-            unitSubtotal: taxCalc.subtotalAmount,
-          },
-        ]
-
-  const computedLineItems: InvoiceLineItemRecord[] = rawItems.map((item) => {
-    const qty =
-      Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0
-        ? Number(item.quantity)
-        : 1
-    const rawSub =
-      typeof item.unitSubtotal === "number" &&
-      Number.isFinite(item.unitSubtotal)
-        ? item.unitSubtotal
-        : taxCalc.subtotalAmount / rawItems.length
-
-    const lineSubtotal = Number((rawSub * qty).toFixed(2))
-    const lineTax = Number((lineSubtotal * (taxCalc.taxRate / 100)).toFixed(2))
-    const lineTotal = Number((lineSubtotal + lineTax).toFixed(2))
-
-    return {
-      description: item.description.trim() || resolvedConcept,
-      quantity: qty,
-      unit_subtotal: Number(rawSub.toFixed(2)),
-      tax_rate: taxCalc.taxRate,
-      tax_amount: lineTax,
-      line_total: lineTotal,
-    }
-  })
+  const computedLineItems: InvoiceLineItemRecord[] =
+    buildPennyReconciledInvoiceLines({
+      rawItems: input.lineItems,
+      fallbackDescription: resolvedConcept,
+      subtotalAmount: taxCalc.subtotalAmount,
+      taxRate: taxCalc.taxRate,
+      taxAmount: taxCalc.taxAmount,
+      totalAmount: taxCalc.totalAmount,
+    })
 
   const recipientInfo: PartyAddressInfo = partnerAddress ??
     patientAddress ?? {
@@ -900,12 +989,14 @@ export async function generateTransactionInvoiceAction(
     }
 
   const now = new Date()
-  const invoiceNumber = `INV-${taxCalc.countryCode}-${now.getFullYear()}${String(
-    now.getMonth() + 1
-  ).padStart(
-    2,
-    "0"
-  )}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`
+  const invoiceNumber =
+    existingInvoice?.invoice_number ??
+    `INV-${taxCalc.countryCode}-${now.getFullYear()}${String(
+      now.getMonth() + 1
+    ).padStart(
+      2,
+      "0"
+    )}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`
 
   const complianceSnapshot = {
     issued_by_user_id: userId,
@@ -926,6 +1017,7 @@ export async function generateTransactionInvoiceAction(
     },
     tax: {
       country_code: taxCalc.countryCode,
+      tax_regime: taxCalc.taxRegime,
       tax_name: taxCalc.taxName,
       tax_rate: taxCalc.taxRate,
       subtotal_amount: taxCalc.subtotalAmount,
@@ -936,6 +1028,53 @@ export async function generateTransactionInvoiceAction(
     },
     legal_notice: taxCalc.legalNotice,
     generated_at: now.toISOString(),
+  }
+
+  // Enrich an incomplete DB-trigger stub invoice in place if needed
+  if (existingInvoice && needsInvoiceEnrichment) {
+    const { data: enrichedInvoice, error: enrichErr } = await writeClient
+      .from("invoices")
+      .update({
+        patient_id: existingInvoice.patient_id ?? patientId,
+        partner_id:
+          existingInvoice.partner_id ?? tx.billed_to_partner_id ?? null,
+        concept: resolvedConcept,
+        line_items: computedLineItems,
+        country_code: taxCalc.countryCode,
+        tax_regime: taxCalc.taxRegime,
+        tax_name: taxCalc.taxName,
+        tax_rate: taxCalc.taxRate,
+        subtotal_amount: taxCalc.subtotalAmount,
+        tax_amount: taxCalc.taxAmount,
+        total_amount: taxCalc.totalAmount,
+        currency: tx.currency,
+        issuer_tax_id: practitionerAddress.taxId ?? null,
+        recipient_tax_id: recipientInfo.taxId ?? null,
+        regulatory_authority: taxCalc.regulatoryAuthority,
+        compliance_snapshot: complianceSnapshot,
+        due_date: input.dueDate ?? existingInvoice.due_date ?? null,
+      })
+      .eq("id", existingInvoice.id)
+      .select("*")
+      .single()
+
+    const finalInvoice =
+      !enrichErr && enrichedInvoice
+        ? (enrichedInvoice as GeneratedInvoiceRecord)
+        : existingInvoice
+
+    if (tx.invoice_id !== finalInvoice.id) {
+      await writeClient
+        .from("financial_transactions")
+        .update({ invoice_id: finalInvoice.id })
+        .eq("id", tx.id)
+    }
+
+    return {
+      success: true,
+      reused: true,
+      invoice: finalInvoice,
+    }
   }
 
   const { data: createdInvoice, error: insertError } = await writeClient
@@ -951,8 +1090,7 @@ export async function generateTransactionInvoiceAction(
       concept: resolvedConcept,
       line_items: computedLineItems,
       country_code: taxCalc.countryCode,
-      tax_regime:
-        (practitionerRow?.tax_regime as string | undefined) ?? "GENERAL",
+      tax_regime: taxCalc.taxRegime,
       tax_name: taxCalc.taxName,
       tax_rate: taxCalc.taxRate,
       subtotal_amount: taxCalc.subtotalAmount,
@@ -1105,6 +1243,28 @@ export async function generatePartnerInvoiceAction(
     targetRecordId: partnerId,
   })
   const supabase = await createClient()
+
+  // Pre-flight currency homogeneity check on unbilled partner transactions
+  const { data: unbilledPartnerTxs } = await writeClient
+    .from("financial_transactions")
+    .select("id, currency, amount")
+    .eq("billed_to_partner_id", partnerId)
+    .is("invoice_id", null)
+    .neq("status", "CANCELLED")
+    .limit(500)
+
+  if (unbilledPartnerTxs && unbilledPartnerTxs.length > 0) {
+    const currencyCheck = validatePartnerBatchCurrencies(
+      unbilledPartnerTxs as Array<{
+        id: string
+        currency?: string | null
+        amount?: number
+      }>
+    )
+    if (!currencyCheck.valid) {
+      throw new Error(currencyCheck.error)
+    }
+  }
 
   const { data: invoiceNumber, error: rpcError } = await supabase.rpc(
     "generate_partner_invoice_atomic",
@@ -1269,4 +1429,116 @@ export async function handleBinanceWebhookVerificationAction({
   )
 
   return { reconciled: true }
+}
+
+/**
+ * Audits `financial_ledgers` balances against authoritative settled `financial_transactions`
+ * per `(owner_id, currency)` and optionally repairs any balance drift.
+ */
+export async function auditAndReconcileLedgersAction(options?: {
+  targetPractitionerId?: string
+  applyFix?: boolean
+}): Promise<{
+  rows: CurrencyLedgerAuditRow[]
+  hasAnyDrift: boolean
+  repairedCount: number
+  usdParityConsolidatedBalance: number
+  usdParityPaidIncome: number
+  usdParityPendingReceivables: number
+}> {
+  const { userId, isPrivileged, writeClient, ipAddress } =
+    await authorizeLedgerWrite({
+      targetPractitionerId: options?.targetPractitionerId ?? null,
+      requirePrivilegedRole: Boolean(
+        options?.targetPractitionerId && options.targetPractitionerId !== "SELF"
+      ),
+    })
+  const supabase = await createClient()
+
+  const effectivePractitionerId =
+    options?.targetPractitionerId === "ALL" && isPrivileged
+      ? null
+      : options?.targetPractitionerId &&
+          options.targetPractitionerId !== "SELF" &&
+          isPrivileged
+        ? options.targetPractitionerId
+        : userId
+
+  let ledgersQuery = writeClient
+    .from("financial_ledgers")
+    .select("owner_id, currency, balance_amount")
+
+  let txQuery = writeClient
+    .from("financial_transactions")
+    .select("id, practitioner_id, amount, currency, status, payment_status")
+
+  if (effectivePractitionerId) {
+    ledgersQuery = ledgersQuery.eq("owner_id", effectivePractitionerId)
+    txQuery = txQuery.eq("practitioner_id", effectivePractitionerId)
+  }
+
+  const [{ data: ledgers }, { data: transactions }] = await Promise.all([
+    ledgersQuery,
+    txQuery,
+  ])
+
+  const auditResult = auditLedgerBalancesAgainstTransactions({
+    ledgers: (ledgers ?? []) as Array<{
+      owner_id: string
+      currency: string
+      balance_amount: number | string | null
+    }>,
+    transactions: (transactions ?? []) as Array<{
+      id: string
+      practitioner_id: string
+      amount: number | string | null
+      currency: string | null
+      status: string | null
+      payment_status: string | null
+    }>,
+  })
+
+  let repairedCount = 0
+  if (options?.applyFix && auditResult.hasAnyDrift) {
+    for (const row of auditResult.rows) {
+      if (row.isBalanced) continue
+      const { error } = await writeClient.from("financial_ledgers").upsert(
+        {
+          owner_id: row.ownerId,
+          currency: row.currency,
+          balance_amount: row.expectedTransactionsBalance,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "owner_id,currency" }
+      )
+      if (!error) {
+        repairedCount += 1
+      }
+    }
+
+    await logAuditEvent(
+      supabase,
+      {
+        actionType: AUDIT_ACTIONS.SETTLE_PAYMENT,
+        targetTable: "financial_ledgers",
+        targetRecordId: effectivePractitionerId,
+        ipAddress,
+        metadata: {
+          event: "RECONCILE_FINANCIAL_LEDGERS",
+          repairedCount,
+          scopedPractitionerId: effectivePractitionerId,
+        },
+      },
+      ipAddress
+    )
+  }
+
+  return {
+    rows: auditResult.rows,
+    hasAnyDrift: auditResult.hasAnyDrift,
+    repairedCount,
+    usdParityConsolidatedBalance: auditResult.usdParityConsolidatedBalance,
+    usdParityPaidIncome: auditResult.usdParityPaidIncome,
+    usdParityPendingReceivables: auditResult.usdParityPendingReceivables,
+  }
 }

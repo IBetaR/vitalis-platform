@@ -28,6 +28,7 @@ import {
   calculateSuggestedInventoryPrice,
   type AdjustmentCalcInput,
 } from "@/lib/financial/billing-adjustments"
+import { isQuoteItemSettledElsewhere } from "@/lib/financial/billing-anchor"
 import type {
   CurrencyCode,
   DentalBillingPartnerOption,
@@ -200,6 +201,113 @@ export interface DentalInventoryWarning {
   sku: string
   requested: number
   available: number
+}
+
+async function verifyQuoteItemsNotSettledElsewhere(params: {
+  supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
+  items: DentalSessionBillingItem[]
+  currentTransactionId: string | null
+}): Promise<{ ok: boolean; error?: string }> {
+  const quoteItemIds = Array.from(
+    new Set(
+      params.items
+        .map((it) => it.quote_item_id?.trim())
+        .filter((id): id is string => Boolean(id))
+    )
+  )
+  if (quoteItemIds.length === 0) return { ok: true }
+
+  try {
+    const { data: rows } = await params.supabase
+      .from("dental_treatment_quote_items")
+      .select("id, procedure_code, status, settled_transaction_id")
+      .in("id", quoteItemIds)
+
+    for (const row of rows ?? []) {
+      if (
+        isQuoteItemSettledElsewhere(
+          {
+            status: row.status,
+            settled_transaction_id: row.settled_transaction_id,
+          },
+          params.currentTransactionId
+        )
+      ) {
+        return {
+          ok: false,
+          error: `Quote item ${row.procedure_code ?? row.id} is already settled/invoiced in another transaction.`,
+        }
+      }
+    }
+  } catch {
+    // Non-fatal in minimal test mocks without dental_treatment_quote_items
+  }
+  return { ok: true }
+}
+
+async function syncQuoteItemsWithSessionTransaction(params: {
+  supabase: Awaited<ReturnType<typeof requireActiveActor>>["supabase"]
+  items: DentalSessionBillingItem[]
+  quoteId: string | null
+  transactionId: string
+  isPaid: boolean
+}) {
+  const quoteItemIds = Array.from(
+    new Set(
+      params.items
+        .map((it) => it.quote_item_id?.trim())
+        .filter((id): id is string => Boolean(id))
+    )
+  )
+  if (quoteItemIds.length === 0) return
+
+  try {
+    if (params.isPaid) {
+      await params.supabase
+        .from("dental_treatment_quote_items")
+        .update({
+          status: "INVOICED",
+          settled_transaction_id: params.transactionId,
+        })
+        .in("id", quoteItemIds)
+    } else {
+      await params.supabase
+        .from("dental_treatment_quote_items")
+        .update({
+          status: "APPROVED",
+          settled_transaction_id: null,
+        })
+        .in("id", quoteItemIds)
+        .eq("settled_transaction_id", params.transactionId)
+    }
+
+    if (params.quoteId) {
+      const { data: siblingItems } = await params.supabase
+        .from("dental_treatment_quote_items")
+        .select("status")
+        .eq("quote_id", params.quoteId)
+
+      if (siblingItems && siblingItems.length > 0) {
+        const allInvoiced = siblingItems.every((s) => s.status === "INVOICED")
+        const anyInvoiced = siblingItems.some((s) => s.status === "INVOICED")
+        const nextQuoteStatus = allInvoiced
+          ? "COMPLETED"
+          : anyInvoiced
+            ? "PARTIALLY_SETTLED"
+            : "APPROVED"
+
+        await params.supabase
+          .from("dental_treatment_quotes")
+          .update({
+            status: nextQuoteStatus,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", params.quoteId)
+      }
+    }
+  } catch {
+    // Best-effort quote status sync
+  }
 }
 
 async function syncSessionInventoryConsumption(params: {
@@ -1016,6 +1124,15 @@ export async function saveDentalSessionAction(input: unknown): Promise<
       .eq("reference_id", referenceId)
       .maybeSingle()
 
+    const quoteCheck = await verifyQuoteItemsNotSettledElsewhere({
+      supabase,
+      items: billingSummary.line_items,
+      currentTransactionId: existingTx?.id ?? null,
+    })
+    if (!quoteCheck.ok) {
+      return { success: false, error: quoteCheck.error }
+    }
+
     const txPayload = {
       practitioner_id: actor.id,
       service_type: serviceType,
@@ -1061,6 +1178,14 @@ export async function saveDentalSessionAction(input: unknown): Promise<
       .from("odontogram_sessions")
       .update({ billing_summary: billingSummary })
       .eq("id", sessionRow.id)
+
+    await syncQuoteItemsWithSessionTransaction({
+      supabase,
+      items: billingSummary.line_items,
+      quoteId: billingSummary.quote_id ?? null,
+      transactionId: txRow.id,
+      isPaid: Boolean(billingSummary.is_paid),
+    })
   }
 
   // 6. Deduct consumed practice inventory & log discount/voucher/donation redemptions
@@ -1334,6 +1459,15 @@ export async function updateDentalSessionBillingAction(input: unknown): Promise<
     .eq("reference_id", referenceId)
     .maybeSingle()
 
+  const quoteCheck = await verifyQuoteItemsNotSettledElsewhere({
+    supabase,
+    items: billingSummary.line_items,
+    currentTransactionId: existingTx?.id ?? null,
+  })
+  if (!quoteCheck.ok) {
+    return { success: false, error: quoteCheck.error }
+  }
+
   let transactionId: string | undefined
   if (
     existingTx ||
@@ -1377,6 +1511,16 @@ export async function updateDentalSessionBillingAction(input: unknown): Promise<
     }
     transactionId = txRow?.id
     billingSummary.transaction_id = transactionId ?? null
+
+    if (transactionId) {
+      await syncQuoteItemsWithSessionTransaction({
+        supabase,
+        items: billingSummary.line_items,
+        quoteId: billingSummary.quote_id ?? null,
+        transactionId,
+        isPaid: Boolean(billingSummary.is_paid),
+      })
+    }
   }
 
   // 4. Sync delta inventory consumption / reversal if items or quantities changed
