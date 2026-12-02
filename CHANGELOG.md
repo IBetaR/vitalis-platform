@@ -2,6 +2,12 @@
 
 All notable changes to **Vitalis Platform** follow [SemVer 2.0.0](https://semver.org/) and [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [v0.1.0-beta.6] - 2026-12-02
+
+### Features
+- feat(financial): implement canonical billing anchor resolution and ledger reconciliation (`b0b8e45`)
+- feat: add unified reports shared module with types and report generation functions (`9461605`)
+
 ## [v0.1.0-beta.5] - 2026-12-01
 
 ### Features
