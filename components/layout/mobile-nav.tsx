@@ -14,12 +14,14 @@ import { AppSidebar } from "@/components/layout/app-sidebar"
 
 interface MobileNavProps {
   userRole?: string
+  userSpecialty?: string
   userId?: string
   isDepartmentHead?: boolean
 }
 
 export function MobileNav({
   userRole,
+  userSpecialty,
   userId,
   isDepartmentHead,
 }: MobileNavProps) {
@@ -48,6 +50,7 @@ export function MobileNav({
         <AppSidebar
           className="w-full border-r-0"
           userRole={userRole}
+          userSpecialty={userSpecialty}
           userId={userId}
           isDepartmentHead={isDepartmentHead}
           onNavigate={() => setOpen(false)}

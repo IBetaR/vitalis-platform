@@ -18,7 +18,9 @@ import { APP_BUILD_STAGE, APP_VERSION } from "@/lib/config/version"
 import {
   NAV_SECTIONS,
   canViewNavItem,
+  resolveReportsNavMeta,
   type NavItem,
+  type NavTitleKey,
 } from "@/lib/constants/navigation"
 import { cn } from "@/lib/utils"
 
@@ -26,6 +28,7 @@ interface AppSidebarProps {
   className?: string
   onNavigate?: () => void
   userRole?: string
+  userSpecialty?: string
   userId?: string
   isDepartmentHead?: boolean
 }
@@ -53,7 +56,12 @@ function filterVisibleItems(
   return items.filter((item) => canViewNavItem(item, actor))
 }
 
-function resolveNavIconName(item: NavItem, userRole?: string): VitalisIconName {
+function resolveNavPresentation(
+  item: NavItem,
+  userRole?: string,
+  userSpecialty?: string,
+  isDepartmentHead?: boolean
+): { iconName: VitalisIconName; labelKey: NavTitleKey } {
   const normalizedRole = String(userRole ?? "")
     .trim()
     .toUpperCase()
@@ -61,15 +69,19 @@ function resolveNavIconName(item: NavItem, userRole?: string): VitalisIconName {
     item.titleKey === "dashboard" &&
     (normalizedRole === "PATIENT" || normalizedRole === "CLIENT_VIEWER")
   ) {
-    return "portal"
+    return { iconName: "portal", labelKey: item.titleKey }
   }
-  return item.iconName
+  if (item.titleKey === "clinicalReports") {
+    return resolveReportsNavMeta(userRole, userSpecialty, isDepartmentHead)
+  }
+  return { iconName: item.iconName, labelKey: item.titleKey }
 }
 
 export function AppSidebar({
   className,
   onNavigate,
   userRole,
+  userSpecialty,
   userId,
   isDepartmentHead,
 }: AppSidebarProps) {
@@ -125,7 +137,12 @@ export function AppSidebar({
                       : item.href
 
                   const active = isActive(pathname, resolvedHref)
-                  const iconName = resolveNavIconName(item, userRole)
+                  const { iconName, labelKey } = resolveNavPresentation(
+                    item,
+                    userRole,
+                    userSpecialty,
+                    isDepartmentHead
+                  )
 
                   return (
                     <Link
@@ -151,7 +168,7 @@ export function AppSidebar({
                         active={active}
                       />
                       <span className="min-w-0 flex-1 truncate">
-                        {t(item.titleKey)}
+                        {t(labelKey)}
                       </span>
                       {active && (
                         <span

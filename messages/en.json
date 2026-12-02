@@ -1369,6 +1369,10 @@
     "patients": "Patients",
     "appointments": "Appointments",
     "clinicalReports": "Clinical Reports",
+    "dentalReports": "Dental Reports",
+    "psychologyReports": "Psychology Reports",
+    "patientReports": "My Reports",
+    "allSpecialtyReports": "Clinical & Specialty Reports",
     "questionnaires": "Feedback & Questionnaires",
     "invoices": "Invoices & Transactions",
     "practices": "Practices & Inventory",
@@ -2530,6 +2534,10 @@
       "rewardUnlocked": {
         "title": "New patient reward unlocked",
         "body": "You reached {tierLabel} and unlocked a {discountLabel} voucher ({voucherCode}) for your upcoming care."
+      },
+      "clinicalReportShared": {
+        "title": "New clinical report available",
+        "body": "Your specialist {practitionerName} shared report {reportCode} ({domainLabel}) in your secure portal."
       }
     }
   },
@@ -2831,6 +2839,119 @@
       "title": "Lingual / Palatal Surface",
       "desc": "Inner tooth surface facing the tongue (Lingual on mandibular teeth) or palate (Palatal on maxillary teeth).",
       "standard": "ISO 1942 / ADA"
+    }
+  },
+  "ReportsHub": {
+    "page": {
+      "patientSubtitle": "View, download, and print all finalized medical, dental, and psychological reports issued by your specialists.",
+      "specialistSubtitle": "Manage signed and draft reports in your specialty domain with full detail preview, sterile A4 print, downloads, and Zero-PHI sharing.",
+      "executiveSubtitle": "Clinic-wide multi-specialty oversight (Medical, Dental/Orthodontics & Psychology) with specialist, domain, and status filters.",
+      "backToPortal": "Back to My Portal",
+      "backToPatients": "Back to Patients",
+      "securityBadge": "AES-256 · SHA-256 Signed · Zero-PHI"
+    },
+    "tabs": {
+      "ariaLabel": "Clinical report domains",
+      "allDomains": "All Specialties",
+      "medicalDomain": "Medical / Clinical",
+      "dentalDomain": "Dental & Orthodontics",
+      "psychologyDomain": "Psychology & Mental Health"
+    },
+    "filters": {
+      "searchPatientViewPlaceholder": "Search by report code, specialist, or specialty...",
+      "searchClinicianPlaceholder": "Search by patient, ID document, specialist, or code...",
+      "specialistPlaceholder": "Specialist",
+      "allSpecialists": "All Specialists",
+      "specialtyPlaceholder": "Specialty",
+      "allSpecialties": "All Specialties",
+      "statusPlaceholder": "Status",
+      "allStatuses": "All Statuses",
+      "statusFinalized": "Finalized / Signed",
+      "statusCompleted": "Completed",
+      "statusDraft": "Draft",
+      "statusAmended": "Amended",
+      "paymentPlaceholder": "Payment",
+      "allPayments": "All Payments",
+      "paymentPaid": "Paid",
+      "paymentPending": "Pending Payment"
+    },
+    "empty": {
+      "title": "No clinical reports match the selected filters.",
+      "patientSubtitle": "Once your specialists finalize and sign a medical, dental, or psychological report, it will appear here automatically.",
+      "clinicianSubtitle": "Issue a report from the patient chart (Medical, Dental Suite, or Psychology Workspace) to view and share it here."
+    },
+    "table": {
+      "code": "Code",
+      "patient": "Patient",
+      "specialist": "Specialist",
+      "specialty": "Specialty",
+      "sessionAndType": "Session / Type",
+      "date": "Date",
+      "status": "Status",
+      "payment": "Payment",
+      "actions": "Actions"
+    },
+    "actions": {
+      "viewReport": "View",
+      "moreActionsAria": "More report actions",
+      "viewFullDetail": "View full report",
+      "printPdf": "Print / Save PDF",
+      "download": "Download",
+      "downloadHtml": "Download dossier (.html)",
+      "shareSend": "Send / Share",
+      "shareChannels": "Send (Email · WhatsApp · Telegram · Drive)",
+      "openPatientChart": "Open patient chart",
+      "close": "Close"
+    },
+    "detail": {
+      "loadingTitle": "Loading report...",
+      "decryptingSubtitle": "Verifying RBAC scope and decrypting AES-256-GCM clinical sections...",
+      "loadError": "Unable to load report details.",
+      "tabReport": "Report View",
+      "tabShareExport": "Download / Share",
+      "sessionLabel": "Session #{number}",
+      "patientCardTitle": "Patient Information",
+      "specialistCardTitle": "Signing Specialist",
+      "ageLabel": "Age",
+      "emptySections": "This report contains no additional narrative sections.",
+      "signedSealTitle": "Verified Cryptographic Integrity (SHA-256)",
+      "draftSealTitle": "Document Status: {status}"
+    },
+    "share": {
+      "zeroPhiTitle": "Zero-PHI Protection on External Channels",
+      "zeroPhiDescription": "Email, WhatsApp, and Telegram shares transmit only the report code, specialty, evaluation date, specialist name, and authenticated portal link — never plaintext diagnoses or clinical notes.",
+      "recipientEmailLabel": "Recipient email",
+      "recipientPhoneLabel": "WhatsApp phone (with country code)",
+      "channelsHeading": "Send or Save to Cloud",
+      "sendEmailTitle": "Send via Email + Notify Portal",
+      "sendEmailDesc": "Opens Zero-PHI email and notifies patient in Vitalis",
+      "sendWhatsappTitle": "Send via WhatsApp",
+      "sendWhatsappDesc": "Secure notice with report code and portal link",
+      "sendTelegramTitle": "Send via Telegram",
+      "sendTelegramDesc": "Share verified report reference via Telegram",
+      "saveDriveTitle": "Save to Google Drive",
+      "saveDriveDesc": "Exports formatted clinical dossier ready for Drive",
+      "portalDirectTitle": "Authenticated Direct Link (Vitalis Portal)",
+      "copyLink": "Copy link",
+      "notifyPortalBtn": "Notify in Portal",
+      "downloadsHeading": "Direct Local Downloads",
+      "downloadHtmlBtn": "Printable Dossier (.html)",
+      "downloadTxtBtn": "Plain Text Summary (.txt)",
+      "downloadJsonBtn": "Clinical JSON (.json)"
+    },
+    "toasts": {
+      "downloadedHtml": "Clinical report downloaded as printable HTML.",
+      "downloadedTxt": "Clinical summary downloaded as TXT.",
+      "downloadedJson": "Structured report downloaded as JSON.",
+      "portalNotified": "Zero-PHI notification sent to the patient's portal.",
+      "portalNoLinkedAccount": "Patient has no linked portal user yet; use Email, WhatsApp, or Telegram.",
+      "emailAndPortalSent": "Portal notification queued and email client opened.",
+      "whatsappOpened": "Secure WhatsApp share link opened.",
+      "telegramOpened": "Secure Telegram share link opened.",
+      "driveShared": "Report shared via device Drive / share sheet.",
+      "driveExported": "Report downloaded; upload it into the opened Google Drive tab.",
+      "linkCopied": "Secure portal link copied to clipboard.",
+      "actionError": "Could not complete the report action."
     }
   }
 }

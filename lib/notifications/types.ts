@@ -61,6 +61,7 @@ export type NotificationEventType =
   | "QUESTIONNAIRE_LOW_CSAT"
   | "QUESTIONNAIRE_RESOLVED"
   | "REWARD_UNLOCKED"
+  | "CLINICAL_REPORT_SHARED"
 
 export type SafeNotificationParams = Record<string, string | number | boolean>
 

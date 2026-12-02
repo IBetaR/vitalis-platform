@@ -30,6 +30,7 @@ export function AppHeaderClient({
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/95 px-3 backdrop-blur supports-backdrop-filter:bg-background/60 sm:gap-3 sm:px-4">
       <MobileNav
         userRole={user.role}
+        userSpecialty={user.specialty ?? undefined}
         userId={user.id}
         isDepartmentHead={Boolean(user.is_department_head)}
       />

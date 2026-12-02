@@ -29,6 +29,7 @@ export default async function DashboardLayout({
       <AppSidebar
         className="hidden lg:flex"
         userRole={fullUser.role}
+        userSpecialty={fullUser.specialty ?? undefined}
         userId={fullUser.id}
         isDepartmentHead={Boolean(fullUser.is_department_head)}
       />

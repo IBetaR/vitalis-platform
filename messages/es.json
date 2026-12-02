@@ -1369,6 +1369,10 @@
     "patients": "Pacientes",
     "appointments": "Citas",
     "clinicalReports": "Informes Clínicos",
+    "dentalReports": "Informes Odontológicos",
+    "psychologyReports": "Informes Psicológicos",
+    "patientReports": "Mis Informes",
+    "allSpecialtyReports": "Informes y Reportes",
     "questionnaires": "Encuestas y Consultas",
     "invoices": "Facturas y Transacciones",
     "practices": "Consultorios e Inventario",
@@ -2530,6 +2534,10 @@
       "rewardUnlocked": {
         "title": "Nuevo beneficio desbloqueado",
         "body": "Alcanzaste el nivel {tierLabel} y desbloqueaste un voucher de {discountLabel} ({voucherCode}) para tu próxima atención."
+      },
+      "clinicalReportShared": {
+        "title": "Nuevo informe clínico disponible",
+        "body": "Tu especialista {practitionerName} puso a disposición el informe {reportCode} ({domainLabel}) en tu portal seguro."
       }
     }
   },
@@ -2831,6 +2839,119 @@
       "title": "Cara Lingual / Palatina",
       "desc": "Superficie interna orientada hacia la lengua (Lingual en inferiores) o hacia el paladar (Palatina en superiores).",
       "standard": "ISO 1942 / ADA"
+    }
+  },
+  "ReportsHub": {
+    "page": {
+      "patientSubtitle": "Consulta, descarga e imprime todos tus informes médicos, odontológicos y psicológicos finalizados por tus especialistas.",
+      "specialistSubtitle": "Gestiona informes clínicos firmados y borradores dentro de tu especialidad, con vista detallada, impresión A4, descarga y envío Zero-PHI.",
+      "executiveSubtitle": "Supervisión institucional multiespecialidad (Medicina, Odontología/Ortodoncia y Psicología) con filtros por profesional, área y estado.",
+      "backToPortal": "Volver a Mi Portal",
+      "backToPatients": "Volver a Pacientes",
+      "securityBadge": "AES-256 · Firma SHA-256 · Zero-PHI"
+    },
+    "tabs": {
+      "ariaLabel": "Áreas de informes clínicos",
+      "allDomains": "Todas las Especialidades",
+      "medicalDomain": "Medicina / Clínico",
+      "dentalDomain": "Odontología y Ortodoncia",
+      "psychologyDomain": "Psicología y Salud Mental"
+    },
+    "filters": {
+      "searchPatientViewPlaceholder": "Buscar por código, especialista o especialidad...",
+      "searchClinicianPlaceholder": "Buscar por paciente, documento, especialista o código...",
+      "specialistPlaceholder": "Profesional",
+      "allSpecialists": "Todos los Especialistas",
+      "specialtyPlaceholder": "Especialidad",
+      "allSpecialties": "Todas las Especialidades",
+      "statusPlaceholder": "Estado",
+      "allStatuses": "Todos los Estados",
+      "statusFinalized": "Finalizado / Firmado",
+      "statusCompleted": "Completado",
+      "statusDraft": "Borrador",
+      "statusAmended": "Enmendado",
+      "paymentPlaceholder": "Pago",
+      "allPayments": "Todos los Pagos",
+      "paymentPaid": "Pagado",
+      "paymentPending": "Pago Pendiente"
+    },
+    "empty": {
+      "title": "No se encontraron informes con los filtros seleccionados.",
+      "patientSubtitle": "Cuando tus especialistas finalicen y firmen un informe médico, odontológico o psicológico, aparecerá automáticamente aquí.",
+      "clinicianSubtitle": "Emite un informe desde la ficha clínica del paciente (Medicina, Suite Odontológica o Psicología) para visualizarlo aquí."
+    },
+    "table": {
+      "code": "Código",
+      "patient": "Paciente",
+      "specialist": "Especialista",
+      "specialty": "Especialidad",
+      "sessionAndType": "Sesión / Tipo",
+      "date": "Fecha",
+      "status": "Estado",
+      "payment": "Pago",
+      "actions": "Acciones"
+    },
+    "actions": {
+      "viewReport": "Ver",
+      "moreActionsAria": "Más acciones del informe",
+      "viewFullDetail": "Ver informe completo",
+      "printPdf": "Imprimir / Guardar PDF",
+      "download": "Descargar",
+      "downloadHtml": "Descargar dossier (.html)",
+      "shareSend": "Enviar / Compartir",
+      "shareChannels": "Enviar (Email · WhatsApp · Telegram · Drive)",
+      "openPatientChart": "Ir a ficha del paciente",
+      "close": "Cerrar"
+    },
+    "detail": {
+      "loadingTitle": "Cargando informe...",
+      "decryptingSubtitle": "Verificando permisos RBAC y descifrando secciones clínicas AES-256-GCM...",
+      "loadError": "No se pudo cargar el detalle del informe.",
+      "tabReport": "Vista del Informe",
+      "tabShareExport": "Descargar / Enviar",
+      "sessionLabel": "Sesión #{number}",
+      "patientCardTitle": "Datos del Paciente",
+      "specialistCardTitle": "Profesional Firmante",
+      "ageLabel": "Edad",
+      "emptySections": "Este registro no contiene bloques narrativos adicionales.",
+      "signedSealTitle": "Integridad Criptográfica Verificada (SHA-256)",
+      "draftSealTitle": "Estado del Documento: {status}"
+    },
+    "share": {
+      "zeroPhiTitle": "Protección Zero-PHI en Canales Externos",
+      "zeroPhiDescription": "Los envíos por Email, WhatsApp y Telegram comparten únicamente el código del informe, especialidad, fecha, profesional y enlace autenticado al portal — nunca diagnósticos ni notas clínicas en texto plano.",
+      "recipientEmailLabel": "Correo del destinatario",
+      "recipientPhoneLabel": "Teléfono WhatsApp (con código de país)",
+      "channelsHeading": "Enviar o Guardar en Nube",
+      "sendEmailTitle": "Enviar por Email + Notificar Portal",
+      "sendEmailDesc": "Abre correo Zero-PHI y notifica al paciente en Vitalis",
+      "sendWhatsappTitle": "Enviar por WhatsApp",
+      "sendWhatsappDesc": "Mensaje seguro con código y acceso al portal",
+      "sendTelegramTitle": "Enviar por Telegram",
+      "sendTelegramDesc": "Compartir referencia verificada por Telegram",
+      "saveDriveTitle": "Guardar en Google Drive",
+      "saveDriveDesc": "Exporta el documento clínico listo para Drive",
+      "portalDirectTitle": "Enlace Directo Autenticado (Portal Vitalis)",
+      "copyLink": "Copiar enlace",
+      "notifyPortalBtn": "Notificar en Portal",
+      "downloadsHeading": "Descarga Local Directa",
+      "downloadHtmlBtn": "Dossier Imprimible (.html)",
+      "downloadTxtBtn": "Resumen Texto (.txt)",
+      "downloadJsonBtn": "Estructura Clínica (.json)"
+    },
+    "toasts": {
+      "downloadedHtml": "Informe clínico descargado en formato HTML imprimible.",
+      "downloadedTxt": "Resumen del informe descargado en formato TXT.",
+      "downloadedJson": "Estructura del informe descargada en formato JSON.",
+      "portalNotified": "Notificación Zero-PHI enviada al portal del paciente.",
+      "portalNoLinkedAccount": "El paciente aún no posee usuario vinculado al portal; puedes usar Email, WhatsApp o Telegram.",
+      "emailAndPortalSent": "Notificación registrada en el portal y cliente de correo abierto.",
+      "whatsappOpened": "Enlace seguro preparado para WhatsApp.",
+      "telegramOpened": "Enlace seguro preparado para Telegram.",
+      "driveShared": "Informe compartido con Google Drive / selector del dispositivo.",
+      "driveExported": "Informe descargado; súbelo directamente a la pestaña abierta de Google Drive.",
+      "linkCopied": "Enlace seguro copiado al portapapeles.",
+      "actionError": "No se pudo completar la acción sobre el informe."
     }
   }
 }

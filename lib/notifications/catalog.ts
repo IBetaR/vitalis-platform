@@ -325,6 +325,14 @@ export const NOTIFICATION_EVENT_CATALOG: Record<
     eligibleExternalChannels: ["EMAIL", "WHATSAPP", "WEB_PUSH"],
     allowedParamKeys: ["tierLabel", "voucherCode", "discountLabel"],
   },
+  CLINICAL_REPORT_SHARED: {
+    category: "MESSAGE",
+    defaultSeverity: "INFO",
+    titleKey: "events.clinicalReportShared.title",
+    bodyKey: "events.clinicalReportShared.body",
+    eligibleExternalChannels: ["EMAIL", "WHATSAPP", "WEB_PUSH"],
+    allowedParamKeys: ["reportCode", "practitionerName", "domainLabel"],
+  },
 }
 
 /**

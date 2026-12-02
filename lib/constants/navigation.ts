@@ -19,6 +19,10 @@ export type NavTitleKey =
   | "patients"
   | "appointments"
   | "clinicalReports"
+  | "dentalReports"
+  | "psychologyReports"
+  | "patientReports"
+  | "allSpecialtyReports"
   | "questionnaires"
   | "invoices"
   | "practices"
@@ -35,6 +39,7 @@ export type NavRole =
   | "CLINICAL_DIRECTOR"
   | "FINANCE_ADMIN"
   | "PSYCHOLOGIST"
+  | "PSYCHIATRIST"
   | "PHYSICIAN"
   | "DENTIST"
   | "ORTHODONTIST"
@@ -61,6 +66,7 @@ export interface NavSection {
 
 const CLINICAL_SPECIALIST_ROLES = new Set<string>([
   "PSYCHOLOGIST",
+  "PSYCHIATRIST",
   "PHYSICIAN",
   "DENTIST",
   "ORTHODONTIST",
@@ -164,11 +170,15 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: [
           "SYSTEM_ADMIN",
           "CLINICAL_DIRECTOR",
+          "AUDITOR",
           "PSYCHOLOGIST",
+          "PSYCHIATRIST",
           "PHYSICIAN",
           "DENTIST",
           "ORTHODONTIST",
           "ODONTOLOGIST",
+          "PATIENT",
+          "CLIENT_VIEWER",
         ],
       },
       {
@@ -336,12 +346,13 @@ export function canViewNavItem(
     .trim()
     .toUpperCase()
 
-  // PATIENT and CLIENT_VIEWER access only their scoped portal, notifications, appointments, own invoices, and account settings
+  // PATIENT and CLIENT_VIEWER access only their scoped portal, notifications, appointments, own reports, own invoices, and account settings
   if (normalizedRole === "PATIENT" || normalizedRole === "CLIENT_VIEWER") {
     return (
       item.titleKey === "dashboard" ||
       item.titleKey === "notifications" ||
       item.titleKey === "appointments" ||
+      item.titleKey === "clinicalReports" ||
       item.titleKey === "invoices" ||
       item.titleKey === "settings"
     )
@@ -380,4 +391,60 @@ export function canViewNavItem(
   }
 
   return false
+}
+
+/**
+ * Resolves the context-specific Vitalis icon and localized Navigation label key
+ * for the `/dashboard/reports` item based on the session actor's role & specialty.
+ */
+export function resolveReportsNavMeta(
+  userRole?: string | null,
+  userSpecialty?: string | null,
+  isDepartmentHead?: boolean
+): { iconName: VitalisIconName; labelKey: NavTitleKey } {
+  const roleUpper = String(userRole ?? "")
+    .trim()
+    .toUpperCase()
+  const specUpper = String(userSpecialty ?? "")
+    .trim()
+    .toUpperCase()
+
+  if (roleUpper === "PATIENT" || roleUpper === "CLIENT_VIEWER") {
+    return { iconName: "records", labelKey: "patientReports" }
+  }
+
+  if (
+    roleUpper === "SYSTEM_ADMIN" ||
+    roleUpper === "CLINICAL_DIRECTOR" ||
+    roleUpper === "AUDITOR" ||
+    Boolean(isDepartmentHead)
+  ) {
+    return { iconName: "records", labelKey: "allSpecialtyReports" }
+  }
+
+  if (roleUpper === "ORTHODONTIST" || specUpper === "ORTHODONTICS") {
+    return { iconName: "orthodontics", labelKey: "dentalReports" }
+  }
+
+  if (
+    roleUpper === "DENTIST" ||
+    roleUpper === "ODONTOLOGIST" ||
+    specUpper === "DENTISTRY" ||
+    specUpper === "ODONTOLOGY" ||
+    specUpper === "PERIODONTICS"
+  ) {
+    return { iconName: "odontology", labelKey: "dentalReports" }
+  }
+
+  if (
+    roleUpper === "PSYCHOLOGIST" ||
+    roleUpper === "PSYCHIATRIST" ||
+    specUpper === "PSYCHOLOGY" ||
+    specUpper === "PSYCHIATRY" ||
+    specUpper === "NEURODEVELOPMENT"
+  ) {
+    return { iconName: "psychology", labelKey: "psychologyReports" }
+  }
+
+  return { iconName: "records", labelKey: "clinicalReports" }
 }
